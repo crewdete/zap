@@ -1,0 +1,267 @@
+# Zap Pro Connect — Technical Architecture
+
+> Status: Phase 01 baseline. Markers: **[DECIDED]** in place in the repository ·
+> **[RECOMMENDED]** proposed, requires approval before the phase that implements it ·
+> **[OPEN]** unresolved.
+>
+> Architecture Decision Records (ADRs) are kept in [§ 10](#10-architecture-decision-records).
+
+## 1. Starting point (Phase 01 audit summary)
+
+At the start of Phase 01 the repository contained a single file, `README.md` (`# zap`), and one
+commit. There was no application code, package manifest, build system, Supabase configuration,
+migration, test, linter, formatter or CI. Every technology choice below is therefore new; none
+replaces an existing configuration. Full audit: [CHANGELOG.md](CHANGELOG.md#phase-01-audit-findings).
+
+## 2. System overview
+
+```
+             ┌───────────────────────────── Browser (desktop / tablet / mobile) ──────────────────────────────┐
+             │                                                                                                 │
+ Resident ──►│  Public form  /q/<token>         (no session, no direct DB access)                              │
+             │        │ fetch form / submit                                                                    │
+ Staff ─────►│  Staff app (admin / coordinator / supervisor)  ◄── Service Worker (Web Push, app shell cache)   │
+             └────────┼───────────────────────────────┼──────────────────────────────────▲─────────────────────┘
+                      │ HTTPS                         │ supabase-js (user JWT)           │ Web Push (VAPID)
+                      ▼                               ▼                                  │
+             ┌─────────────────────── Supabase project ─────────────────────────────────┼─────────────────────┐
+             │  Edge Functions (Deno)                Data API (PostgREST)  Realtime       │  Push service       │
+             │   • public-form (GET)                  RLS on every table   (RLS-filtered)│  (browser vendor)   │
+             │   • submit-manifestation (POST)                                           │                     │
+             │   • admin-users                                                           │                     │
+             │   • dispatch-push ───────────────────────────────────────────────────────┘                     │
+             │                │ service role (server only)                                                     │
+             │                ▼                                                                                 │
+             │  Postgres: public (tables, RLS) · private (helpers, triggers) · audit_log (append-only)        │
+             │  Auth (staff only, sign-up disabled) · Storage (private buckets, signed URLs)                   │
+             └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Key principles:
+
+1. **The database is the security boundary.** Every permission is enforced by Postgres (RLS,
+   grants, constraints, triggers, SECURITY DEFINER functions). The frontend only mirrors these
+   rules for usability.
+2. **Residents never talk to the database.** Public traffic goes exclusively through Edge
+   Functions that expose a minimal, validated surface. The `anon` role has no table grants.
+3. **Workflow mutations go through RPC functions**, not direct table updates, so each transition
+   is validated and journaled atomically.
+4. **Append-only history**: `audit_log` (technical) and `occurrence_events` (domain).
+5. **Fail closed**: a user without an active profile matches no policy.
+
+## 3. Technology stack
+
+| Layer | Choice | Status | Notes |
+|---|---|---|---|
+| Database | Supabase Postgres 17 (local config `major_version: 17`) | DECIDED (config) | Hosted project version must match; verify with `SHOW server_version`. |
+| Migrations | Supabase CLI, `supabase/migrations/*.sql` | DECIDED | Version-controlled, forward-only. |
+| Auth | Supabase Auth, email + password, public sign-up disabled | DECIDED (local config) | Hosted project must be configured identically (see § 9). |
+| Storage | Supabase Storage, private buckets | RECOMMENDED | Phase 04. |
+| Realtime | Supabase Realtime (Postgres Changes, later Broadcast with private channels) | RECOMMENDED | Phase 05. |
+| Server logic | Supabase Edge Functions (Deno, TypeScript) | RECOMMENDED | Phases 02–05. |
+| Frontend | **React + TypeScript + Vite** single-page app, installable PWA | RECOMMENDED — **needs approval** (ADR-002) | Phase 02 scaffolds it. |
+| Routing / data | React Router; TanStack Query; `@supabase/supabase-js` v2 | RECOMMENDED | |
+| Styling | Tailwind CSS (mobile-first, responsive) | RECOMMENDED | Any component library is OPEN. |
+| Service Worker | Hand-written SW for push + app-shell caching (or `vite-plugin-pwa` in injectManifest mode) | RECOMMENDED | Phase 05. |
+| Package manager | npm (lockfile committed) | RECOMMENDED | Ships with Node 22 LTS; no extra tooling. |
+| Node.js | 22 LTS | RECOMMENDED | Pin in `.nvmrc` / `engines` in Phase 02. |
+| Unit / component tests | Vitest + Testing Library | RECOMMENDED | |
+| E2E tests | Playwright | RECOMMENDED | |
+| DB tests | pgTAP via `supabase test db` | RECOMMENDED | RLS regression tests for every table. |
+| Lint / format | ESLint (typescript-eslint) + Prettier; `supabase db lint` for SQL | RECOMMENDED | |
+| CI | GitHub Actions: lint, typecheck, unit tests, migrations + pgTAP against `supabase start` | RECOMMENDED | |
+| Hosting (frontend) | Any static host with HTTPS and SPA fallback (e.g. Vercel, Netlify, Cloudflare Pages) | OPEN | No deployment in Phase 01. |
+
+## 4. Application structure (planned)
+
+```
+/
+├── docs/                       permanent documentation (this folder)
+├── supabase/
+│   ├── config.jsonc            local Supabase stack configuration (no secrets)
+│   ├── migrations/             forward-only SQL migrations
+│   ├── functions/              Edge Functions (Deno)             — from Phase 02
+│   │   ├── _shared/            CORS, auth guard, validation, rate limiting
+│   │   ├── admin-users/
+│   │   ├── public-form/
+│   │   ├── submit-manifestation/
+│   │   └── dispatch-push/
+│   ├── tests/                  pgTAP tests                        — from Phase 02
+│   └── seed.sql                local-only development seed        — when needed
+└── web/ (or repository root)   React + Vite app                   — from Phase 02 (ADR-002)
+    ├── public/sw.js            Service Worker
+    └── src/
+        ├── app/                routing, providers, layout shells per role
+        ├── features/           admin/, operations/, public-form/, notifications/
+        ├── lib/supabase/       typed client (generated DB types), auth helpers
+        └── components/         shared UI
+```
+
+Whether the frontend lives at the root or in `web/` is decided in Phase 02 (root is simpler;
+`web/` keeps Deno and Node tooling clearly separated — recommended).
+
+Route areas: `/q/:token` (public, no auth, no Supabase session), `/login`, `/admin/*`, `/app/*`
+(coordinators and supervisors). Route guards are a UX convenience only.
+
+## 5. Supabase integration design
+
+### 5.1 Database schemas
+
+| Schema | Exposed via Data API | Contents |
+|---|---|---|
+| `public` | yes | Tables (all with RLS), enums, RPC workflow functions (later). |
+| `private` | **no** | SECURITY DEFINER helpers used by RLS, trigger functions. `anon` has no USAGE. |
+| `auth`, `storage`, `realtime` | managed by Supabase | Not modified by our migrations, except Storage/Realtime RLS policies in later phases. |
+
+### 5.2 Authorization model
+
+- Identity: `auth.users` (managed) ↔ `public.profiles` (1:1, same `id`).
+- Role and scope are read **from the database** by `private.*` helpers on each request, not from
+  JWT claims. Consequence: role changes and deactivations apply on the next request without
+  waiting for token refresh. Cost: one indexed primary-key lookup per statement (helpers are
+  `STABLE` and policies wrap them in `(select …)` so they are evaluated once per statement).
+- Helpers (implemented): `current_app_role()`, `is_active_staff()`, `is_admin()`,
+  `has_all_condominiums()`, `can_access_condominium(uuid)`, `accessible_condominium_ids()`.
+- Every condominium-scoped table carries `condominium_id` and uses the policy pattern
+  `using (private.can_access_condominium(condominium_id))` (or the set-based
+  `condominium_id in (select private.accessible_condominium_ids())` for large tables).
+
+### 5.3 Edge Functions (planned)
+
+| Function | Caller | Purpose | Phase |
+|---|---|---|---|
+| `admin-users` | Admin (JWT verified + `is_admin` re-checked in DB) | Create staff user (`auth.admin.createUser` + profile), change email, deactivate (ban + sign-out), password reset. | 02 |
+| `public-form` | Anonymous | Resolve QR token → minimal form payload (template version definition, environment display name). Rate-limited. | 03 |
+| `submit-manifestation` | Anonymous | Validate token, QR/environment/condominium active, payload against template version schema, rate limits, CAPTCHA; insert manifestation + occurrence + initial events atomically via a DB function; issue signed upload URLs for attachments if allowed. | 03 / 04 |
+| `dispatch-push` | Database (outbox) / scheduled | Send Web Push messages with VAPID, prune expired subscriptions. | 05 |
+
+Edge Functions that use the service-role/secret key must:
+re-verify the caller (JWT + DB role check) when the endpoint is not public; validate all input
+with an explicit schema; never return internal identifiers that the caller does not need.
+
+### 5.4 Realtime
+
+Staff clients subscribe to changes they are allowed to see. Postgres Changes respects RLS for the
+subscribed user (and therefore the deactivation check). If volume grows, migrate to Broadcast
+from database triggers on private channels authorized by RLS on `realtime.messages`.
+Residents never open Realtime connections.
+
+### 5.5 Storage
+
+Private bucket(s) only, object path `{condominium_id}/{occurrence_id}/{uuid}.{ext}`; read access
+via RLS on `storage.objects` using `private.can_access_condominium()` on the first path segment and
+short-lived signed URLs. Resident uploads (if allowed, Q-P2) use signed upload URLs issued by
+`submit-manifestation` after validation. Bucket-level `file_size_limit` and `allowed_mime_types`
+restrict content. EXIF/location metadata stripping is recommended for photographs.
+
+## 6. Environment variables and secrets
+
+| Name | Where | Secret? |
+|---|---|---|
+| Supabase URL | Frontend build env | No |
+| Supabase publishable (anon) key | Frontend build env | No — safe only because RLS + no `anon` grants |
+| Supabase secret / service-role key | Edge Functions only (`supabase secrets set`), automatically provided by the platform | **Yes — never in frontend code, never committed** |
+| VAPID public key | Frontend build env | No |
+| VAPID private key | Edge Function secret | **Yes** |
+| CAPTCHA site key / secret (if adopted) | Frontend / Edge Function secret | site key no / secret **yes** |
+| `IP_HASH_SECRET` (HMAC key for rate-limit fingerprints) | Edge Function secret | **Yes** |
+
+No `.env` file exists yet. `.gitignore` excludes `.env*` files (root) and `supabase/.env.*` files.
+
+## 7. Security architecture
+
+### 7.1 Threat model summary
+
+| Actor | Can | Must not |
+|---|---|---|
+| Anonymous internet user | Load public form for a known token; submit within limits. | Enumerate QR Codes/condominiums; read any internal data; flood submissions; upload arbitrary files. |
+| Supervisor | Read/act on occurrences of assigned condominiums. | See other condominiums; change their own role/scope; forge history. |
+| Coordinator (assigned / general) | Read/act within scope; acknowledge occurrences. | Escalate privileges; act outside scope. |
+| Admin | Everything through the application. | Silently alter audit history. |
+| Compromised frontend | Whatever the user's own permissions allow. | Anything more: all rules are server-side. |
+
+### 7.2 Controls
+
+| Concern | Control | Status |
+|---|---|---|
+| RLS everywhere | Every table in `public` has RLS enabled and explicit grants; `anon` gets nothing. Convention enforced by review and pgTAP tests. | Implemented for Phase 01 tables |
+| Condominium isolation | `private.can_access_condominium()`; composite FKs `(condominium_id, id)` on child tables so a child can never point at a parent of another condominium. | Helpers implemented; composite FKs planned |
+| Admin privileges | `private.is_admin()` from DB, not JWT; privileged profile columns guarded by trigger; last-admin protection. | Implemented |
+| Coordinator / supervisor permissions | `condominium_scope` + `user_condominiums`; workflow RPCs check role per flow (BR-31). | Scope implemented; RPCs planned |
+| Anonymous submissions | Only via Edge Functions; DB function called with service role; strict payload schema & size limits. | Planned (Phase 03) |
+| Spam / abuse | Per-token and per-IP-fingerprint rate limits (HMAC-hashed IP, short retention), honeypot field, optional CAPTCHA (Cloudflare Turnstile recommended, OPEN), max attachment count/size, admin can deactivate a QR Code. | Planned (Phase 03) |
+| QR identifier security | Random ≥122-bit token, not derived from IDs; no enumeration endpoint; uniform error for unknown/inactive tokens. See [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md). | Planned (Phase 03) |
+| Secure file storage | Private buckets, path-scoped RLS, signed URLs, MIME/size limits. | Planned (Phase 04) |
+| Audit integrity | Append-only `audit_log` (no UPDATE/DELETE/TRUNCATE for any API role incl. `service_role`; triggers block even the owner unless triggers are disabled by a superuser). Writes only via SECURITY DEFINER trigger. | Implemented & tested |
+| Session revocation | (1) `is_active = false` ⇒ all RLS helpers fail on the next request; (2) `admin-users` bans the auth user and revokes refresh tokens; (3) access tokens expire after `jwt_expiry` (3600 s). | (1) implemented; (2) planned Phase 02 |
+| Secrets | Service-role/secret key only in Edge Functions; `.env*` ignored by git. | Implemented (`.gitignore`) |
+| SECURITY DEFINER hygiene | `set search_path = ''`, fully-qualified names, kept in non-exposed `private` schema, EXECUTE revoked from `public`. | Implemented |
+| Personal data (LGPD) | Minimal resident data (anonymous); IP fingerprints hashed with short retention; staff PII visible only to self and admins. | Partially implemented (profiles policy) |
+
+### 7.3 Known limitations
+
+- A Postgres superuser (Supabase dashboard SQL editor runs as `postgres`) can disable triggers and
+  therefore alter `audit_log`. Mitigation: restrict dashboard access; optionally export audit logs to
+  external WORM storage (OPEN).
+- Access JWTs remain cryptographically valid until expiry after deactivation; this matters only
+  for endpoints that trust JWT claims alone — therefore no Edge Function may authorize solely from
+  claims.
+
+## 8. Cross-cutting conventions
+
+- Table and column names in English, `snake_case`; IDs `uuid` (`gen_random_uuid()`), except
+  high-volume append-only logs (`bigint identity`).
+- All timestamps `timestamptz`; `created_at`, `updated_at` (trigger `private.set_updated_at`).
+- Soft-delete via `is_active` / `archived_at`; no hard deletes of business records.
+- Every new table: enable RLS, revoke all from `anon, authenticated`, grant minimal privileges,
+  attach `private.audit_row_change` (except log tables), add pgTAP tests for each role.
+- Migrations: forward-only, one concern per file, never edit an applied migration.
+- Generated TypeScript types: `supabase gen types typescript --local > …/database.types.ts`.
+
+## 9. External configuration required (not available in Phase 01)
+
+- Hosted Supabase project(s) (staging and production recommended), with: public sign-up disabled,
+  anonymous sign-ins disabled, password policy matching `supabase/config.jsonc`, SMTP provider for
+  password-reset emails, site URL / redirect URLs for the real domain.
+- Production domain (needed before printing QR Codes — Q-P10).
+- VAPID key pair; CAPTCHA provider account (if adopted).
+- First administrator bootstrap procedure (one-off server-side script or dashboard action, documented in Phase 02).
+
+## 10. Architecture Decision Records
+
+**ADR-001 — Supabase as the only backend.** [DECIDED by owner] No custom API server. Server logic
+lives in Postgres (RLS, functions) and Edge Functions. Trade-off: business logic split between SQL
+and Deno; mitigated by keeping workflow rules in SQL functions (single enforcement point) and Edge
+Functions thin.
+
+**ADR-002 — React + Vite SPA (PWA) for the frontend.** [RECOMMENDED — requires approval]
+The repository had no framework. Because Supabase provides the API and all authorization is in the
+database, a server-rendering framework (e.g. Next.js) would add a server runtime, hosting
+constraints and a second place for auth logic without a clear benefit; SEO is irrelevant for an
+authenticated tool and a token-addressed public form. A static SPA deploys anywhere, works well as
+an installable PWA (required for Web Push on iOS), and keeps the public form light. Trade-off:
+first load of the public form must be kept small (route-level code splitting; the public route
+must not load the staff bundle).
+
+**ADR-003 — Authorization data read from tables, not JWT custom claims.** [DECIDED, implemented]
+Immediate effect of role changes/deactivation outweighs the small per-statement lookup cost.
+A custom access-token hook may be added later for UI convenience only, never for authorization.
+
+**ADR-004 — `condominium_scope` enum instead of inserting rows for every condominium.**
+[DECIDED, implemented] Makes "general coordinator" dynamic (BR-06) with no maintenance when
+condominiums are created.
+
+**ADR-005 — Single `role` per profile.** [DECIDED, implemented] Requirements describe each user as
+exactly one of admin / coordinator / supervisor. If a user ever needs several roles, introduce a
+`user_roles` table (migration path: copy `profiles.role`).
+
+**ADR-006 — Public traffic only through Edge Functions.** [RECOMMENDED] Instead of granting
+`anon` INSERT on tables with RLS, which cannot rate-limit, verify CAPTCHA or validate payloads
+against a template schema.
+
+**ADR-007 — Status names in lookup tables + transition table.** [RECOMMENDED] Exact statuses are
+unconfirmed (Q-P4); lookup tables make labels/flags data, while invariants (BR-12, BR-13) remain
+enforced by constraints/triggers on flags (`counts_as_acknowledgment`, `is_final`).
+
+**ADR-008 — Template versions are immutable snapshots; QR Codes pin a version.** [RECOMMENDED]
+Implements BR-10 deterministically and keeps manifestations interpretable forever.
