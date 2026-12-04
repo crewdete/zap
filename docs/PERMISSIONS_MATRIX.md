@@ -3,7 +3,7 @@
 > All rules here are enforced in the database (RLS, grants, triggers, SECURITY DEFINER functions)
 > or in Edge Functions that re-check the caller in the database. The frontend only hides what the
 > user cannot do. Legend: ✅ allowed · 🔸 allowed within condominium scope · ❌ denied ·
-> ❔ open decision. Status column: **I** implemented (Phase 01), **P** planned.
+> ❔ open decision (see [PRODUCT_SPECIFICATION.md § 10.2](PRODUCT_SPECIFICATION.md#102-still-open)). Status column: **I** implemented (Phase 01), **P** planned.
 
 ## 1. Actors
 
@@ -41,19 +41,20 @@ scope `all` ⇒ every condominium, including ones created later; scope `assigned
 | **QR Codes** — read / print | ✅ | 🔸 ❔ | 🔸 ❔ | ❌ ❔ | ❌ | P |
 | QR Codes — create / deactivate | ✅ | ❌ | ❌ | ❌ | ❌ | P |
 | **Public form** — load by token | — | — | — | — | ✅ (rate-limited, active QR only) | P |
-| **Manifestation** — submit | — | — | — | — | ✅ anonymous, via Edge Function | P |
+| **Manifestation** — submit (one of 4 categories, optional observation; receives a protocol) | — | — | — | — | ✅ anonymous, via Edge Function | P |
 | Manifestations — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
 | **Occurrences** — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| Occurrence — coordinator flow (acknowledge, conclude) | ✅ | ✅ | 🔸 | ❌ | ❌ | P |
-| Occurrence — supervisor flow (start, complete) | ✅ | ❔ (BR-31) | ❔ | 🔸 (only after coordinator acknowledgment, BR-12) | ❌ | P |
+| Occurrence — coordinator flow (CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA) | ❔ (Q-P16) | ✅ | 🔸 | ❌ | ❌ | P (BR-31) |
+| Occurrence — supervisor ASSUMIDO (no CIENTE needed, BR-41) | ❔ (Q-P16) | ❔ (Q-P16) | ❔ (Q-P16) | 🔸 | ❌ | P |
+| Occurrence — supervisor EXECUÇÃO → CONCLUÍDO (EXECUÇÃO only after CIENTE, BR-12) | ❔ (Q-P16) | ❔ (Q-P16) | ❔ (Q-P16) | 🔸 (exclusivity after ASSUMIDO: Q-P5) | ❌ | P |
 | Occurrence — comment / attach media | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| Occurrence — reopen | ✅ | ❔ proposed ✅ | ❔ proposed 🔸 | ❔ proposed ❌ | ❌ | P (BR-32) |
+| Occurrence — reopen (supervisor flow returns to EXECUÇÃO, BR-30) | ❔ (Q-P16) | ✅ | 🔸 | ❌ | ❌ | P (BR-32, confirmed: coordinator) |
 | Occurrence — delete | ❌ (never) | ❌ | ❌ | ❌ | ❌ | P |
 | **Occurrence history** (`occurrence_events`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
 | **Attachments** — read (signed URL) | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| Attachments — upload with own submission | — | — | — | — | ❔ (Q-P2) | P |
-| **Notifications** — read / mark read own | ✅ | ✅ | ✅ | ✅ | ❌ | P |
-| **Push subscriptions** — manage own | ✅ | ✅ | ✅ | ✅ | ❌ | P |
+| Attachments — upload with own submission (optional photo or video, BR-37) | — | — | — | — | ✅ via signed upload URL | P |
+| **Notifications** — receive (only for accessible condominiums, BR-47) / read / mark read own | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
+| **Push subscriptions** — enable / disable own (permission requested on access, BR-49) | ✅ | ✅ | ✅ | ✅ | ❌ (never asked) | P |
 | **Audit log** — read | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | Audit log — modify / delete | ❌ (nobody, incl. `service_role`) | ❌ | ❌ | ❌ | ❌ | I |
 | **Admin configuration** — read | ✅ | ❔ | ❔ | ❔ | ❌ | P |

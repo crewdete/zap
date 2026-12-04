@@ -3,6 +3,49 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 01.1] — 2026-12-04 — Architecture approval, specification consolidation & visual direction
+
+Documentation only. No application code, no dependencies, no migration or schema changes.
+
+### Approved (by the project owner)
+
+- Technology stack: React + TypeScript + Vite; responsive PWA; Supabase (PostgreSQL, Auth,
+  Storage, Realtime, Edge Functions, secure database functions); RLS; Web Push API + Service Worker.
+  Recorded in ADR-002 and in the stack table of `TECHNICAL_ARCHITECTURE.md`.
+- Visual identity and design direction (neutral palette with orange/green accents, Arial/system
+  sans-serif, minimalist professional interface).
+- Push notifications in scope (not implemented). No custom sounds/vibration, no WhatsApp integration.
+- Screenshot-based visual review for every phase that produces or substantially changes an interface.
+
+### Added
+
+- `docs/DESIGN_SYSTEM.md` — design principles, colour tokens with computed contrast ratios, typography,
+  status/category colour mapping, layout and component guidance (values marked as recommended).
+
+### Changed
+
+- `docs/PRODUCT_SPECIFICATION.md` — confirmed resident form (four categories, optional observation
+  and photo/video, anonymous, automatic condominium/environment, protocol, mobile-first); confirmed
+  status flows and reopen rule; approved notification behaviour and the iOS/iPadOS limitation;
+  visual identity section; review of Q-P1..Q-P12 (Q-P2, Q-P4 resolved; Q-P10 deferred as D-01;
+  others kept open and narrowed) and new open questions Q-P13..Q-P16.
+- `docs/BUSINESS_RULES.md` — replaced the Phase 01 *proposed* status model with the confirmed flows;
+  new rules BR-34..BR-50; existing IDs kept stable.
+- `docs/TECHNICAL_ARCHITECTURE.md` — approvals recorded; ADR-002 approved; ADR-007 updated; new
+  ADR-009 (design tokens, no UI component library) and ADR-010 (Playwright screenshots); new § 11
+  visual verification tooling; production domain marked as deferred.
+- `docs/DATABASE_SCHEMA.md` — planned `manifestation_category` enum, `manifestations.protocol` and
+  `observation`, seeded confirmed status values, `occurrences.assumed_by`, reopen invariants.
+  (Design only; no migration written.)
+- `docs/PERMISSIONS_MATRIX.md` — occurrence rows aligned with the confirmed flows; coordinator
+  reopen; resident attachment upload; notification rows.
+- `docs/NOTIFICATION_SYSTEM.md` — approved behaviour, permission request flow, notification click,
+  platform limitations, exclusions.
+- `docs/QR_CODE_SYSTEM.md` — fixed vs template-controlled form content; deferred production domain
+  (D-01) and the rule that no production QR Code is generated before it is decided.
+- `docs/DEVELOPMENT_ROADMAP.md` — Phase 01.1 entry, visual review workflow, deferred deployment
+  decisions register (D-01..D-03), screenshot acceptance criteria for Phases 02–06.
+
 ## [Phase 01] — 2026-12-04 — Repository audit, technical architecture & project foundation
 
 ### Phase 01 audit findings

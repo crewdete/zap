@@ -1,37 +1,48 @@
 # Zap Pro Connect — Notification System
 
-> Status: **designed, not implemented** (planned for Phase 05; tables `notifications`,
+> Status: **approved in Phase 01.1, not implemented** (planned for Phase 05; tables `notifications`,
 > `push_subscriptions`, `push_deliveries` in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)).
-> Confirmed requirements: internal notification system; Web Push API; Service Worker; Supabase Realtime.
-> Recipient rules below are **[RECOMMENDED]** pending Q-P5 / Q-P7.
+> Confirmed rules: BR-45 to BR-50 ([BUSINESS_RULES.md § 5](BUSINESS_RULES.md#5-notifications)).
+> Markers: **[CONFIRMED]** · **[RECOMMENDED]** · **[OPEN]**.
 
 ## 1. Channels
 
-| Channel | Purpose | Delivery | Source of truth |
+| Channel | Purpose | Delivery | Status |
 |---|---|---|---|
-| **Internal notifications** | Persistent inbox inside the app (unread badge, list, mark as read). | Row in `notifications`; live update via Supabase Realtime. | `notifications` table |
-| **Browser push** | Alert when the app is closed or in background. | Web Push (VAPID) → Service Worker `push` event → `showNotification`. | Derived from `notifications` (never the only record). |
+| **Internal notifications** | Persistent inbox inside the app (unread counter, list, mark as read). Always available, independently of push permission (BR-45). | Row in `notifications`; live update via Supabase Realtime. | CONFIRMED |
+| **Browser push** | Alert when the app is closed or in the background. | Web Push API (VAPID) → Service Worker `push` event → `showNotification`. | CONFIRMED (approved) |
 
 Every push corresponds to a stored internal notification, so nothing is lost when push is
 unavailable (permission denied, unsupported browser, expired subscription).
 
-## 2. Event → recipient rules (proposed)
+**Not in scope [CONFIRMED]:** custom notification sounds, custom audio, custom vibration
+patterns, and WhatsApp Business API integration. Standard device/browser notification behaviour
+is used. Ordinary sharing of occurrence links (copy link or the device share sheet) is allowed;
+the link still requires login and RLS applies.
 
-Recipients are always computed **server-side**, and only among active staff who can access the
-occurrence's condominium (`private.can_access_condominium`).
+## 2. Event → recipient rules
 
-| Event | Recipients (proposed) | Open |
-|---|---|---|
-| New occurrence (manifestation received) | Coordinators with access; supervisors with access | Admins? (Q-P7) |
-| Coordinator acknowledged (execution may start) | Supervisors with access | Assigned supervisor only? (Q-P5) |
-| Supervisor started / completed execution | Coordinators with access | |
-| Occurrence closed | Coordinators and supervisors who acted on it | |
-| Occurrence reopened | Coordinators and supervisors with access | |
-| Comment / attachment added | Staff who acted on the occurrence | |
-| Account deactivated / role changed | Not notified via this system (handled by Auth) | |
+**[CONFIRMED]** Push is sent for **new manifestations** and **relevant occurrence status
+changes**, to administrators and staff, always respecting role and condominium access (BR-46, BR-47).
+Recipients are computed **server-side**, only among active users who can access the occurrence's
+condominium (`private.can_access_condominium`).
 
-Users never receive notifications about condominiums outside their scope; when a user loses
-access, existing notifications remain but links resolve to "not available" because RLS denies the
+**[RECOMMENDED]** fan-out, pending Q-P7 (which changes are relevant for which role), Q-P5
+(ownership after ASSUMIDO) and Q-P14 (whether every category creates an occurrence):
+
+| Event | Admins | Coordinators with access | Supervisors with access |
+|---|---|---|---|
+| New manifestation / occurrence created | ✔ | ✔ | ✔ |
+| Supervisor: ASSUMIDO | | ✔ | |
+| Coordinator: CIENTE (execution may begin) | | | ✔ |
+| Supervisor: EXECUÇÃO | | ✔ | |
+| Supervisor: CONCLUÍDO (awaiting validation) | | ✔ | |
+| Coordinator: CONCLUSÃO VALIDADA / occurrence closed | | | ✔ (those who acted) |
+| Occurrence reopened by coordinator | ✔ | ✔ | ✔ |
+| Coordinator: MONITORAMENTO | | | — (not proposed) |
+
+The actor of an event is never notified about their own action. When a user loses access,
+existing notifications remain, but their links resolve to "not available" because RLS denies the
 underlying occurrence.
 
 ## 3. Architecture
@@ -39,49 +50,87 @@ underlying occurrence.
 ```
 workflow RPC / create_manifestation (same transaction)
    └─► private.fan_out_notifications(event)          -- SECURITY DEFINER
-         ├─ insert notifications (one per recipient)     ──► Realtime → open tabs update badge
-         └─ insert push_deliveries (one per active subscription)
+         ├─ insert notifications (one per recipient)     ──► Realtime → open tabs update the counter
+         └─ insert push_deliveries (one per active subscription of each recipient)
                      │
-                     ▼  (Database Webhook / pg_net trigger, or pg_cron every N seconds)
+                     ▼  (Database Webhook / pg_net trigger, or a scheduled job every few seconds)
             Edge Function dispatch-push  (service role, VAPID private key)
-               ├─ send Web Push (TTL, urgency, topic = occurrence id to collapse)
-               ├─ 404/410 from push service → push_subscriptions.revoked_at = now()
+               ├─ send Web Push (TTL, urgency, topic = occurrence id to collapse repeats)
+               ├─ 404/410 from the push service → push_subscriptions.revoked_at = now()
                └─ update push_deliveries status / attempts (retry with backoff)
 ```
 
-Design choices:
-- **Outbox pattern** (`push_deliveries`): notification creation stays transactional with the
-  business event; sending (network I/O) happens asynchronously and is retryable.
-- **Payload minimization**: push payload contains only title, short body, occurrence URL and
-  notification id — no resident free text — because push payloads transit third-party push
-  services and may be shown on lock screens. The app fetches details after opening (RLS applies).
-- **Realtime**: clients subscribe to `notifications` filtered by `recipient_id = auth.uid()`;
-  RLS guarantees isolation. Occurrence lists may additionally subscribe to `occurrences` changes.
+- **Outbox pattern** (`push_deliveries`): the notification is created in the same transaction as
+  the business event. Sending (network I/O) happens asynchronously and can be retried.
+- **Minimal payload:** title, short body (category, environment, new status), occurrence URL and
+  notification id. Never the resident's observation text: push payloads pass through third-party
+  push services and may appear on lock screens. Details are loaded after opening, under RLS.
+- **Realtime:** clients subscribe to `notifications` filtered by `recipient_id = auth.uid()`;
+  RLS guarantees isolation.
 
-## 4. Service Worker responsibilities
+## 4. Permission request flow
 
-- `push`: parse payload, `showNotification(title, { body, tag, data: { url, notificationId } })`.
-- `notificationclick`: focus an existing app window or open `data.url`.
+**[CONFIRMED]** Permission is requested when an administrator or staff user accesses the
+application. If it is denied, the app works normally and the user can enable notifications later
+(BR-49). Residents are never asked.
+
+**[RECOMMENDED]** implementation, which respects browser rules:
+1. After login, if `Notification.permission === 'default'` and push is supported, show a small,
+   non-blocking in-app prompt ("Ativar notificações"). Its button calls
+   `Notification.requestPermission()`. Browsers (Safari/iOS in particular, and increasingly
+   Chrome and Firefox) only allow or show the native prompt in response to a user gesture, so it
+   cannot reliably be triggered on page load.
+2. If `granted`: `PushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`, then
+   store the subscription.
+3. If `denied`: never prompt again automatically. The settings page explains how to re-enable it
+   in browser settings.
+4. If dismissed: re-offer it in a later session (frequency to be decided in Phase 05).
+5. On iOS/iPadOS outside an installed Home Screen app: instead of the prompt, show brief
+   instructions for adding the app to the Home Screen.
+
+## 5. Notification click
+
+**[CONFIRMED]** Clicking a notification opens the corresponding occurrence (BR-48).
+The Service Worker's `notificationclick` handler focuses an existing app window and navigates it
+to `/app/occurrences/<id>` (or the admin equivalent), or opens a new window. If the session has
+expired, the app routes through login and then returns to the occurrence.
+
+## 6. Service Worker responsibilities
+
+- `push`: parse the payload and call `showNotification(title, { body, tag, data: { url, notificationId } })`.
+  Use default sound and vibration (no `vibrate` or `silent` customization).
+- `notificationclick`: see § 5. Mark the notification as read.
 - `pushsubscriptionchange`: re-subscribe and update the server.
-- App-shell caching only for static assets; **never cache authenticated API responses**.
-- The public resident route must not register push or request notification permission.
+- App-shell caching for static assets only. **Authenticated API responses are never cached.**
+- The public resident route does not register push and does not request notification permission.
 
-## 5. Subscription lifecycle
+## 7. Subscription lifecycle
 
-1. After login, the app offers to enable notifications (explicit user action — required by
-   browsers, and on iOS only available when installed to the Home Screen, iOS 16.4+).
-2. `PushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID public key })`.
-3. Store `endpoint`, `p256dh`, `auth` in `push_subscriptions` (own rows only, RLS).
-4. On logout: delete the current device's subscription.
-5. On deactivation: `admin-users` revokes all subscriptions of the user; `dispatch-push` also
+1. Store `endpoint`, `p256dh` and `auth` in `push_subscriptions` (own rows only, under RLS).
+2. On logout, delete the current device's subscription.
+3. On deactivation, `admin-users` revokes all of the user's subscriptions. `dispatch-push` also
    skips inactive recipients.
+4. Subscriptions are bound to the origin, so the **production domain (deferred decision D-01)**
+   determines which subscriptions are valid in production. Subscriptions made on development or
+   staging origins do not carry over.
 
-## 6. User preferences
+## 8. Platform support and limitations [CONFIRMED limitation]
 
-Per-user/per-event opt-outs are not specified (OPEN). The design allows adding a
-`notification_preferences` table without changing the outbox.
+- Web Push needs a supporting browser and platform, plus a secure (HTTPS) origin.
+- **iOS / iPadOS:** Web Push works only when the web app has been **installed to the Home Screen**
+  (iOS/iPadOS 16.4 or later) and permission is granted from within the installed app. Regular
+  Safari tabs, and in-app browsers, cannot receive push. Internal notifications still work in
+  every case.
+- Desktop Chrome, Edge and Firefox, and Android Chrome, support push in normal browser tabs.
+- The OS or browser may group, silence or delay notifications (Focus modes, battery saving). This
+  is outside the application's control.
 
-## 7. External requirements
+## 9. User preferences
 
-VAPID key pair (public in frontend env, private as Edge Function secret); HTTPS origin;
-production domain (subscriptions are bound to the origin — changing domains invalidates them).
+Per-user or per-event opt-outs are not specified (OPEN). The design allows adding a
+`notification_preferences` table later without changing the outbox.
+
+## 10. External requirements
+
+A VAPID key pair (the public key goes in the frontend environment, the private key is an Edge
+Function secret), an HTTPS origin, and the production domain (D-01).

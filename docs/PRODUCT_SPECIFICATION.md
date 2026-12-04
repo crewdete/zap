@@ -1,18 +1,19 @@
 # Zap Pro Connect — Product Specification
 
-> Status: **living document**, created in Phase 01.
-> This file records what is currently known about the product. It distinguishes:
+> Status: **living document**. Created in Phase 01, consolidated in Phase 01.1.
+> Markers:
 >
 > - **[CONFIRMED]** — stated by the project owner.
-> - **[RECOMMENDED]** — technical/product recommendation made during Phase 01; needs owner sign-off.
-> - **[OPEN]** — unresolved decision; tracked in [§ 8](#8-open-product-questions).
+> - **[RECOMMENDED]** — technical/product recommendation; needs owner sign-off before it is relied on.
+> - **[OPEN]** — unresolved decision; tracked in [§ 10](#10-open-and-resolved-questions).
 >
-> The complete functional specification has not yet been added to the repository. When it is,
-> it becomes the authoritative reference and this file must be reconciled with it.
+> The complete functional specification has not been added to the repository. When it is, it
+> becomes the authoritative reference and this file must be reconciled with it.
 
 Related documents: [BUSINESS_RULES.md](BUSINESS_RULES.md) · [PERMISSIONS_MATRIX.md](PERMISSIONS_MATRIX.md) ·
 [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md) · [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md) ·
-[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md)
+[DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) ·
+[TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) · [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)
 
 ---
 
@@ -37,58 +38,87 @@ occurrence, with a full audit trail.
 | Term (EN, used in code) | Term (PT-BR) | Meaning |
 |---|---|---|
 | Administrator / `admin` | ADM / Administrador | Full control. |
-| Coordinator / `coordinator` | Coordenador | Oversees operations; must acknowledge each occurrence before execution starts. |
+| Coordinator / `coordinator` | Coordenador | Oversees operations; must register CIENTE before execution can begin. |
 | General coordinator | Coordenador geral | A coordinator whose permission is "All condominiums" (`condominium_scope = 'all'`). |
-| Field supervisor / `supervisor` | Encarregado | Executes / manages execution of the work on site. |
+| Field supervisor / `supervisor` | Encarregado | Assumes and executes the work on site. |
 | Resident | Morador / cliente | Anonymous person submitting a manifestation. |
 | Condominium | Condomínio | Tenant boundary: every operational record belongs to exactly one. |
 | Tower / Floor | Torre / Andar | Optional location hierarchy inside a condominium. |
 | Environment | Ambiente | A concrete place (e.g. "Lobby", "Pool", "Garage B2") identified by a permanent QR Code. |
 | QR Code template | Modelo de QR Code | Reusable definition of the public form shown when a QR Code is scanned. |
 | Manifestation | Manifestação | What a resident submits through the public form. |
+| Protocol | Protocolo | Identifier generated for each submission and shown to the resident. |
 | Occurrence | Ocorrência | The internal operational record created from a manifestation, worked on by staff. |
 
-## 3. CLIENT side (residents)
+## 3. CLIENT side — resident QR form
 
-**[CONFIRMED]**
-- Residents access a public form by scanning a QR Code.
-- Each QR Code identifies a **permanent** condominium environment.
-- Submissions are **anonymous**.
+### 3.1 Confirmed requirements **[CONFIRMED]**
+
+- Residents access a public form by scanning a QR Code. Each QR Code identifies a **permanent**
+  condominium environment.
+- The **condominium and environment are identified automatically** through the QR Code; the
+  resident never selects or types them.
+- The form contains **exactly four principal manifestation categories**:
+
+  | # | Label (displayed exactly) | Code (proposed, used in the database) |
+  |---|---|---|
+  | 1 | SOLICITAR REFORÇO NA LIMPEZA | `cleaning_reinforcement` |
+  | 2 | SOLICITAR ATENÇÃO NA ZELADORIA | `caretaking_attention` |
+  | 3 | SUGERIR UMA MELHORIA | `improvement_suggestion` |
+  | 4 | REGISTRAR UM ELOGIO | `compliment` |
+
+- **Optional** observation text.
+- **Optional** photo or video attachment.
+- **Anonymous** submission: name, telephone number and apartment number are **not** required.
+- A **protocol** is generated for each submission.
+- The form is **mobile-first**.
 - Residents never receive access to internal application data.
 
-**[RECOMMENDED]**
-- The form shows only what the resident needs: the environment's display name, the condominium's
-  display name (OPEN: confirm whether the condominium name may be shown) and the form fields
-  defined by the QR Code's template version.
-- After submitting, the resident sees a confirmation screen. No tracking of the occurrence by the
-  resident (that would require identity or a tracking token — OPEN Q-P3).
-- Anti-abuse protections are applied server-side (rate limiting, optional CAPTCHA, payload limits);
-  see [TECHNICAL_ARCHITECTURE.md § 7](TECHNICAL_ARCHITECTURE.md#7-security-architecture).
+### 3.2 Recommendations **[RECOMMENDED]**
 
-## 4. USERS side (field supervisors and coordinators)
+- After submitting, the resident sees a confirmation screen showing the protocol.
+- The protocol is generated server-side, is unique, and is not derived from internal ids. If it
+  ever allows status lookup (Q-P3), it must also be unguessable.
+- Anti-abuse protections are applied server-side (rate limiting, optional CAPTCHA, payload and
+  attachment limits); see [TECHNICAL_ARCHITECTURE.md § 7](TECHNICAL_ARCHITECTURE.md#7-security-architecture).
+- The form does not ask for any personal data. Because the observation text is free text, residents
+  could still type personal data into it; this is treated as potentially personal data (LGPD).
+
+## 4. USERS side — field supervisors and coordinators
 
 **[CONFIRMED]**
 - Field supervisors see only condominiums assigned to them.
 - Coordinators see all condominiums by default; a coordinator may instead be restricted to
   specific condominiums. A coordinator with "All condominiums" is a *general coordinator* and
   automatically gains access to condominiums created later.
-- Every occurrence has **two independent operational status flows**: the field supervisor's and
-  the coordinator's.
-- The coordinator's acknowledgment is **mandatory before execution can begin**.
-- An occurrence closes only after **both** flows reach their final states.
-- All employee actions are auditable; reopening preserves previous history.
+- Every occurrence has **two independent but related status flows**:
 
-**[RECOMMENDED]** (to be detailed in the phase that implements them)
-- An occurrence list per accessible condominium, filterable by status, environment and date.
-- Occurrence detail with the resident's manifestation, attachments, both status flows and the full
-  event history.
-- Internal notifications and browser push notifications for relevant events.
+  | Step | Field supervisor (encarregado) | Coordinator (coordenador) |
+  |---|---|---|
+  | 1 | NOTIFICADO | NOTIFICADO |
+  | 2 | ASSUMIDO | CIENTE |
+  | 3 | EXECUÇÃO | MONITORAMENTO |
+  | 4 | CONCLUÍDO | CONCLUSÃO VALIDADA |
+
+- The coordinator must register **CIENTE** before the field supervisor can begin **EXECUÇÃO**.
+- The field supervisor's **ASSUMIDO** action is separate from the coordinator's acknowledgment.
+- An occurrence is **closed only when** the field supervisor reaches **CONCLUÍDO** and the
+  coordinator reaches **CONCLUSÃO VALIDADA**.
+- The **coordinator may reopen** an occurrence when the resolution is unsatisfactory. Reopening
+  preserves the complete previous history and returns the field supervisor's flow to **EXECUÇÃO**.
+- **All actions are recorded with the responsible user and timestamp.**
+
+Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycle).
+
+**[RECOMMENDED]** (detailed in the phase that implements them)
+- An occurrence list per accessible condominium, filterable by status, category, environment and date.
+- An occurrence detail view with the manifestation, attachments, both status flows and the full event history.
 - Staff can attach photographs/videos (e.g. evidence of execution).
 
 ## 5. ADMIN side
 
 **[CONFIRMED]** Complete administrative control, which includes at least:
-- Users (create, edit, deactivate; assign role and condominium permissions).
+- Users: create, edit, deactivate, and assign role and condominium permissions.
 - Condominiums and their towers, floors and environments.
 - QR Code templates, template versions and QR Code instances. When a template changes, the admin
   chooses whether the change applies to **all existing linked QR Codes** or **only to newly created
@@ -96,40 +126,100 @@ occurrence, with a full audit trail.
 - Administrative configuration.
 - Access to all condominiums and to the audit history.
 
-## 6. Cross-cutting requirements
+## 6. Notifications **[CONFIRMED — approved in Phase 01.1, not implemented]**
+
+- The internal notification system is always available, independently of browser push permission.
+- Browser push notifications (Web Push API + Service Worker) are part of the product scope:
+  - Notification permission is requested when an administrator or staff user accesses the application.
+  - If permission is granted, push notifications are sent for **new manifestations** and **relevant
+    occurrence status changes**.
+  - Notifications respect user roles and condominium access permissions.
+  - Clicking a notification opens the corresponding occurrence.
+  - If permission is denied, the application keeps working normally; users may enable
+    notifications later.
+  - Standard device/browser notification behaviour only: **no** custom sounds, custom audio or
+    custom vibration.
+- **No** WhatsApp Business API integration. Ordinary sharing of occurrence links is allowed.
+- **Platform limitation:** Web Push requires an eligible browser/platform. On iOS/iPadOS it works
+  only when the web app has been installed to the Home Screen (iOS/iPadOS 16.4 or later).
+
+Details: [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md).
+
+## 7. Visual identity and design direction **[CONFIRMED — Phase 01.1]**
+
+Zap Pro Connect has a **clean, modern, minimalist and professional** visual identity. This direction
+is official and guides all frontend development. Operational rules (tokens, components, usage) are
+in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+
+- **Colour:** the interface is predominantly neutral.
+  - Off-white primary background.
+  - Light and medium grays for surfaces, borders, secondary backgrounds and structure.
+  - Dark gray or near-black for primary text.
+  - Vibrant accents used selectively, especially **orange** and **green**. Other vibrant colours
+    only when they communicate meaningful status or category distinctions.
+  - Colour is used consistently for status indicators, notifications, important actions, category
+    identification, small highlights and relevant dashboard indicators.
+  - Vibrant colours are accents, never large dominant backgrounds. No gradients, visual noise,
+    unnecessary decoration or heavily saturated large surfaces.
+- **Typography:** Arial, or a close system sans-serif equivalent, for readability, consistency and
+  fast loading. No decorative or futuristic fonts, exaggerated letter spacing or stylized headings.
+- **Feel:** minimalist, organized, modern, professional, lightweight, easy to understand and
+  efficient for everyday operational use.
+- **Use:** clear hierarchy, consistent spacing, restrained borders and shadows, simple icons, clean
+  cards and tables, well-organized navigation, consistent buttons, clear status labels and
+  responsive layouts. It must not look like a generic admin template filled with unnecessary components.
+- **Resident form vs. internal platform:** the layouts may differ but share the same identity. The
+  resident form must be especially simple and easy to use on mobile devices.
+
+## 8. Cross-cutting requirements
 
 **[CONFIRMED]**
-- Responsive web application: desktop, tablet and mobile browsers.
-- Backend: Supabase (Postgres, Auth, Storage for photographs and videos, Realtime, Edge Functions, RLS).
-- Web Push API + Service Worker for browser notifications.
-- Internal notification system.
+- Responsive web application (installable PWA) for desktop, tablet and mobile browsers.
+- Approved stack: React + TypeScript + Vite; Supabase (PostgreSQL, Auth, Storage, Realtime, Edge
+  Functions, RLS); Web Push API + Service Worker. See [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) (ADR-002).
 - Role-based access control with condominium-level data isolation, enforced server-side.
 - Audit logs and occurrence history.
+- Any phase that produces or substantially changes a visual interface must be reviewed through
+  **real screenshots** of the running application. See [DEVELOPMENT_ROADMAP.md § Visual review workflow](DEVELOPMENT_ROADMAP.md#visual-review-workflow).
 
 **[RECOMMENDED]**
-- User interface language: Brazilian Portuguese (pt-BR); code, schema and docs in English
-  (OPEN Q-P1).
-- Time zone for display: `America/Sao_Paulo`; all timestamps stored as `timestamptz` (UTC).
+- Time zone for display: `America/Sao_Paulo`. All timestamps are stored as `timestamptz` (UTC).
 
-## 7. Out of scope (as currently known)
+## 9. Out of scope (as currently known)
 
 - Resident accounts or resident login.
-- Native mobile apps (the product is a responsive web app; installable PWA is recommended for push on iOS).
+- Native mobile apps (the product is a responsive, installable web app).
+- WhatsApp Business API integration **[CONFIRMED]**.
+- Custom notification sounds, audio or vibration **[CONFIRMED]**.
 - Billing, contracts, payroll or scheduling of Zap Pro staff (not mentioned in any requirement).
 
-## 8. Open product questions
+## 10. Open and resolved questions
+
+Reviewed in Phase 01.1. A question is **resolved** only where the owner has stated the answer; a
+partly answered question stays open with its remaining scope narrowed.
+
+### 10.1 Resolved
+
+| ID | Question | Resolution (source) |
+|---|---|---|
+| Q-P2 | Form fields; attachments from residents? | Four fixed categories, optional observation text, optional photo or video, anonymous, no mandatory name/telephone/apartment, automatic condominium/environment identification, protocol per submission, mobile-first (§ 3.1; Phase 01.1). |
+| Q-P4 | Status names and transitions; who may reopen. | Supervisor flow NOTIFICADO → ASSUMIDO → EXECUÇÃO → CONCLUÍDO; coordinator flow NOTIFICADO → CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA. CIENTE required before EXECUÇÃO; closure requires CONCLUÍDO + CONCLUSÃO VALIDADA; the coordinator reopens, returning the supervisor flow to EXECUÇÃO (§ 4; Phase 01.1). Residual details are Q-P13 and Q-P16. |
+| Q-P10 | Production domain for QR Code URLs. | **Deliberately deferred** to the final deployment phase (Phase 06), before production QR Codes are generated and distributed. No production QR Code, printed material or permanent URL may be assumed before then (Phase 01.1). Tracked as deployment decision **D-01** in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
+
+### 10.2 Still open
 
 | ID | Question | Impact |
 |---|---|---|
-| Q-P1 | Confirm UI language (pt-BR only? multilingual?). | Frontend i18n setup. |
-| Q-P2 | What fields does a resident form contain (category list, free text, photo/video upload, optional contact)? Are attachments allowed from residents? | Template definition format; Storage policies; anti-abuse. |
-| Q-P3 | Should a resident be able to follow up on their manifestation (e.g. protocol number)? | Would require a per-submission tracking token. |
-| Q-P4 | Exact status names and transitions for both flows (supervisor and coordinator), and who may reopen an occurrence. | Occurrence workflow; see proposal in [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycle). |
-| Q-P5 | Is an occurrence assigned to a specific supervisor, or worked by any supervisor assigned to that condominium? | `occurrences` schema, notifications. |
-| Q-P6 | Can several manifestations be merged into one occurrence (duplicates)? | `occurrences` ↔ `manifestations` cardinality. |
-| Q-P7 | Who receives notifications for each event type (do admins receive operational notifications)? | Notification fan-out rules. |
-| Q-P8 | Can spam/invalid manifestations be discarded, and by whom? | Occurrence lifecycle (`cancelled` state). |
+| Q-P1 | Categories and statuses are defined in Portuguese. Is the whole interface pt-BR only, or is any other language required? | i18n setup (recommended: pt-BR, with strings kept in one place so other languages can be added later). |
+| Q-P3 | A protocol is generated and shown (confirmed). Can the resident use it later to check the status of their manifestation? | If yes: a public lookup endpoint and an unguessable protocol format. Protocol display format is also open. |
+| Q-P5 | When a field supervisor registers ASSUMIDO, does the occurrence become exclusively theirs? Can other supervisors assigned to the condominium still act on it? | Occurrence ownership column, permissions, notification targeting. |
+| Q-P6 | Can several manifestations be merged into one occurrence (duplicates)? | `occurrences` ↔ `manifestations` cardinality (currently designed 1:1). |
+| Q-P7 | Push goes to admins and staff, for new manifestations and *relevant* status changes, respecting permissions (confirmed). Which status changes are relevant for which role? | Notification fan-out table in [NOTIFICATION_SYSTEM.md § 2](NOTIFICATION_SYSTEM.md#2-event--recipient-rules). |
+| Q-P8 | Can spam/invalid manifestations be discarded, and by whom? | Would add a cancellation outcome outside the two confirmed flows. |
 | Q-P9 | May the public form show the condominium name, or only the environment name? | Public data exposure. |
-| Q-P10 | Production domain for QR Code URLs (must be permanent before any QR Code is printed). | QR permanence. |
-| Q-P11 | Maximum photo/video size and duration; retention period for media. | Storage limits and costs. |
-| Q-P12 | Should staff see the names of other staff members (e.g. who acknowledged an occurrence)? | `profiles` read policy; event snapshots. |
+| Q-P11 | Maximum photo/video size and duration; number of attachments per submission (requirement wording is singular: "a photo or video"); media retention period. | Storage limits and cost. |
+| Q-P12 | Should staff see the names of other staff members (e.g. who registered CIENTE)? Actions are recorded with the responsible user; this concerns who can *read* those names. | `profiles` read policy; event name snapshots. |
+| Q-P13 | Coordinator flow on reopen: when the supervisor flow returns to EXECUÇÃO, which state does the coordinator flow return to (e.g. MONITORAMENTO)? Can a coordinator reopen before or only after closure? | Reopen transition definition. |
+| Q-P14 | Do all four categories, including REGISTRAR UM ELOGIO and SUGERIR UMA MELHORIA, create an operational occurrence that follows both status flows? | Occurrence creation rules, dashboards, notifications. |
+| Q-P15 | Since the four categories are fixed, what may a QR Code template customize (titles, introductory text, which categories are shown, visual details)? | `qr_template_versions.definition` format. |
+| Q-P16 | Ordering constraints not stated explicitly: (a) must the supervisor reach ASSUMIDO before EXECUÇÃO? (b) can CONCLUSÃO VALIDADA be registered only after CONCLUÍDO? (c) can admins perform coordinator/supervisor actions, and can coordinators act on the supervisor flow? | Transition table and permissions. Current design assumes (a) yes, (b) yes, (c) admins yes and coordinators no, all marked [RECOMMENDED]. |

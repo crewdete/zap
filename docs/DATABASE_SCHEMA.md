@@ -2,7 +2,7 @@
 
 > **Implemented** = exists in `supabase/migrations/` (Phase 01).
 > **Planned (Phase N)** = designed here, *not* migrated yet. Planned designs may change when the
-> open questions in [PRODUCT_SPECIFICATION.md § 8](PRODUCT_SPECIFICATION.md#8-open-product-questions)
+> open questions in [PRODUCT_SPECIFICATION.md § 10](PRODUCT_SPECIFICATION.md#10-open-and-resolved-questions)
 > are answered; update this document in the same change as the migration.
 >
 > Conventions: [TECHNICAL_ARCHITECTURE.md § 8](TECHNICAL_ARCHITECTURE.md#8-cross-cutting-conventions).
@@ -36,6 +36,10 @@
 | 22 | `app_settings` | Administrative configuration (key/value) | Planned (06; earlier if needed) |
 
 Enums (implemented): `app_role ('admin','coordinator','supervisor')`, `condominium_scope ('all','assigned')`.
+Enum (planned, Phase 03, values confirmed in Phase 01.1): `manifestation_category ('cleaning_reinforcement',
+'caretaking_attention', 'improvement_suggestion', 'compliment')`, labelled respectively SOLICITAR REFORÇO NA
+LIMPEZA, SOLICITAR ATENÇÃO NA ZELADORIA, SUGERIR UMA MELHORIA, REGISTRAR UM ELOGIO (BR-35). An enum is
+appropriate here because the four categories are fixed by the owner and are not editable by templates.
 
 ```mermaid
 erDiagram
@@ -179,7 +183,9 @@ Access: SELECT all active staff (OPEN: may be admin-only); write admin.
 ## 9. `qr_template_versions` — Planned (Phase 03)
 
 `id` uuid PK · `template_id` FK not null · `version_number` int not null · `definition` jsonb not
-null (form schema: title, intro text, fields, categories, attachment policy) · `status`
+null (presentation of the form, e.g. title and introductory text; the exact customizable scope is
+OPEN, Q-P15. The four categories, optional observation and optional photo/video are fixed by
+BR-35..BR-37 and cannot be removed by a template) · `status`
 (`draft` | `published`) · `published_at` · `published_by` · `created_at`, `created_by`.
 **Unique** `(template_id, version_number)`. Published rows immutable (trigger, BR-26).
 `definition` validated by a JSON-schema check function on publish.
@@ -202,15 +208,18 @@ readable by `anon` (public lookups go through `public-form` Edge Function).
 ## 11. `manifestations` — Planned (Phase 03)
 
 **Purpose**: what the resident submitted, kept verbatim (anonymous, BR-07).
-`id` uuid PK · `condominium_id` · `environment_id` · `qr_code_id` · `template_version_id`
-(version shown to the resident, BR-24) · `answers` jsonb not null (validated against the version
-definition) · `category` text null (denormalized for filtering, if the template defines one) ·
-`submitted_at` timestamptz.
-**No** IP address, user agent or identity columns. Inserted only by a SECURITY DEFINER function
-called from `submit-manifestation`. Immutable after insert.
+`id` uuid PK · `protocol` text **unique** not null (generated server-side per submission, BR-38;
+format OPEN, Q-P3; never derived from internal ids) · `condominium_id` · `environment_id` ·
+`qr_code_id` (all three derived from the QR token, BR-34) · `template_version_id` (version shown to
+the resident, BR-24) · `category` `manifestation_category` not null (BR-35) · `observation` text
+null (optional, BR-36; server-side length limit, proposed 2,000 characters) · `submitted_at` timestamptz.
+**No** name, telephone, apartment, IP address, user agent or other identity columns (BR-07).
+Inserted only by a SECURITY DEFINER function called from `submit-manifestation`. Immutable after insert.
 Composite FKs to `environments` and `qr_codes` on `condominium_id`.
-Indexes: `(condominium_id, submitted_at desc)`, `(qr_code_id)`.
-Access: SELECT staff with condominium access; no client writes.
+Indexes: unique `protocol`; `(condominium_id, submitted_at desc)`; `(condominium_id, category)`; `(qr_code_id)`.
+Access: SELECT staff with condominium access; no client writes. Any resident status lookup by
+protocol (Q-P3) would go through an Edge Function, never through table access.
+Optional photo/video (BR-37): stored as an `attachments` row with `source = 'resident'`.
 
 ## 12. `public_submission_attempts` — Planned (Phase 03)
 
@@ -225,35 +234,49 @@ Admin aggregate views may be added later.
 
 ## 13–15. Status lookups and transitions — Planned (Phase 04)
 
-`coordinator_statuses` / `supervisor_statuses`: `code` text PK · `label` text (pt-BR) ·
-`sort_order` · `is_initial` bool · `is_final` bool · plus
+`coordinator_statuses` / `supervisor_statuses`: `code` text PK · `label` text (pt-BR, displayed
+exactly) · `sort_order` · `is_initial` bool · `is_final` bool · plus
 `counts_as_acknowledgment` (coordinator) / `requires_coordinator_acknowledgment` (supervisor).
-Partial unique index enforcing exactly one `is_initial` per table.
+A partial unique index enforces exactly one `is_initial` per table. Seeded by migration with the
+**confirmed** values ([BUSINESS_RULES.md § 4.2](BUSINESS_RULES.md#42-confirmed-status-model)):
+
+| Table | code → label | Flags |
+|---|---|---|
+| `supervisor_statuses` | `notified` → NOTIFICADO · `assumed` → ASSUMIDO · `in_execution` → EXECUÇÃO · `completed` → CONCLUÍDO | initial: `notified`; final: `completed`; `requires_coordinator_acknowledgment`: `in_execution`, `completed` |
+| `coordinator_statuses` | `notified` → NOTIFICADO · `acknowledged` → CIENTE · `monitoring` → MONITORAMENTO · `completion_validated` → CONCLUSÃO VALIDADA | initial: `notified`; final: `completion_validated`; `counts_as_acknowledgment`: `acknowledged`, `monitoring`, `completion_validated` |
+
 `occurrence_status_transitions`: `flow` (`coordinator` | `supervisor`) · `from_code` · `to_code` ·
-`allowed_roles app_role[]`; PK `(flow, from_code, to_code)`.
-Initial data = proposal in [BUSINESS_RULES.md § 4.2](BUSINESS_RULES.md#42-proposed-status-model-recommended--pending-confirmation-q-p4).
-Access: SELECT staff; write admin (or migration-only — OPEN).
+`allowed_roles app_role[]` · `is_reopen` bool; PK `(flow, from_code, to_code)`. Seeded with the
+confirmed transitions, plus the reopen transition supervisor `completed → in_execution` (coordinator
+only, BR-30/BR-32). Rows that depend on Q-P13/Q-P16 are added once those questions are answered.
+Access: SELECT staff; changed by migration only (statuses are confirmed product rules, not admin configuration).
 
 ## 16. `occurrences` — Planned (Phase 04)
 
 `id` uuid PK · `number` bigint identity (display "ZP-000123"; per-condominium numbering is OPEN) ·
 `condominium_id` · `environment_id` · `qr_code_id` · `manifestation_id` **unique** (1:1 unless
-merging is required, Q-P6) · `coordinator_status` FK → `coordinator_statuses` · `supervisor_status`
+merging is required, Q-P6; whether every category creates an occurrence is OPEN, Q-P14) · `category`
+(copied from the manifestation for filtering) · `coordinator_status` FK → `coordinator_statuses` · `supervisor_status`
 FK → `supervisor_statuses` · `cycle` int not null default 1 · `opened_at` · `closed_at` null ·
+`assumed_by` uuid null FK → `profiles` (supervisor who registered ASSUMIDO; exclusivity OPEN, Q-P5) ·
 `last_event_at` · timestamps.
 Invariants (trigger, using lookup flags):
-- BR-12/BR-27: supervisor status requiring acknowledgment ⇒ coordinator status counts as acknowledgment.
-- BR-13/BR-29: `closed_at is not null` ⇔ both statuses final.
+- BR-12/BR-27: supervisor status `in_execution`/`completed` ⇒ coordinator status counts as acknowledgment
+  (CIENTE, MONITORAMENTO or CONCLUSÃO VALIDADA).
+- BR-41: `assumed` has no coordinator precondition.
+- BR-13/BR-29: `closed_at is not null` ⇔ supervisor `completed` and coordinator `completion_validated`.
+- BR-30/BR-43: reopen sets supervisor to `in_execution`, clears `closed_at`, increments `cycle`.
 Indexes: `(condominium_id, closed_at nulls first, opened_at desc)`; `(environment_id)`;
 partial `(condominium_id) where closed_at is null`.
 Access: SELECT staff with condominium access. **No direct UPDATE grant**: changes via RPCs
 `set_coordinator_status(occurrence_id, to_code, note)`, `set_supervisor_status(...)`,
-`reopen_occurrence(occurrence_id, reason)` (SECURITY DEFINER; check role, scope, transition table,
+`reopen_occurrence(occurrence_id, reason)` (coordinator, BR-32) (SECURITY DEFINER; check role, scope, transition table,
 expected current status for optimistic concurrency; write `occurrence_events`).
 
 ## 17. `occurrence_events` — Planned (Phase 04)
 
-**Purpose**: append-only domain history visible to staff (BR-14, BR-15).
+**Purpose**: append-only domain history visible to staff (BR-14, BR-15). Every action records the
+responsible user and timestamp (BR-42).
 `id` bigint identity PK · `occurrence_id` · `condominium_id` · `cycle` int · `event_type`
 (`created`, `coordinator_status_changed`, `supervisor_status_changed`, `comment_added`,
 `attachment_added`, `closed`, `reopened`, …) · `flow` null · `from_status` · `to_status` ·
@@ -267,7 +290,8 @@ Access: SELECT staff with condominium access; inserted only by workflow function
 `id` uuid PK · `condominium_id` · `occurrence_id` · `manifestation_id` null · `occurrence_event_id` null ·
 `source` (`resident` | `staff`) · `uploaded_by` uuid null · `bucket` · `object_path` unique ·
 `media_kind` (`image` | `video`) · `mime_type` · `size_bytes` · `status` (`pending` | `ready` | `rejected`) ·
-`created_at`. Object path starts with `condominium_id`. Never hard-deleted (OPEN: retention, Q-P11).
+`created_at`. Object path starts with `condominium_id`. Resident attachments are optional: a photo or a video (BR-37). Count, size and duration limits
+and retention are OPEN (Q-P11). Never hard-deleted.
 Access: SELECT staff with condominium access (download via signed URL); INSERT through RPC/Edge
 Function only.
 

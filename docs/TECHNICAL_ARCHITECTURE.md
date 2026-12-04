@@ -1,8 +1,12 @@
 # Zap Pro Connect — Technical Architecture
 
-> Status: Phase 01 baseline. Markers: **[DECIDED]** in place in the repository ·
-> **[RECOMMENDED]** proposed, requires approval before the phase that implements it ·
-> **[OPEN]** unresolved.
+> Status: Phase 01 baseline; architecture **formally approved by the project owner in Phase 01.1**
+> (see ADR-002 and § 3). Markers: **[APPROVED]** approved by the owner · **[DECIDED]** in place in
+> the repository · **[RECOMMENDED]** proposed, requires approval before the phase that implements
+> it · **[OPEN]** unresolved.
+>
+> The approved architecture must not be replaced or substantially altered without the owner's
+> authorization.
 >
 > Architecture Decision Records (ADRs) are kept in [§ 10](#10-architecture-decision-records).
 
@@ -53,24 +57,29 @@ Key principles:
 
 | Layer | Choice | Status | Notes |
 |---|---|---|---|
-| Database | Supabase Postgres 17 (local config `major_version: 17`) | DECIDED (config) | Hosted project version must match; verify with `SHOW server_version`. |
+| Frontend | **React + TypeScript + Vite** | **APPROVED** (ADR-002) | Scaffolded in Phase 02. |
+| Application model | Responsive **Progressive Web App** (installable) | **APPROVED** | Required for Web Push on iOS/iPadOS. |
+| Backend | **Supabase** (no custom API server) | **APPROVED** (ADR-001) | |
+| Database | **PostgreSQL through Supabase** (local config `major_version: 17`) | **APPROVED** | The hosted project version must match; verify with `SHOW server_version`. |
+| Access control | **PostgreSQL Row Level Security** | **APPROVED** | Implemented for Phase 01 tables. |
+| Auth | **Supabase Auth**, email + password, public sign-up disabled | **APPROVED** | Local config hardened in Phase 01; the hosted project must match (§ 9). |
+| File storage | **Supabase Storage**, private buckets | **APPROVED** | Phase 04. |
+| Realtime | **Supabase Realtime** (Postgres Changes; later Broadcast on private channels if needed) | **APPROVED** | Phase 05. |
+| Server-side operations | **Supabase Edge Functions** (Deno, TypeScript) and **secure database functions** (SECURITY DEFINER, `private` schema) | **APPROVED** | Phases 02–05. |
+| Push notifications | **Web Push API + Service Worker** (VAPID) | **APPROVED** | Phase 05. See [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md). |
 | Migrations | Supabase CLI, `supabase/migrations/*.sql` | DECIDED | Version-controlled, forward-only. |
-| Auth | Supabase Auth, email + password, public sign-up disabled | DECIDED (local config) | Hosted project must be configured identically (see § 9). |
-| Storage | Supabase Storage, private buckets | RECOMMENDED | Phase 04. |
-| Realtime | Supabase Realtime (Postgres Changes, later Broadcast with private channels) | RECOMMENDED | Phase 05. |
-| Server logic | Supabase Edge Functions (Deno, TypeScript) | RECOMMENDED | Phases 02–05. |
-| Frontend | **React + TypeScript + Vite** single-page app, installable PWA | RECOMMENDED — **needs approval** (ADR-002) | Phase 02 scaffolds it. |
-| Routing / data | React Router; TanStack Query; `@supabase/supabase-js` v2 | RECOMMENDED | |
-| Styling | Tailwind CSS (mobile-first, responsive) | RECOMMENDED | Any component library is OPEN. |
-| Service Worker | Hand-written SW for push + app-shell caching (or `vite-plugin-pwa` in injectManifest mode) | RECOMMENDED | Phase 05. |
+| Routing / data | React Router; TanStack Query; `@supabase/supabase-js` v2 | RECOMMENDED | Justified in the Phase 02 report. |
+| Styling | CSS custom properties per [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). A utility framework (e.g. Tailwind CSS) only if justified in Phase 02. | RECOMMENDED | **No UI component library** (design direction, Phase 01.1). |
+| Typography | Arial / system sans-serif stack; no web fonts | APPROVED (design direction) | |
+| Service Worker | Hand-written SW for push and app-shell caching (or `vite-plugin-pwa` in injectManifest mode, if justified) | RECOMMENDED | Phase 05. |
 | Package manager | npm (lockfile committed) | RECOMMENDED | Ships with Node 22 LTS; no extra tooling. |
-| Node.js | 22 LTS | RECOMMENDED | Pin in `.nvmrc` / `engines` in Phase 02. |
+| Node.js | 22 LTS | RECOMMENDED | Pinned in `.nvmrc` / `engines` in Phase 02. |
 | Unit / component tests | Vitest + Testing Library | RECOMMENDED | |
-| E2E tests | Playwright | RECOMMENDED | |
+| E2E tests and **screenshots** | Playwright | RECOMMENDED | Chromium and Playwright are already available in the development environment, so screenshots need no new external service (§ 11). |
 | DB tests | pgTAP via `supabase test db` | RECOMMENDED | RLS regression tests for every table. |
 | Lint / format | ESLint (typescript-eslint) + Prettier; `supabase db lint` for SQL | RECOMMENDED | |
 | CI | GitHub Actions: lint, typecheck, unit tests, migrations + pgTAP against `supabase start` | RECOMMENDED | |
-| Hosting (frontend) | Any static host with HTTPS and SPA fallback (e.g. Vercel, Netlify, Cloudflare Pages) | OPEN | No deployment in Phase 01. |
+| Hosting (frontend) and **production domain** | Any static host with HTTPS and SPA fallback | **OPEN, deferred** to the final deployment phase (decision D-01) | No deployment before then. See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
 
 ## 4. Application structure (planned)
 
@@ -150,7 +159,7 @@ Residents never open Realtime connections.
 
 Private bucket(s) only, object path `{condominium_id}/{occurrence_id}/{uuid}.{ext}`; read access
 via RLS on `storage.objects` using `private.can_access_condominium()` on the first path segment and
-short-lived signed URLs. Resident uploads (if allowed, Q-P2) use signed upload URLs issued by
+short-lived signed URLs. Resident uploads (optional photo or video, confirmed: BR-37) use signed upload URLs issued by
 `submit-manifestation` after validation. Bucket-level `file_size_limit` and `allowed_mime_types`
 restrict content. EXIF/location metadata stripping is recommended for photographs.
 
@@ -223,7 +232,7 @@ No `.env` file exists yet. `.gitignore` excludes `.env*` files (root) and `supab
 - Hosted Supabase project(s) (staging and production recommended), with: public sign-up disabled,
   anonymous sign-ins disabled, password policy matching `supabase/config.jsonc`, SMTP provider for
   password-reset emails, site URL / redirect URLs for the real domain.
-- Production domain (needed before printing QR Codes — Q-P10).
+- Production domain: **deliberately deferred** to the final deployment phase (decision D-01). It must be selected before production QR Codes are generated and distributed.
 - VAPID key pair; CAPTCHA provider account (if adopted).
 - First administrator bootstrap procedure (one-off server-side script or dashboard action, documented in Phase 02).
 
@@ -234,8 +243,12 @@ lives in Postgres (RLS, functions) and Edge Functions. Trade-off: business logic
 and Deno; mitigated by keeping workflow rules in SQL functions (single enforcement point) and Edge
 Functions thin.
 
-**ADR-002 — React + Vite SPA (PWA) for the frontend.** [RECOMMENDED — requires approval]
-The repository had no framework. Because Supabase provides the API and all authorization is in the
+**ADR-002 — React + TypeScript + Vite SPA, delivered as a responsive PWA.**
+**[APPROVED by the project owner on 2026-12-04, Phase 01.1]**, together with the full stack in § 3:
+Supabase backend, PostgreSQL, Supabase Auth, Storage, Realtime, Edge Functions and secure database
+functions, RLS, and Web Push API + Service Worker. Replacing or substantially altering any part of
+this stack requires the owner's authorization.
+Rationale (from Phase 01): the repository had no framework. Because Supabase provides the API and all authorization is in the
 database, a server-rendering framework (e.g. Next.js) would add a server runtime, hosting
 constraints and a second place for auth logic without a clear benefit; SEO is irrelevant for an
 authenticated tool and a token-addressed public form. A static SPA deploys anywhere, works well as
@@ -259,9 +272,41 @@ exactly one of admin / coordinator / supervisor. If a user ever needs several ro
 `anon` INSERT on tables with RLS, which cannot rate-limit, verify CAPTCHA or validate payloads
 against a template schema.
 
-**ADR-007 — Status names in lookup tables + transition table.** [RECOMMENDED] Exact statuses are
-unconfirmed (Q-P4); lookup tables make labels/flags data, while invariants (BR-12, BR-13) remain
-enforced by constraints/triggers on flags (`counts_as_acknowledgment`, `is_final`).
+**ADR-007 — Status lookup tables + transition table.** [RECOMMENDED] The status names of both
+flows are now **confirmed** (Phase 01.1, [BUSINESS_RULES.md § 4.2](BUSINESS_RULES.md#42-confirmed-status-model)).
+Lookup tables are kept because the transition details are still partly open (Q-P13, Q-P16).
+Transitions and allowed roles become data, while the invariants (BR-12, BR-13) stay enforced by
+constraints/triggers on flags (`counts_as_acknowledgment`, `is_final`). The confirmed labels are
+seeded by migration and are not editable through the UI.
 
 **ADR-008 — Template versions are immutable snapshots; QR Codes pin a version.** [RECOMMENDED]
 Implements BR-10 deterministically and keeps manifestations interpretable forever.
+
+**ADR-009 — Design tokens as CSS custom properties; no UI component library.** [RECOMMENDED,
+follows the confirmed design direction] Keeps the product's own minimalist identity, avoids the
+look of a generic template and adds no dependency. Any styling or icon dependency must be
+justified in the phase that introduces it.
+
+**ADR-010 — Screenshot-based visual verification with Playwright.** [RECOMMENDED, implements the
+owner's Phase 01.1 requirement] Visual features are verified in a real browser against the running
+app, not by reading code. See § 11.
+
+## 11. Visual verification tooling
+
+Requirement **[CONFIRMED, Phase 01.1]**: every phase that creates or substantially changes a visual
+interface runs the application, opens it in a real browser, and delivers real screenshots
+(desktop and mobile) in its report. Full workflow: [DEVELOPMENT_ROADMAP.md § Visual review workflow](DEVELOPMENT_ROADMAP.md#visual-review-workflow).
+
+Tooling **[RECOMMENDED]**:
+- Chromium and Playwright are already installed in the Claude Code cloud environment, so they can
+  drive the local dev server (`vite`) and a local Supabase stack, with no external screenshot service.
+- In the project, Playwright (`@playwright/test`) also serves the planned E2E suite, so it is a
+  single dependency with two uses. Adding it as a devDependency is proposed in Phase 02 and
+  justified in that report.
+- Viewports: desktop 1440 × 900; mobile via Playwright's built-in phone emulation (e.g. iPhone 13,
+  Pixel 7); tablet (e.g. iPad) when a layout changes at that breakpoint.
+- Limitations to report every time: real push notification display (OS-level UI), the iOS Home
+  Screen install flow and the native permission prompts cannot be captured by headless browser
+  automation. These are verified manually on devices or listed as not tested.
+- Screenshots are delivered with the phase report. Whether they are also committed to the
+  repository is decided in Phase 02 (default: not committed, to keep the repository small).
