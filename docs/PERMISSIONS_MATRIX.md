@@ -3,7 +3,7 @@
 > All rules here are enforced in the database (RLS, grants, triggers, SECURITY DEFINER functions)
 > or in Edge Functions that re-check the caller in the database. The frontend only hides what the
 > user cannot do. Legend: ✅ allowed · 🔸 allowed within condominium scope · ❌ denied ·
-> ❔ open decision (see [PRODUCT_SPECIFICATION.md § 10.2](PRODUCT_SPECIFICATION.md#102-still-open)). Status column: **I** implemented (Phase 01), **P** planned.
+> ❔ open decision (see [PRODUCT_SPECIFICATION.md § 10.2](PRODUCT_SPECIFICATION.md#102-still-open)). Status column: **I** implemented (Phase 01–03), **P** planned.
 
 ## 1. Actors
 
@@ -14,7 +14,9 @@
 | Assigned coordinator | `role = 'coordinator' and condominium_scope = 'assigned'` |
 | Field supervisor (encarregado) | `role = 'supervisor'` (scope always `assigned`) |
 | Resident | No account. Postgres role `anon` is **never** used to reach tables; only public Edge Functions. |
-| Deactivated staff | `is_active = false` — denied everything except reading their own profile row. |
+| Suspended staff (Phase 03, BR-53) | `is_active = true and suspended_at is not null` — denied everything; existing sessions deleted, Auth sign-in banned. |
+| Deactivated staff | `is_active = false` — denied everything; existing sessions deleted, Auth sign-in banned (Phase 03, BR-54). |
+| Session no longer valid (Phase 03, BR-54) | JWT whose `session_id` is not in `auth.sessions` (signed out, revoked, suspended, deactivated) — every helper returns "no user", so RLS denies all rows even while the token has not expired. |
 
 "Within condominium scope" (🔸) = `private.can_access_condominium(condominium_id)`:
 scope `all` ⇒ every condominium, including ones created later; scope `assigned` ⇒ only rows in
@@ -30,19 +32,26 @@ scope `all` ⇒ every condominium, including ones created later; scope `assigned
 | Profiles — change own interface language (BR-52) | ✅ | ✅ | ✅ | ✅ | ❌ | I |
 | Profiles — change another user's interface language | ❌ | ❌ | ❌ | ❌ | ❌ | I |
 | Administration area of the app (`/admin`) | ✅ | ❌ (access denied) | ❌ | ❌ | ❌ | I (UX; data protected by RLS) |
-| Profiles — change role / scope / active | ✅ (not the last active admin) | ❌ | ❌ | ❌ | ❌ | I |
-| Profiles — change email | via `admin-users` only | ❌ | ❌ | ❌ | ❌ | I (no client grant) / P (function) |
-| Staff users — create / deactivate / revoke sessions | ✅ via `admin-users` | ❌ | ❌ | ❌ | ❌ | P |
+| Profiles — change role / scope / assignments / status | ✅ others only (BR-55; not the last active admin, BR-18) | ❌ | ❌ | ❌ | ❌ | I |
+| Profiles — change own role / scope / assignments / status | ❌ (BR-55, admins included) | ❌ | ❌ | ❌ | ❌ | I |
+| Profiles — change email | ✅ via `admin-users` only | ❌ | ❌ | ❌ | ❌ | I |
+| Staff users — invite (create) / resend access e-mail | ✅ via `admin-users` | ❌ | ❌ | ❌ | ❌ | I |
+| Staff users — suspend / deactivate / reactivate / end sessions | ✅ others only | ❌ | ❌ | ❌ | ❌ | I |
+| Staff users — read sign-in / invitation status | ✅ (`admin_staff_auth_status`) | ❌ (empty result) | ❌ | ❌ | ❌ | I |
 | **Condominiums** — read | ✅ all | ✅ all (dynamic) | 🔸 | 🔸 | ❌ | I |
 | Condominiums — create / edit / archive | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | **Condominium assignments** — read own | ✅ | ✅ | ✅ | ✅ | ❌ | I |
 | Condominium assignments — read all / manage | ✅ | ❌ | ❌ | ❌ | ❌ | I |
-| **Towers / floors / environments** — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| Towers / floors / environments — manage | ✅ | ❌ | ❌ | ❌ | ❌ | P |
-| **QR templates & versions** — read | ✅ | ❔ | ❔ | ❔ | ❌ | P |
-| QR templates — create / publish (choose apply mode) | ✅ | ❌ | ❌ | ❌ | ❌ | P |
-| **QR Codes** — read / print | ✅ | 🔸 ❔ | 🔸 ❔ | ❌ ❔ | ❌ | P |
-| QR Codes — create / deactivate | ✅ | ❌ | ❌ | ❌ | ❌ | P |
+| **Environments** — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
+| Environments — create / edit / order / archive | ✅ | ❌ | ❌ | ❌ | ❌ | I |
+| Towers / floors | — | — | — | — | — | not modelled (BR-57) |
+| **QR templates, versions & environment links** — read | ✅ | ❌ | ❌ | ❌ | ❌ | I (admin-only until a later phase needs otherwise) |
+| QR templates — create / new version (choose apply mode) / link environments / archive | ✅ | ❌ | ❌ | ❌ | ❌ | I |
+| **QR Codes** — read / download / share | ✅ | ❌ | ❌ | ❌ | ❌ | I (admin-only; staff access is an open question) |
+| QR Codes — create / change template or version / edit label / deactivate | ✅ | ❌ | ❌ | ❌ | ❌ | I |
+| QR Codes — delete, or change token / condominium / environment | ❌ (nobody) | ❌ | ❌ | ❌ | ❌ | I (BR-08, BR-59) |
+| **Fixed categories** (`manifestation_categories()`) — read | ✅ | ✅ | ✅ | ✅ | ❌ (public form in Phase 04) | I |
+| Fixed categories — create / rename / remove | ❌ (nobody) | ❌ | ❌ | ❌ | ❌ | I (BR-35) |
 | **Public form** — load by token | — | — | — | — | ✅ (rate-limited, active QR only) | P |
 | **Manifestation** — submit (one of 4 categories, optional observation; receives a protocol) | — | — | — | — | ✅ anonymous, via Edge Function | P |
 | Manifestations — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
@@ -74,8 +83,13 @@ scope `all` ⇒ every condominium, including ones created later; scope `assigned
 | No `anon` grants; `private` schema not usable by `anon` | migrations 0001–0003 |
 | `audit_log` admin-only SELECT; no write privileges for API roles; immutability triggers | `20261204120200_audit_log.sql` |
 | `preferred_locale` column grant + `profiles_guard_locale` trigger | `20261204190000_profiles_preferred_locale.sql` |
+| `private.current_session_is_valid()`, `private.effective_user_id()` (session + suspension check inside every helper above); `profiles_revoke_sessions`; BR-56 constraint triggers; self-change refusal in `profiles_guard_update`; RPCs `admin_create_staff_profile`, `admin_set_staff_access`, `admin_set_staff_status`, `admin_revoke_staff_sessions`, `admin_staff_auth_status` | `20261205100000_staff_status_and_session_revocation.sql` |
+| `environments` RLS + column grants + `environments_guard`; unique condominium name+address | `20261205100100_environments.sql` |
+| Admin-only RLS on `qr_templates`, `qr_template_versions`, `qr_template_environments`, `qr_codes`; insert-only versions; `qr_codes_guard`; composite FKs; RPCs `admin_create_template`, `admin_save_template_version`, `admin_set_qr_code_template` | `20261205100200_qr_templates_and_codes.sql` |
+| `admin-users` Edge Function (service role kept server-side; caller re-checked with `is_admin` through the caller's own JWT; Auth ban/unban, invite, e-mail change) | `supabase/functions/admin-users/index.ts` |
 
 Verified in Phase 01 with behavioural SQL tests. Since Phase 02 they are permanent regression tests:
 `supabase/tests/database/01_access_control.test.sql` (pgTAP, every role including anon and
 deactivated users), plus end-to-end tests that call PostgREST directly with each user's JWT
-(`web/e2e/auth.spec.ts`). See [AUTHENTICATION.md](AUTHENTICATION.md).
+(`web/e2e/auth.spec.ts`). Phase 03 added `supabase/tests/database/02_management.test.sql` and
+`web/e2e/admin.spec.ts` (revocation with a still-valid JWT, self-change refusal, isolation). See [AUTHENTICATION.md](AUTHENTICATION.md).

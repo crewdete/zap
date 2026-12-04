@@ -126,6 +126,25 @@ Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycl
 - Administrative configuration.
 - Access to all condominiums and to the audit history.
 
+**Implemented in Phase 03** (details in [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md),
+[STAFF_ADMINISTRATION.md](STAFF_ADMINISTRATION.md), [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md),
+[QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md)):
+- Condominiums: create, edit, activate/deactivate (history kept), duplicate prevention, detail page
+  with environments, team and QR Codes.
+- Hierarchy **Condominium → Environment** (owner decision; towers and floors are not modelled, a
+  free-text location is used instead). Environment names are free; manual order; per-environment
+  resident guidance.
+- Staff: invitation by e-mail (the person sets their own password), edit, role, scope ("Todos"
+  for coordinators), assignments, suspension (temporary, with reason), deactivation, reactivation,
+  end sessions, resend access e-mail. Immediate revocation. Nobody changes their own access.
+- QR templates: fixed set of texts, the four fixed categories shown read-only, linked to
+  environments, versioned, explicit "apply to all existing / only new QR Codes" choice.
+- QR Codes: permanent tokens per environment, template + version shown in the list, PNG/SVG
+  label (marked TESTE), native sharing with fallbacks, deactivation with reason.
+
+**Not yet implemented**: administrative configuration (`app_settings`), audit-log viewer (the
+log itself is recorded), the public form and everything after it.
+
 ## 6. Notifications **[CONFIRMED — approved in Phase 01.1, not implemented]**
 
 - The internal notification system is always available, independently of browser push permission.
@@ -205,6 +224,10 @@ partly answered question stays open with its remaining scope narrowed.
 | Q-P1 | Interface language(s). | Three languages: Português (pt-BR, default for first-time users), English and Español, selectable as "Português / English / Español"; preference persisted per user and independent between users; dates and numbers formatted per language; product name not translated (Phase 02). See [I18N.md](I18N.md), BR-51, BR-52. |
 | Q-P2 | Form fields; attachments from residents? | Four fixed categories, optional observation text, optional photo or video, anonymous, no mandatory name/telephone/apartment, automatic condominium/environment identification, protocol per submission, mobile-first (§ 3.1; Phase 01.1). |
 | Q-P4 | Status names and transitions; who may reopen. | Supervisor flow NOTIFICADO → ASSUMIDO → EXECUÇÃO → CONCLUÍDO; coordinator flow NOTIFICADO → CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA. CIENTE required before EXECUÇÃO; closure requires CONCLUÍDO + CONCLUSÃO VALIDADA; the coordinator reopens, returning the supervisor flow to EXECUÇÃO (§ 4; Phase 01.1). Residual details are Q-P13 and Q-P16. |
+| Q-P15 | What may a QR Code template customize? | Texts only: title, introduction, instructions, guidance and examples, observation label and help, attachment instructions, confirmation message. The four categories, the optional observation and the optional photo/video are fixed (Phase 03, [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md)). Environment-specific guidance lives on the environment (owner decision, Phase 03). |
+| Q-P17 | Location hierarchy depth. | Condominium → Environment only; towers/floors not modelled (owner decision, Phase 03, BR-57). |
+| Q-P18 | Suspension vs deactivation of staff. | Suspension = temporary block with reason, assignments kept; deactivation = left the company; both reversible and both revoke access immediately (owner decision, Phase 03, BR-53). |
+| Q-P19 | How staff accounts are created. | Invitation e-mail; the person sets their own password; ADM never sees a password (owner decision, Phase 03, BR-60). |
 | Q-P10 | Production domain for QR Code URLs. | **Deliberately deferred** to the final deployment phase (Phase 06), before production QR Codes are generated and distributed. No production QR Code, printed material or permanent URL may be assumed before then (Phase 01.1). Tracked as deployment decision **D-01** in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
 
 ### 10.2 Still open
@@ -221,5 +244,4 @@ partly answered question stays open with its remaining scope narrowed.
 | Q-P12 | Should staff see the names of other staff members (e.g. who registered CIENTE)? Actions are recorded with the responsible user; this concerns who can *read* those names. | `profiles` read policy; event name snapshots. |
 | Q-P13 | Coordinator flow on reopen: when the supervisor flow returns to EXECUÇÃO, which state does the coordinator flow return to (e.g. MONITORAMENTO)? Can a coordinator reopen before or only after closure? | Reopen transition definition. |
 | Q-P14 | Do all four categories, including REGISTRAR UM ELOGIO and SUGERIR UMA MELHORIA, create an operational occurrence that follows both status flows? | Occurrence creation rules, dashboards, notifications. |
-| Q-P15 | Since the four categories are fixed, what may a QR Code template customize (titles, introductory text, which categories are shown, visual details)? | `qr_template_versions.definition` format. |
 | Q-P16 | Ordering constraints not stated explicitly: (a) must the supervisor reach ASSUMIDO before EXECUÇÃO? (b) can CONCLUSÃO VALIDADA be registered only after CONCLUÍDO? (c) can admins perform coordinator/supervisor actions, and can coordinators act on the supervisor flow? | Transition table and permissions. Current design assumes (a) yes, (b) yes, (c) admins yes and coordinators no, all marked [RECOMMENDED]. |

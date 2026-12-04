@@ -40,16 +40,19 @@ badge; none links to a fake page.
 | Refresh / new tab | Session restored from `localStorage` (`zpc.auth`), validated with `getUser()` before any protected UI renders. |
 | Token refresh | `autoRefreshToken`; if refresh fails the client emits `SIGNED_OUT` and the user sees "session expired". |
 | Session revoked on the server | Detected on the next validation (reload, focus, every 60 s) ⇒ "session expired". |
-| Deactivation while signed in | Immediately: RLS returns nothing for the still-valid JWT (BR-17). UI: the profile re-check (focus, visibility change, every 60 s) signs the user out with an explanation. |
+| Deactivation or suspension while signed in | Immediately: the user's Auth sessions are deleted and the Auth user is banned, so RLS returns nothing for the still-valid JWT, refresh fails and sign-in is refused (BR-17, BR-53, BR-54). UI: the profile re-check (focus, visibility change, every 60 s) signs the user out with a "deactivated" or "suspended" message. |
+| "End sessions" by ADM | All sessions of that user are deleted; every device is signed out at its next request (BR-54). |
+| Invitation (Phase 03) | ADM invites from Equipe → Convidar; the e-mail ([`supabase/templates/invite.html`](../supabase/templates/invite.html)) links to `/reset-password?token_hash=…&type=invite`; the person sets a password (same policy as recovery), is signed out with "account activated" and signs in. ADM never sees or sets a password (BR-60). |
 | Sign out | `signOut({ scope: 'local' })` — ends this device's session and revokes its refresh token. |
 | Password changed via recovery | `signOut({ scope: 'global' })` — every session of the user is revoked; the user signs in again. |
 | Unauthorized area | Access-denied page inside the shell (`/admin` for non-admins). Unknown paths ⇒ not-found. |
 | Protected route while signed out | Redirect to `/login`, then back to the requested path after sign-in (same-origin paths only, no open redirect). |
 
-Known limitation: an access JWT stays cryptographically valid until it expires (`jwt_expiry`,
-3600 s). This is harmless for PostgREST because every request is re-authorized against the
-database. Banning the auth user and revoking refresh tokens at deactivation time belongs to the
-`admin-users` Edge Function, which ships with staff management (deferred, see roadmap).
+Revocation (Phase 03 — fixes the Phase 02 limitation): an access JWT still stays
+cryptographically valid until it expires (`jwt_expiry`, 3600 s), but every database helper now
+requires the token's `session_id` to exist in `auth.sessions`. Suspension, deactivation and "end
+sessions" delete those rows, so the token is refused on its very next request. Remaining limits
+are listed in [STAFF_ADMINISTRATION.md § 3](STAFF_ADMINISTRATION.md#3-effective-revocation-br-54--fixes-the-phase-02-one-hour-limitation).
 
 ## 4. Password recovery
 
@@ -68,6 +71,10 @@ database. Banning the auth user and revoking refresh tokens at deactivation time
 
 - Authentication → Email templates → *Reset password*: paste the content of
   `supabase/templates/recovery.html` and the subject from `supabase/config.jsonc`.
+- Authentication → Email templates → *Invite user* (Phase 03): paste
+  `supabase/templates/invite.html` and its subject from `supabase/config.jsonc`.
+- Deploy the `admin-users` Edge Function (it reads the platform-provided service key; nothing to
+  put in the frontend). Redirect URL `https://<domain>/reset-password` also covers invitations.
 - Authentication → URL configuration: Site URL and redirect URL `https://<domain>/reset-password`
   (domain deferred, D-01).
 - Custom SMTP provider (the built-in sender is for testing only).
@@ -84,6 +91,10 @@ database. Banning the auth user and revoking refresh tokens at deactivation time
 | Read the audit log | RLS (admin only) | pgTAP, E2E (REST) |
 | Change another user's language | RLS (row hidden) + `profiles_guard_locale` (admins included) | pgTAP |
 | Use a deactivated account's valid JWT | `private.is_active_staff()` in every helper | pgTAP, E2E (REST) |
+| Use a suspended account's, or a revoked session's, still-valid JWT | `private.effective_user_id()` (status + `auth.sessions` check) | pgTAP, E2E (REST + refresh + sign-in) |
+| Change own role / scope / status / assignments — **admins included** | `profiles_guard_update` (BR-55) | pgTAP, E2E (UI + REST) |
+| Call `admin-users` or staff RPCs | `is_admin()` re-checked in the database | pgTAP, E2E |
+| Create environments, templates, QR Codes; read QR Codes | RLS (admin only) | pgTAP, E2E (REST) |
 | Forge `role` in JWT `user_metadata` | roles are read from `profiles`, never from claims | E2E |
 
 ## 6. First administrator provisioning
@@ -107,9 +118,8 @@ Supabase project:
 
 3. Sign in at `/login`. The insert is recorded in `audit_log` (actor empty: SQL editor).
 
-Further administrators and staff are created inside the application once staff management
-exists. Until then, the same two steps apply with `role` `'coordinator'` or `'supervisor'`
-(supervisors and assigned coordinators also need `user_condominiums` rows).
+Since Phase 03, further administrators and staff are invited inside the application (Equipe →
+Convidar). See [STAFF_ADMINISTRATION.md](STAFF_ADMINISTRATION.md).
 
 ## 7. Testing
 

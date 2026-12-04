@@ -77,25 +77,56 @@ for (const c of E2E_CONDOMINIUMS) {
 
 for (const u of E2E_USERS) {
   const id = await upsertAuthUser(u.email);
-  const { error } = await admin.from('profiles').upsert(
-    {
-      id,
-      full_name: u.fullName,
-      email: u.email,
-      role: u.role,
-      condominium_scope: u.scope,
-      is_active: u.active,
-      deactivated_at: u.active ? null : new Date().toISOString(),
-      preferred_locale: 'pt-BR',
-    },
-    { onConflict: 'id' },
-  );
+  const target = {
+    id,
+    full_name: u.fullName,
+    email: u.email,
+    role: u.role,
+    condominium_scope: u.scope,
+    is_active: u.active,
+    deactivated_at: u.active ? null : new Date().toISOString(),
+    suspended_at: null,
+    suspension_reason: null,
+    preferred_locale: 'pt-BR',
+  };
+  // An active supervisor / assigned coordinator must always hold at least one condominium
+  // (BR-56, checked at commit). Write such profiles first with scope "all", sync the
+  // assignments, then apply the real role and scope.
+  const needsAssignments = u.active && u.scope === 'assigned';
+  const first = needsAssignments
+    ? { ...target, role: 'coordinator', condominium_scope: 'all' }
+    : target;
+  const { error } = await admin.from('profiles').upsert(first, { onConflict: 'id' });
   if (error) throw error;
-  await admin.from('user_condominiums').delete().eq('user_id', id);
-  for (const key of u.condominiums) {
+
+  const wanted = u.condominiums.map((key) => condoIds[key]);
+  for (const condominiumId of wanted) {
     const { error: e } = await admin
       .from('user_condominiums')
-      .insert({ user_id: id, condominium_id: condoIds[key] });
+      .upsert(
+        { user_id: id, condominium_id: condominiumId },
+        { onConflict: 'user_id,condominium_id' },
+      );
+    if (e) throw e;
+  }
+  const { data: existing } = await admin
+    .from('user_condominiums')
+    .select('condominium_id')
+    .eq('user_id', id);
+  for (const row of existing ?? []) {
+    if (!wanted.includes(row.condominium_id)) {
+      await admin
+        .from('user_condominiums')
+        .delete()
+        .eq('user_id', id)
+        .eq('condominium_id', row.condominium_id);
+    }
+  }
+  if (needsAssignments) {
+    const { error: e } = await admin
+      .from('profiles')
+      .update({ role: u.role, condominium_scope: u.scope })
+      .eq('id', id);
     if (e) throw e;
   }
   console.log(`seeded ${u.role.padEnd(11)} ${u.email}`);

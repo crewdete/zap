@@ -12,8 +12,10 @@ export interface Profile {
   role: AppRole;
   condominium_scope: CondominiumScope;
   is_active: boolean;
+  /** Temporary block (BR-53); the database already denies all data while set. */
+  suspended_at: string | null;
   preferred_locale: Locale;
 }
 
 export const PROFILE_COLUMNS =
-  'id, full_name, email, role, condominium_scope, is_active, preferred_locale';
+  'id, full_name, email, role, condominium_scope, is_active, suspended_at, preferred_locale';

@@ -127,6 +127,13 @@ As implemented: `web/src/{app,auth,components,i18n,lib,pages,styles}`, `web/e2e/
 
 No UI library, CSS framework, icon package or i18n library was added (icons are inline SVG).
 
+**Phase 03 dependencies** (`npm audit`: 0 vulnerabilities):
+
+| Package | Why |
+|---|---|
+| `qrcode-generator` (runtime, MIT, no dependencies, ~20 kB) | Encodes the QR matrix. QR encoding (Reed–Solomon, masking, version selection) is not worth re-implementing; the label SVG/PNG around the matrix is our own code. |
+| `jsqr`, `pngjs`, `@types/pngjs` (dev only) | Tests decode the generated PNG/SVG back to the URL (unit and E2E) to prove the QR Code is readable. Never shipped to the browser. |
+
 Route areas: `/q/:token` (public, no auth, no Supabase session), `/login`, `/admin/*`, `/app/*`
 (coordinators and supervisors). Route guards are a UX convenience only.
 
@@ -153,13 +160,13 @@ Route areas: `/q/:token` (public, no auth, no Supabase session), `/login`, `/adm
   `using (private.can_access_condominium(condominium_id))` (or the set-based
   `condominium_id in (select private.accessible_condominium_ids())` for large tables).
 
-### 5.3 Edge Functions (planned)
+### 5.3 Edge Functions
 
 | Function | Caller | Purpose | Phase |
 |---|---|---|---|
-| `admin-users` | Admin (JWT verified + `is_admin` re-checked in DB) | Create staff user (`auth.admin.createUser` + profile), change email, deactivate (ban + sign-out), password reset. | 02 |
-| `public-form` | Anonymous | Resolve QR token → minimal form payload (template version definition, environment display name). Rate-limited. | 03 |
-| `submit-manifestation` | Anonymous | Validate token, QR/environment/condominium active, payload against template version schema, rate limits, CAPTCHA; insert manifestation + occurrence + initial events atomically via a DB function; issue signed upload URLs for attachments if allowed. | 03 / 04 |
+| `admin-users` | Admin (JWT verified + `is_admin` re-checked in DB through the caller's own JWT, so the session check of BR-54 applies) | **Implemented in Phase 03**: `invite` (Auth invitation + `admin_create_staff_profile`, rolled back if the profile fails), `update_email`, `set_status` (DB status first, then Auth ban/unban), `resend_access_email`. Explicit input validation; redirect URL restricted to the configured site. | 03 |
+| `public-form` | Anonymous | Resolve QR token → minimal form payload (template version definition, environment display name and guidance). Rate-limited. | 04 (planned) |
+| `submit-manifestation` | Anonymous | Validate token, QR/environment/condominium active, payload against template version schema, rate limits, CAPTCHA; insert manifestation + occurrence + initial events atomically via a DB function; issue signed upload URLs for attachments if allowed. | 04 (planned) |
 | `dispatch-push` | Database (outbox) / scheduled | Send Web Push messages with VAPID, prune expired subscriptions. | 05 |
 
 Edge Functions that use the service-role/secret key must:
@@ -194,7 +201,9 @@ restrict content. EXIF/location metadata stripping is recommended for photograph
 | `IP_HASH_SECRET` (HMAC key for rate-limit fingerprints) | Edge Function secret | **Yes** |
 
 `web/.env.example` documents the two public frontend variables (`VITE_SUPABASE_URL`,
-`VITE_SUPABASE_PUBLISHABLE_KEY`); real values go in the git-ignored `web/.env.local`. The frontend
+`VITE_SUPABASE_PUBLISHABLE_KEY`) and, since Phase 03, the optional `VITE_PUBLIC_FORM_BASE_URL`
+(base of the URL encoded in QR Codes; empty ⇒ the app's own origin; never a production domain
+until D-01); real values go in the git-ignored `web/.env.local`. The frontend
 refuses to start with a secret or service-role key (`web/src/lib/env.ts`), and CI scans the
 production bundle (`npm run check:secrets`). E2E tooling reads the **local** secret key from the
 environment only, and refuses non-localhost URLs.
@@ -216,15 +225,15 @@ environment only, and refuses non-localhost URLs.
 | Concern | Control | Status |
 |---|---|---|
 | RLS everywhere | Every table in `public` has RLS enabled and explicit grants; `anon` gets nothing. Convention enforced by review and pgTAP tests. | Implemented for Phase 01 tables |
-| Condominium isolation | `private.can_access_condominium()`; composite FKs `(condominium_id, id)` on child tables so a child can never point at a parent of another condominium. | Helpers implemented; composite FKs planned |
+| Condominium isolation | `private.can_access_condominium()`; composite FKs `(condominium_id, id)` on child tables so a child can never point at a parent of another condominium. | Implemented (composite FKs on environments, template links and QR Codes since Phase 03) |
 | Admin privileges | `private.is_admin()` from DB, not JWT; privileged profile columns guarded by trigger; last-admin protection. | Implemented |
 | Coordinator / supervisor permissions | `condominium_scope` + `user_condominiums`; workflow RPCs check role per flow (BR-31). | Scope implemented; RPCs planned |
-| Anonymous submissions | Only via Edge Functions; DB function called with service role; strict payload schema & size limits. | Planned (Phase 03) |
-| Spam / abuse | Per-token and per-IP-fingerprint rate limits (HMAC-hashed IP, short retention), honeypot field, optional CAPTCHA (Cloudflare Turnstile recommended, OPEN), max attachment count/size, admin can deactivate a QR Code. | Planned (Phase 03) |
-| QR identifier security | Random ≥122-bit token, not derived from IDs; no enumeration endpoint; uniform error for unknown/inactive tokens. See [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md). | Planned (Phase 03) |
+| Anonymous submissions | Only via Edge Functions; DB function called with service role; strict payload schema & size limits. | Planned (Phase 04) |
+| Spam / abuse | Per-token and per-IP-fingerprint rate limits (HMAC-hashed IP, short retention), honeypot field, optional CAPTCHA (Cloudflare Turnstile recommended, OPEN), max attachment count/size, admin can deactivate a QR Code. | QR deactivation implemented (Phase 03); the rest planned (Phase 04) |
+| QR identifier security | Random 122-bit token, not derived from IDs; QR tables admin-only, never readable by `anon`; uniform error for unknown/inactive tokens in the public endpoint. See [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md). | Token + access implemented (Phase 03); public endpoint Phase 04 |
 | Secure file storage | Private buckets, path-scoped RLS, signed URLs, MIME/size limits. | Planned (Phase 04) |
 | Audit integrity | Append-only `audit_log` (no UPDATE/DELETE/TRUNCATE for any API role incl. `service_role`; triggers block even the owner unless triggers are disabled by a superuser). Writes only via SECURITY DEFINER trigger. | Implemented & tested |
-| Session revocation | (1) `is_active = false` ⇒ all RLS helpers fail on the next request; (2) the app re-checks the profile on focus/visibility and every 60 s and signs the user out; (3) `admin-users` bans the auth user and revokes refresh tokens; (4) access tokens expire after `jwt_expiry` (3600 s). | (1), (2) implemented and tested; (3) deferred to staff management |
+| Session revocation | (1) inactive or suspended profile ⇒ all RLS helpers fail on the next request; (2) every helper also requires the JWT's `session_id` to exist in `auth.sessions`, and suspension/deactivation/"end sessions" delete the sessions — so a still-unexpired access token is useless (Phase 03, BR-54); (3) `admin-users` bans the Auth user (no new sign-in); (4) the app re-checks the profile on focus/visibility and every 60 s and signs the user out. | All implemented and tested (pgTAP + E2E) |
 | Secrets | Service-role/secret key only in Edge Functions; `.env*` ignored by git. | Implemented (`.gitignore`) |
 | SECURITY DEFINER hygiene | `set search_path = ''`, fully-qualified names, kept in non-exposed `private` schema, EXECUTE revoked from `public`. | Implemented |
 | Personal data (LGPD) | Minimal resident data (anonymous); IP fingerprints hashed with short retention; staff PII visible only to self and admins. | Partially implemented (profiles policy) |
@@ -234,9 +243,12 @@ environment only, and refuses non-localhost URLs.
 - A Postgres superuser (Supabase dashboard SQL editor runs as `postgres`) can disable triggers and
   therefore alter `audit_log`. Mitigation: restrict dashboard access; optionally export audit logs to
   external WORM storage (OPEN).
-- Access JWTs remain cryptographically valid until expiry after deactivation; this matters only
-  for endpoints that trust JWT claims alone — therefore no Edge Function may authorize solely from
-  claims.
+- Access JWTs remain cryptographically valid until expiry after deactivation. Since Phase 03 the
+  database rejects them (session check), but any endpoint that trusted JWT claims alone would not
+  — therefore no Edge Function may authorize solely from claims. Supabase Storage and Realtime
+  (not used yet) must be checked for the same property when introduced.
+- The session check relies on GoTrue keeping `auth.sessions` and putting `session_id` in the JWT
+  (true for the pinned Supabase version). A GoTrue upgrade must re-run the revocation tests.
 
 ## 8. Cross-cutting conventions
 

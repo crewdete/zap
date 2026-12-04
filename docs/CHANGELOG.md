@@ -3,9 +3,66 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 03] — 2026-12-04 — Condominium management, environments, staff, permissions & QR Code administration
+
+Awaiting owner approval; Phase 04 not started.
+
+### Added
+
+- **Migrations** (additive only; no data removed):
+  - `20261205100000_staff_status_and_session_revocation.sql`: suspension columns; session-aware
+    `effective_user_id()` used by every RLS helper (immediate revocation, BR-54);
+    `profiles_revoke_sessions`; self-change refusal (BR-55); assignment requirement (BR-56);
+    staff RPCs.
+  - `20261205100100_environments.sql`: `environments`; unique condominium name + address (BR-61).
+  - `20261205100200_qr_templates_and_codes.sql`: `manifestation_category` enum and
+    `manifestation_categories()`; `qr_templates`, insert-only `qr_template_versions`,
+    `qr_template_environments`, `qr_codes`; template validation; versioning RPCs; audit triggers.
+- **Edge Function** `admin-users` (invite, e-mail change, suspend/deactivate/reactivate with
+  Auth ban, resend access e-mail) and the trilingual invite e-mail `supabase/templates/invite.html`.
+- **Admin UI** (`web/src/admin/`): condominiums list/detail (environments, team, QR Codes), team
+  list, invite, staff detail (access, effective permissions, status, sessions), templates list and
+  editor (fixed categories, preview, version history, apply decision), QR Codes list and detail
+  (label preview, PNG/SVG download, share, copy link, change template/version, deactivate).
+  Shared dialogs and admin components; `web/src/styles/admin.css`.
+- **Invitation flow** on `/reset-password?type=invite`; "suspended" and "account activated" notices.
+- **i18n**: `admin.*`, `auth.invite.*` and related keys in pt-BR, en and es.
+- **Tests**: pgTAP `02_management.test.sql` (98 assertions) and Phase 03 additions to
+  `01_access_control.test.sql`; unit tests `web/src/lib/lib.test.ts`; E2E `web/e2e/admin.spec.ts`
+  (12 tests); screenshot spec `web/e2e/screenshots-phase03.spec.ts`.
+- **Docs**: `CONDOMINIUM_MANAGEMENT.md`, `STAFF_ADMINISTRATION.md`, `TEMPLATE_VERSIONING.md`.
+- **Screenshots**: `docs/screenshots/phase-03/` (20 images).
+
+### Changed
+
+- `docs/QR_CODE_SYSTEM.md` rewritten (implemented vs Phase 04).
+- `docs/BUSINESS_RULES.md`: BR-08/09/10/16/17/18/19/26/35/40 statuses; new BR-53..BR-61.
+- `docs/PERMISSIONS_MATRIX.md`, `docs/DATABASE_SCHEMA.md`, `docs/PRODUCT_SPECIFICATION.md`
+  (Q-P15 resolved; Q-P17..Q-P19 recorded), `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/AUTHENTICATION.md`, `docs/DEVELOPMENT_ROADMAP.md` (Phase 02 done; Phase 03 as briefed;
+  public form is Phase 04; occurrences renamed 04b pending the owner's confirmation).
+- `.github/workflows/ci.yml`: Edge Runtime started (needed by `admin-users`); `admin.spec.ts` run.
+- `web/.env.example`: optional `VITE_PUBLIC_FORM_BASE_URL`.
+- Navigation: Condomínios, Equipe, Templates and QR Codes entries enabled for ADM.
+
+### Dependencies
+
+Runtime: `qrcode-generator` (QR matrix encoding). Development: `jsqr`, `pngjs`, `@types/pngjs`
+(tests decode the generated codes). Justification in `docs/TECHNICAL_ARCHITECTURE.md` section 4.
+`npm audit`: 0 vulnerabilities.
+
+### Validation performed
+
+All on a local Supabase stack (Postgres 17, GoTrue, PostgREST, Edge Runtime, Mailpit in Docker),
+not a hosted project.
+- Format, lint, typecheck, build pass; 33 unit tests pass; bundle secret scan clean.
+- pgTAP: 143/143.
+- E2E: 38/38 (26 Phase 02 + 12 Phase 03), two consecutive full runs.
+- The CI workflow has not yet run on GitHub with these changes.
+
 ## [Phase 02] — 2026-12-04 — Authentication, access control, internationalization & administrative foundation
 
-First application code. Awaiting owner approval; Phase 03 not started.
+First application code. Approved by the owner.
 
 ### Added
 

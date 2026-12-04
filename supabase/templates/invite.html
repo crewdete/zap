@@ -1,0 +1,26 @@
+<!-- Zap Pro Connect — staff invitation email (pt-BR / en / es).
+     Sent by the admin-users Edge Function (Auth admin invite). The link goes to the web app's
+     /reset-password page, which verifies token_hash with
+     supabase.auth.verifyOtp({ type: 'invite', token_hash }) and lets the person choose a password.
+     Keep in sync with the hosted project. -->
+<div style="font-family: Arial, Helvetica, sans-serif; color: #1C1C1A; background: #FAFAF7; padding: 24px;">
+  <div style="max-width: 480px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E3E3DE; border-radius: 8px; padding: 24px;">
+    <p style="margin: 0 0 16px; font-weight: 700; font-size: 18px;">Zap Pro Connect</p>
+
+    <p style="margin: 0 0 8px;">Você recebeu acesso à Zap Pro Connect. Crie sua senha para entrar.</p>
+    <p style="margin: 0 0 8px; color: #5C5C57;">You have been given access to Zap Pro Connect. Create your password to sign in.</p>
+    <p style="margin: 0 0 24px; color: #5C5C57;">Recibió acceso a Zap Pro Connect. Cree su contraseña para iniciar sesión.</p>
+
+    <p style="margin: 0 0 24px;">
+      <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=invite"
+         style="display: inline-block; background: #C2410C; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 6px;">
+        Criar senha · Create password · Crear contraseña
+      </a>
+    </p>
+
+    <p style="margin: 0; font-size: 12px; color: #6B6B65;">
+      Se você não esperava este convite, ignore este e-mail. · If you were not expecting this invitation, ignore this email. ·
+      Si no esperaba esta invitación, ignore este correo.
+    </p>
+  </div>
+</div>

@@ -21,7 +21,9 @@ import { PROFILE_COLUMNS, type Profile } from './types';
  *  - The session is restored from storage and VALIDATED with the Auth server (getUser).
  *  - Role, scope and active state are read from public.profiles (RLS), never from JWT metadata.
  *  - The profile is re-checked on an interval and when the tab regains focus, so a
- *    deactivated account is signed out (the database already denies its data, BR-17).
+ *    deactivated or suspended account is signed out (the database already denies its data,
+ *    BR-17 / BR-53). Since Phase 03 the database also rejects tokens whose session was revoked
+ *    (BR-54), so such a check usually ends as "session expired".
  *  - An unexpected SIGNED_OUT (refresh token expired or revoked) is reported as "session expired".
  */
 
@@ -29,9 +31,11 @@ export type AuthStatus = 'loading' | 'signedOut' | 'signedIn' | 'error';
 export type AuthNotice =
   | 'sessionExpired'
   | 'deactivated'
+  | 'suspended'
   | 'noProfile'
   | 'signedOut'
   | 'passwordUpdated'
+  | 'accountActivated'
   | 'loginRequired';
 
 interface AuthValue {
@@ -55,6 +59,7 @@ type ProfileResult =
   | { kind: 'ok'; profile: Profile }
   | { kind: 'missing' }
   | { kind: 'inactive' }
+  | { kind: 'suspended' }
   | { kind: 'invalidSession' }
   | { kind: 'error' };
 
@@ -78,6 +83,7 @@ async function fetchProfile(userId: string, validateUser: boolean): Promise<Prof
   if (error) return { kind: 'error' };
   if (!data) return { kind: 'missing' };
   if (!data.is_active) return { kind: 'inactive' };
+  if (data.suspended_at) return { kind: 'suspended' };
   return { kind: 'ok', profile: data };
 }
 
@@ -155,6 +161,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         case 'inactive':
           await signOut('deactivated');
           break;
+        case 'suspended':
+          await signOut('suspended');
+          break;
         case 'missing':
           await signOut('noProfile');
           break;
@@ -186,6 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       running = false;
       if (result.kind === 'ok') setEntry({ userId, profile: result.profile, failed: false });
       else if (result.kind === 'inactive') await signOut('deactivated');
+      else if (result.kind === 'suspended') await signOut('suspended');
       else if (result.kind === 'missing') await signOut('noProfile');
       // transient errors are ignored; the next check retries
     };

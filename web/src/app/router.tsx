@@ -7,6 +7,28 @@ import { LoginPage } from '../pages/LoginPage';
 import { NotFoundInShell, NotFoundPage } from '../pages/NotFoundPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { RouteErrorPage } from '../pages/RouteErrorPage';
+import { CondominiumsPage } from '../admin/CondominiumsPage';
+import { CondominiumDetailPage } from '../admin/CondominiumDetailPage';
+import { TeamPage } from '../admin/TeamPage';
+import { StaffInvitePage } from '../admin/StaffInvitePage';
+import { StaffDetailPage } from '../admin/StaffDetailPage';
+import { TemplatesPage } from '../admin/TemplatesPage';
+import { TemplateEditorPage } from '../admin/TemplateEditorPage';
+import { QrCodesPage } from '../admin/QrCodesPage';
+import { QrCodeDetailPage } from '../admin/QrCodeDetailPage';
+
+/** Administration pages (Phase 03). Each is wrapped in RequireArea('admin'). */
+const ADMIN_PAGES = [
+  { path: 'condominiums', element: <CondominiumsPage /> },
+  { path: 'condominiums/:id', element: <CondominiumDetailPage /> },
+  { path: 'team', element: <TeamPage /> },
+  { path: 'team/new', element: <StaffInvitePage /> },
+  { path: 'team/:id', element: <StaffDetailPage /> },
+  { path: 'templates', element: <TemplatesPage /> },
+  { path: 'templates/:id', element: <TemplateEditorPage /> },
+  { path: 'qr-codes', element: <QrCodesPage /> },
+  { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
+];
 
 /**
  * Routes. There is intentionally NO sign-up route: accounts are created only by
@@ -50,6 +72,10 @@ export const router = createBrowserRouter([
               </RequireArea>
             ),
           },
+          ...ADMIN_PAGES.map(({ path, element }) => ({
+            path,
+            element: <RequireArea area="admin">{element}</RequireArea>,
+          })),
           {
             path: '*',
             element: (

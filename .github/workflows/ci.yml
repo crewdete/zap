@@ -43,8 +43,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Start local Supabase
-        run: npx -y supabase@3.5.0 start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
-      - name: Database tests (RLS, roles, scope, locale)
+        run: npx -y supabase@3.5.0 start -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor,postgres-meta
+      - name: Database tests (RLS, roles, scope, locale, revocation, management)
         run: npx -y supabase@3.5.0 test db
       - name: Install web dependencies and browser
         working-directory: web
@@ -57,4 +57,4 @@ jobs:
           eval "$(cd .. && npx -y supabase@3.5.0 status -o env | grep -E '^(API_URL|SECRET_KEY|PUBLISHABLE_KEY)=')"
           printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$API_URL" "$PUBLISHABLE_KEY" > .env.local
           SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
-            npx playwright test e2e/auth.spec.ts
+            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts --trace off

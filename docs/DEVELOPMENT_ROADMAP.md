@@ -58,8 +58,8 @@ Codes, printed material). The QR base URL is configuration.
 ## Dependency graph
 
 ```
-01 Foundation ─► 01.1 Approval & consolidation ─► 02 App shell, auth, admin core ─► 03 QR Codes & resident form
-   ─► 04 Occurrence workflow ─► 05 Notifications & push ─► 06 Admin, hardening, domain (D-01) & release
+01 Foundation ─► 01.1 Approval & consolidation ─► 02 App shell & auth ─► 03 Condominiums, staff, templates & QR Codes
+   ─► 04 Resident QR form ─► 04b Occurrence workflow ─► 05 Notifications & push ─► 06 Admin, hardening, domain (D-01) & release
 ```
 
 ---
@@ -90,7 +90,7 @@ status flows; review Q-P1..Q-P12; defer the production domain (D-01). No code, n
 - [x] Open questions reviewed; production domain recorded as deferred.
 - [x] Owner approval to start Phase 02.
 
-## Phase 02 — Authentication, access control, internationalization & administrative foundation — **current (awaiting owner approval)**
+## Phase 02 — Authentication, access control, internationalization & administrative foundation — **done**
 
 **Scope as defined by the owner's Phase 02 brief** (narrower than the earlier proposal below):
 frontend scaffold; i18n (pt-BR / en / es, per-user preference); email/password sign-in, sign-out,
@@ -107,7 +107,7 @@ floors / environments, QR Codes, public form, occurrences, push, uploads, deploy
 - [x] No public registration; no privileged key in the frontend (runtime guard, bundle scan, E2E check).
 - [x] Build, lint, typecheck, format, unit, database and E2E tests pass locally. CI workflow added (not yet run on GitHub at the time of writing).
 - [x] Real screenshots in [`docs/screenshots/phase-02/`](screenshots/phase-02/).
-- [ ] Owner approval to start Phase 03.
+- [x] Owner approval to start Phase 03.
 
 **Deferred from the earlier proposal** (to be scheduled by the owner): `admin-users` Edge
 Function (create, edit, deactivate with ban and refresh-token revocation, reset); admin management
@@ -131,7 +131,55 @@ condominiums, assignments, towers, floors and environments (migrations for `towe
   and navigation, and the admin management screens in their empty, filled and error states.
   Conformance to DESIGN_SYSTEM.md is assessed and differences reported.
 
-## Phase 03 — QR Code system & resident form (proposed)
+## Phase 03 — Condominium management, environments, staff, permissions & QR Code administration — **current (awaiting owner approval)**
+
+**Scope as defined by the owner's Phase 03 brief**: condominium CRUD with activation and
+duplicate prevention; Condominium → Environment hierarchy (owner decision: no towers/floors) with
+manual order, location and resident guidance; staff invitation, editing, roles, scope,
+assignments, suspension, deactivation and session revocation through a server-side
+`admin-users` Edge Function; effective, immediate revocation (fixing the Phase 02 one-hour
+limitation); reusable QR form templates with the four fixed categories, environment links and
+versioning with an explicit apply choice; permanent QR Codes per environment with PNG/SVG
+download, sharing, re-download and a configurable base URL; audit of every change; tests; docs;
+real screenshots.
+**Explicitly not in this phase**: the public resident form behind `/q/<token>`, manifestations,
+occurrences and status flows, notifications/push, dashboards, deployment, production domain or
+production QR Codes.
+**Acceptance criteria**
+- [x] Every permission enforced in the database / Edge Function; self role/assignment changes refused; URL/API manipulation refused (pgTAP + E2E).
+- [x] Suspension, deactivation and "end sessions" revoke access immediately, including tokens issued before the change (pgTAP + E2E).
+- [x] Coordinator "Todos" scope automatically includes condominiums created later (pgTAP + E2E).
+- [x] Template versioning with `all_existing` / `new_only` and a mandatory choice when QR Codes are linked (pgTAP + E2E).
+- [x] QR Code identity is permanent; PNG decodes to the expected URL; base URL is configuration; every label is marked TESTE.
+- [x] Append-only audit for every new table; no destructive migration.
+- [x] Build, lint, typecheck, format, unit, database and E2E tests pass locally.
+- [x] Real screenshots in [`docs/screenshots/phase-03/`](screenshots/phase-03/).
+- [ ] Owner approval to start Phase 04.
+
+Details: [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md),
+[STAFF_ADMINISTRATION.md](STAFF_ADMINISTRATION.md), [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md),
+[QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md).
+
+## Phase 04 — Resident QR form (proposed; remaining part of the earlier Phase 03 proposal)
+
+**Depends on**: 03.
+**Scope** (from the earlier proposal, minus what Phase 03 delivered): `manifestations` (four fixed
+categories, optional observation, protocol), `public_submission_attempts`; the mobile-first public
+`/q/:token` route; `public-form` and `submit-manifestation` Edge Functions with validation and
+anti-abuse controls; optional photo/video upload via signed URL. Still **development/staging QR
+Codes only** (D-01 deferred).
+**Acceptance criteria**
+- Unknown/inactive tokens return a generic response; ids never leak.
+- Rate limits demonstrably reject floods; anon has no table access.
+- Each submission returns a protocol. No personal data is requested.
+- The form shows the version the QR Code points to, plus the environment's guidance.
+- **Visual review:** real screenshots of the resident form on mobile (initial, category selected,
+  observation filled, attachment chosen, validation error, submitting, success with protocol,
+  unavailable QR Code) plus desktop.
+
+<details><summary>Earlier Phase 03 proposal (kept for reference)</summary>
+
+**QR Code system & resident form (earlier proposal)**
 
 **Depends on**: 02 (environments).
 **Scope**: `qr_templates`, `qr_template_versions`, `qr_codes`, `manifestations` (four fixed
@@ -150,7 +198,9 @@ optional photo/video upload via signed URL.
   observation filled, attachment chosen, validation error, submitting, success with protocol,
   unavailable QR Code) plus desktop; admin template and QR Code screens on desktop and mobile; QR print preview.
 
-## Phase 04 — Operational occurrences & workflows (proposed)
+</details>
+
+## Phase 04b — Operational occurrences & workflows (proposed; numbering to be confirmed by the owner)
 
 **Depends on**: 03.
 **Scope**: status lookups and transitions seeded with the **confirmed** flows (supervisor:

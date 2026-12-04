@@ -7,7 +7,7 @@
 -- Everything runs in one transaction that is rolled back.
 -- =============================================================================
 begin;
-select plan(44);
+select plan(45);
 
 -- ---------------------------------------------------------------- fixtures --
 insert into auth.users (id, email, aud, role) values
@@ -43,9 +43,19 @@ update public.profiles set is_active = false, deactivated_at = now()
 select set_config('zpc_test.condos',   (select count(*)::text from public.condominiums), true);
 select set_config('zpc_test.profiles', (select count(*)::text from public.profiles), true);
 
-create function pg_temp.login_as(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims',
-    json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+-- Impersonates a user exactly like a PostgREST request: JWT claims including the id of a
+-- live Auth session (Phase 03: RLS helpers require the session to still exist, BR-54).
+create function pg_temp.login_as(uid uuid) returns void language plpgsql as $$
+declare sid uuid;
+begin
+  select s.id into sid from auth.sessions s where s.user_id = uid limit 1;
+  if sid is null then
+    sid := gen_random_uuid();
+    insert into auth.sessions (id, user_id, created_at) values (sid, uid, now());
+  end if;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', uid, 'role', 'authenticated', 'session_id', sid)::text, true);
+end;
 $$;
 
 -- ------------------------------------------------- schema / role defaults --
@@ -84,9 +94,11 @@ select lives_ok($$insert into public.condominiums (id, name) values ('11111111-0
 select throws_ok(
   $$update public.profiles set preferred_locale = 'es' where id = '00000000-0000-4000-8000-0000000000b1'$$,
   '42501', null, 'BR-52: admin cannot change another user''s language');
+-- Phase 03 (BR-55): an administrator can no longer change their own status at all, so the
+-- self-deactivation attempt is now rejected by that rule; BR-18 is checked separately below.
 select throws_ok(
   $$update public.profiles set is_active = false, deactivated_at = now() where id = '00000000-0000-4000-8000-0000000000a1'$$,
-  '23514', null, 'BR-18: last active admin cannot be deactivated');
+  '42501', null, 'BR-55: administrator cannot deactivate own account');
 select ok((select count(*) from public.audit_log) > 0, 'admin reads audit_log');
 reset role;
 
@@ -159,6 +171,11 @@ set local role authenticated;
 select is((select count(*)::int from public.condominiums), 0,
   'deactivation takes effect on the next request with the same (still valid) JWT');
 reset role;
+
+-- BR-18 holds for every writer, including server-side roles (a1 is the only active admin).
+select throws_ok(
+  $$update public.profiles set is_active = false, deactivated_at = now() where id = '00000000-0000-4000-8000-0000000000a1'$$,
+  '23514', null, 'BR-18: last active admin cannot be deactivated (any writer)');
 
 -- ------------------------------------------------------- audit integrity --
 select throws_ok('delete from public.audit_log', '42501', null, 'BR-14b: audit_log rows cannot be deleted');

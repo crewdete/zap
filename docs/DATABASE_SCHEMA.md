@@ -1,6 +1,6 @@
 # Zap Pro Connect — Database Schema
 
-> **Implemented** = exists in `supabase/migrations/` (Phase 01).
+> **Implemented** = exists in `supabase/migrations/` (Phases 01–03).
 > **Planned (Phase N)** = designed here, *not* migrated yet. Planned designs may change when the
 > open questions in [PRODUCT_SPECIFICATION.md § 10](PRODUCT_SPECIFICATION.md#10-open-and-resolved-questions)
 > are answered; update this document in the same change as the migration.
@@ -16,14 +16,15 @@
 | 2 | `condominiums` | Tenant boundary | **Implemented** |
 | 3 | `user_condominiums` | Explicit condominium assignments | **Implemented** |
 | 4 | `audit_log` | Append-only technical change journal | **Implemented** |
-| 5 | `towers` | Optional building/tower inside a condominium | Planned (02) |
-| 6 | `floors` | Optional floor (inside a tower or the condominium) | Planned (02) |
-| 7 | `environments` | Concrete place identified by QR Codes | Planned (02) |
-| 8 | `qr_templates` | Reusable form template | Planned (03) |
-| 9 | `qr_template_versions` | Immutable template snapshots | Planned (03) |
-| 10 | `qr_codes` | Permanent QR Code instances | Planned (03) |
-| 11 | `manifestations` | Anonymous resident submissions | Planned (03) |
-| 12 | `public_submission_attempts` | Rate-limit / abuse ledger (service-role only) | Planned (03) |
+| 5 | `towers` | — | **Not modelled** (owner decision, Phase 03, BR-57) |
+| 6 | `floors` | — | **Not modelled** (owner decision, Phase 03, BR-57) |
+| 7 | `environments` | Concrete place identified by QR Codes | **Implemented** (03) |
+| 8 | `qr_templates` | Reusable form template | **Implemented** (03) |
+| 9 | `qr_template_versions` | Immutable template snapshots | **Implemented** (03) |
+| 9a | `qr_template_environments` | Which templates may be used in which environment | **Implemented** (03) |
+| 10 | `qr_codes` | Permanent QR Code instances | **Implemented** (03) |
+| 11 | `manifestations` | Anonymous resident submissions | Planned (04) |
+| 12 | `public_submission_attempts` | Rate-limit / abuse ledger (service-role only) | Planned (04) |
 | 13 | `coordinator_statuses` | Lookup: coordinator flow states | Planned (04) |
 | 14 | `supervisor_statuses` | Lookup: supervisor (encarregado) flow states | Planned (04) |
 | 15 | `occurrence_status_transitions` | Allowed transitions per flow and role | Planned (04) |
@@ -36,23 +37,22 @@
 | 22 | `app_settings` | Administrative configuration (key/value) | Planned (06; earlier if needed) |
 
 Enums (implemented): `app_role ('admin','coordinator','supervisor')`, `condominium_scope ('all','assigned')`.
-Enum (planned, Phase 03, values confirmed in Phase 01.1): `manifestation_category ('cleaning_reinforcement',
+Enum (**implemented** in Phase 03, values confirmed in Phase 01.1): `manifestation_category ('cleaning_reinforcement',
 'caretaking_attention', 'improvement_suggestion', 'compliment')`, labelled respectively SOLICITAR REFORÇO NA
 LIMPEZA, SOLICITAR ATENÇÃO NA ZELADORIA, SUGERIR UMA MELHORIA, REGISTRAR UM ELOGIO (BR-35). An enum is
 appropriate here because the four categories are fixed by the owner and are not editable by templates.
+`public.manifestation_categories()` returns code, fixed label and order (readable by staff).
 
 ```mermaid
 erDiagram
     auth_users ||--|| profiles : "id"
     profiles ||--o{ user_condominiums : assigned
     condominiums ||--o{ user_condominiums : ""
-    condominiums ||--o{ towers : ""
-    condominiums ||--o{ floors : ""
-    towers |o--o{ floors : ""
     condominiums ||--o{ environments : ""
-    towers |o--o{ environments : ""
-    floors |o--o{ environments : ""
     qr_templates ||--o{ qr_template_versions : ""
+    qr_templates ||--o{ qr_template_environments : "linked to"
+    environments ||--o{ qr_template_environments : ""
+    qr_template_environments ||--o{ qr_codes : "template must be linked"
     environments ||--o{ qr_codes : identifies
     qr_template_versions ||--o{ qr_codes : "pinned version"
     qr_codes ||--o{ manifestations : ""
@@ -83,18 +83,26 @@ erDiagram
 | `is_active` | boolean not null default true | |
 | `deactivated_at` | timestamptz null | |
 | `preferred_locale` | text not null default `'pt-BR'` | Interface language: `pt-BR`, `en` or `es` (BR-51, BR-52). Added in `20261204190000`. |
+| `suspended_at` | timestamptz null | Phase 03 (BR-53). Set ⇒ temporarily blocked; only while `is_active`. |
+| `suspension_reason` | text null | Required (1–500 chars) exactly when `suspended_at` is set. |
+| `sessions_revoked_at` | timestamptz null | Phase 03 (BR-54). Last forced sign-out; setting it deletes the user's Auth sessions. |
 | `created_at`, `updated_at` | timestamptz | `updated_at` via trigger. |
 | `created_by` | uuid FK → `profiles(id)` `on delete set null` | |
 
 **Constraints**: `profiles_scope_matches_role` — admin ⇒ `all`; supervisor ⇒ `assigned`;
 coordinator ⇒ either. `profiles_deactivation_consistent` — `is_active = (deactivated_at is null)`.
 `profiles_preferred_locale_check` — `preferred_locale in ('pt-BR', 'en', 'es')`.
+`profiles_suspension_reason_required`, `profiles_suspension_only_when_active` (Phase 03).
 **Indexes**: PK; unique `lower(email)`; partial `(role) where is_active`.
 **Triggers**: `profiles_apply_defaults` (BR-03), `profiles_set_updated_at`,
 `profiles_guard_update` (non-admins may change only `full_name`, `phone`, `preferred_locale`), `profiles_protect_last_admin` (BR-18),
 `profiles_guard_locale` (only the user changes their own `preferred_locale`, admins included; BR-52), `profiles_audit`.
+Phase 03: `profiles_guard_update` also refuses self-changes of role/scope/status/sessions (BR-55);
+`profiles_revoke_sessions` deletes `auth.sessions`/refresh tokens on suspension, deactivation or
+`sessions_revoked_at` (BR-54); deferred constraint trigger `profiles_require_assignments` (BR-56).
 **Access**: SELECT own row or admin. UPDATE own row (active users; restricted columns) or admin.
-No client INSERT/DELETE — created by the `admin-users` Edge Function with the service role.
+No DELETE. Since Phase 03, INSERT is admin-only through `admin_create_staff_profile`, called by
+the `admin-users` Edge Function after it creates the Auth user by invitation (BR-60).
 Column grant for `authenticated` excludes `id`, `email`, `created_*`; UPDATE on
 `preferred_locale` is granted (Phase 02).
 
@@ -153,63 +161,86 @@ BEFORE UPDATE/DELETE/TRUNCATE triggers raise for everyone; rows written only by
 
 ---
 
-## 5. `towers` — Planned (Phase 02)
+## 5–6. `towers`, `floors` — Not modelled
 
-`id` uuid PK · `condominium_id` FK not null · `name` text not null · `sort_order` int · `is_active` ·
-timestamps. **Unique** `(condominium_id, lower(name))`; **unique** `(condominium_id, id)` (target of
-composite FKs). Access: SELECT with condominium access; write admin.
+The owner chose a two-level hierarchy, **Condominium → Environment** (Phase 03, BR-57). Where a
+place is inside a tower or on a floor, that is written in `environments.location` (free text).
+Adding towers/floors later would be an additive migration (nullable FKs on `environments`).
 
-## 6. `floors` — Planned (Phase 02)
+## 7. `environments` — **Implemented** (`20261205100100`)
 
-`id` uuid PK · `condominium_id` not null · `tower_id` null · `name` text (e.g. "Térreo", "12º") ·
-`level` int null (for ordering) · `is_active` · timestamps.
-FK `(condominium_id, tower_id)` → `towers(condominium_id, id)` (MATCH SIMPLE: skipped when tower is null).
-**Unique** `(condominium_id, coalesce(tower_id, nil-uuid), lower(name))`; **unique** `(condominium_id, id)`.
-Access as `towers`.
+**Purpose**: the permanent place a QR Code identifies (BR-08, BR-57).
 
-## 7. `environments` — Planned (Phase 02)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid **PK** | |
+| `condominium_id` | uuid not null FK → `condominiums` `on delete restrict` | Immutable (`environments_guard`). |
+| `name` | text not null | 1–120 chars; free text; unique per condominium on `lower(btrim(name))`. |
+| `location` | text null | ≤ 200 chars, e.g. "Torre B, térreo". |
+| `resident_guidance` | text null | ≤ 2,000 chars; environment-specific guidance shown with the template texts (Phase 04 form). Not versioned. |
+| `sort_order` | integer not null default 0 | Manual order in the admin list. |
+| `is_active`, `archived_at` | | Check `is_active = (archived_at is null)`. |
+| `created_at`, `updated_at`, `created_by` | | |
 
-**Purpose**: the permanent place a QR Code identifies (BR-08).
-`id` uuid PK · `condominium_id` not null · `tower_id` null · `floor_id` null · `name` text not null ·
-`description` text null · `is_active` · timestamps.
-FKs `(condominium_id, tower_id)` → `towers`, `(condominium_id, floor_id)` → `floors` (composite, prevents
-cross-condominium links). Check: if `floor_id` and `tower_id` are both set, the floor's tower must
-match (trigger). **Unique** `(condominium_id, id)`; index `(condominium_id) where is_active`.
-Access: SELECT with condominium access; write admin. Never deleted while referenced.
+**Constraints/indexes**: unique `(condominium_id, id)` (target of composite FKs); unique name per
+condominium; `(condominium_id, sort_order, name)`.
+**Triggers**: `environments_guard` (condominium immutable; no new environment in an inactive
+condominium), `environments_set_updated_at`, `environments_audit`.
+**Access**: SELECT with condominium access; INSERT/UPDATE admin (column grants). No DELETE.
 
-## 8. `qr_templates` — Planned (Phase 03)
+## 8. `qr_templates` — **Implemented** (`20261205100200`)
 
-`id` uuid PK · `name` text unique (case-insensitive) · `description` · `current_version_id` FK →
-`qr_template_versions(id)` null (deferrable; set on first publish) · `is_active` · timestamps.
+`id` uuid PK · `name` text 1–120 (unique on `lower(btrim(name))`) · `description` ≤ 500 ·
+`current_version_id` (composite FK `(id, current_version_id)` → `qr_template_versions(template_id, id)`,
+deferrable) · `is_active`, `archived_at` · timestamps, `created_by`.
 Templates are global (not per condominium) so they can be reused everywhere (BR-09).
-Access: SELECT all active staff (OPEN: may be admin-only); write admin.
+**Access**: SELECT/UPDATE (name, description, archive) admin only. Created only through
+`admin_create_template(name, description, definition)`, which also writes version 1.
 
-## 9. `qr_template_versions` — Planned (Phase 03)
+## 9. `qr_template_versions` — **Implemented** (`20261205100200`)
 
-`id` uuid PK · `template_id` FK not null · `version_number` int not null · `definition` jsonb not
-null (presentation of the form, e.g. title and introductory text; the exact customizable scope is
-OPEN, Q-P15. The four categories, optional observation and optional photo/video are fixed by
-BR-35..BR-37 and cannot be removed by a template) · `status`
-(`draft` | `published`) · `published_at` · `published_by` · `created_at`, `created_by`.
-**Unique** `(template_id, version_number)`. Published rows immutable (trigger, BR-26).
-`definition` validated by a JSON-schema check function on publish.
-Access: SELECT staff; write via admin RPC `publish_template_version(template_id, apply_mode)`.
+`id` uuid PK · `template_id` FK · `version_number` int > 0 (unique per template) · `definition`
+jsonb (checked by `private.validate_template_definition`: `schema_version` 1 and only the fixed
+text keys with maximum lengths — see [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md)) ·
+`apply_mode` (`initial` | `all_existing` | `new_only`) · `qr_codes_updated` int · `created_at`, `created_by`.
+Unique `(template_id, id)`. **Insert-only**: `qr_template_versions_immutable` rejects UPDATE/DELETE
+(BR-26). There is no draft state: a saved version is the current version.
+**Access**: SELECT admin; written only by `admin_save_template_version(template_id, definition,
+apply_mode)` — refuses identical content, and refuses a missing `apply_mode` when QR Codes use the
+template (BR-10).
 
-## 10. `qr_codes` — Planned (Phase 03)
+## 9a. `qr_template_environments` — **Implemented** (`20261205100200`)
+
+`template_id` · `environment_id` · `condominium_id` (copied from the environment by trigger) ·
+`created_at`, `created_by`. PK `(template_id, environment_id)`; composite FK
+`(condominium_id, environment_id)` → `environments`. Validation trigger: the template must be active. **Access**: SELECT/INSERT/DELETE admin; DELETE fails (FK restrict) while a QR Code
+uses the link. Audited.
+
+## 10. `qr_codes` — **Implemented** (`20261205100200`)
 
 **Purpose**: permanent physical QR Code. See [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md).
-`id` uuid PK · `public_token` text **unique** not null (random ≥122-bit, URL-safe, generated in DB,
-immutable) · `condominium_id` not null · `environment_id` not null · `template_id` not null ·
-`template_version_id` not null · `label` text null · `is_active` · `deactivated_at` ·
-`deactivation_reason` · timestamps, `created_by`.
-FKs: `(condominium_id, environment_id)` → `environments(condominium_id, id)`;
-`template_version_id` → `qr_template_versions` with check (trigger) that it belongs to `template_id`.
-Immutability trigger on `public_token`, `environment_id`, `condominium_id`.
-Indexes: unique `public_token`; `(condominium_id)`, `(environment_id)`, `(template_id)`.
-Access: SELECT staff with condominium access (admin UI needs token to print); write admin. Never
-readable by `anon` (public lookups go through `public-form` Edge Function).
 
-## 11. `manifestations` — Planned (Phase 03)
+| Column | Notes |
+|---|---|
+| `id` uuid PK | Internal. |
+| `public_token` text unique | 22 URL-safe characters (122 random bits, UUIDv4-based) from `private.new_qr_token()`; immutable; never reused. |
+| `condominium_id`, `environment_id` | Copied from the environment by trigger; immutable (BR-08, BR-59). |
+| `template_id`, `template_version_id` | Changeable by admin via `admin_set_qr_code_template` or the apply-to-all mode. |
+| `label` | ≤ 120 chars, optional (e.g. "Porta norte"). |
+| `is_active`, `deactivated_at`, `deactivation_reason` (≤ 500) | Check `is_active = (deactivated_at is null)`. |
+| `created_at`, `updated_at`, `created_by` | |
+
+**FKs**: `(condominium_id, environment_id)` → `environments`; `(template_id, environment_id)` →
+`qr_template_environments` (a QR Code may only use a template linked to its environment, BR-58);
+`(template_id, template_version_id)` → `qr_template_versions`. All `on delete restrict`.
+**Triggers**: `qr_codes_guard` (identity immutable; new codes only in active
+condominium/environment with active template; defaults to the template's current version),
+`qr_codes_set_updated_at`, `qr_codes_audit`.
+**Indexes**: unique `public_token`; `(condominium_id, created_at desc)`; `(environment_id)`; `(template_id)`.
+**Access**: SELECT/INSERT/UPDATE (label, deactivation) admin only; no DELETE; never readable by
+`anon` (the Phase 04 public form will resolve tokens in an Edge Function).
+
+## 11. `manifestations` — Planned (Phase 04)
 
 **Purpose**: what the resident submitted, kept verbatim (anonymous, BR-07).
 `id` uuid PK · `protocol` text **unique** not null (generated server-side per submission, BR-38;
@@ -225,7 +256,7 @@ Access: SELECT staff with condominium access; no client writes. Any resident sta
 protocol (Q-P3) would go through an Edge Function, never through table access.
 Optional photo/video (BR-37): stored as an `attachments` row with `source = 'resident'`.
 
-## 12. `public_submission_attempts` — Planned (Phase 03)
+## 12. `public_submission_attempts` — Planned (Phase 04)
 
 **Purpose**: rate limiting and abuse detection without identifying residents.
 `id` bigint identity PK · `qr_code_id` null · `fingerprint_hash` text (HMAC-SHA256 of IP with

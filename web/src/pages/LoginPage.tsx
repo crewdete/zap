@@ -37,13 +37,22 @@ export function LoginPage() {
     // On success the PublicOnly guard redirects once the profile has been validated.
   };
 
-  const noticeKind = notice === 'signedOut' || notice === 'passwordUpdated' ? 'success' : 'info';
+  const noticeKind =
+    notice === 'signedOut' || notice === 'passwordUpdated' || notice === 'accountActivated'
+      ? 'success'
+      : 'info';
 
   return (
     <AuthLayout title={t('auth.login.title')}>
       <p className="auth-card__subtitle">{t('auth.login.subtitle')}</p>
       {notice && notice !== 'loginRequired' && (
-        <Alert kind={notice === 'deactivated' || notice === 'noProfile' ? 'error' : noticeKind}>
+        <Alert
+          kind={
+            notice === 'deactivated' || notice === 'suspended' || notice === 'noProfile'
+              ? 'error'
+              : noticeKind
+          }
+        >
           {t(`auth.reasons.${notice}`)}
         </Alert>
       )}

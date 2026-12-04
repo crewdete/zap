@@ -6,7 +6,8 @@
 >
 > "Enforced by" states where the rule is (or will be) enforced. Only items marked
 > **implemented** exist in the repository today. Last consolidated in Phase 01.1; BR-51/BR-52
-> added and BR-17 updated in Phase 02.
+> added and BR-17 updated in Phase 02; BR-53..BR-61 added and QR/template rules implemented in
+> Phase 03.
 
 ## 1. Access and permissions
 
@@ -18,11 +19,16 @@
 | BR-04 | A coordinator may instead be assigned specific condominiums. | CONFIRMED | DB: a coordinator may have scope `'assigned'` plus `user_condominiums` rows. **Implemented**. |
 | BR-05 | A coordinator with "All condominiums" is a *general coordinator*. | CONFIRMED | Definition: `role = 'coordinator' and condominium_scope = 'all'`. **Implemented**. |
 | BR-06 | General-coordinator access dynamically includes newly created condominiums. | CONFIRMED | Scope `'all'` is evaluated at query time, with no per-condominium rows. **Implemented and tested**. |
-| BR-16 | Only administrators change roles, condominium scopes, assignments or activation state. | RECOMMENDED | DB: `profiles_guard_update` trigger plus RLS. **Implemented**. |
-| BR-17 | Deactivated staff immediately lose access to all data, except reading their own profile row (so the UI can explain the situation). | RECOMMENDED | DB: helpers require `is_active`. **Implemented and tested** (pgTAP; E2E with a still-valid JWT). UI: the profile is re-checked on focus/visibility and every 60 s, signing the user out with an explanation (Phase 02). Banning the auth user and revoking refresh tokens via the `admin-users` Edge Function is deferred to staff management. |
-| BR-18 | The platform must always keep at least one active administrator. | RECOMMENDED | DB: `profiles_protect_last_admin` trigger. **Implemented**. |
-| BR-19 | Staff records and condominiums are deactivated/archived, never deleted. | RECOMMENDED | DB: no DELETE grant; `on delete restrict` from `auth.users`. **Implemented**. |
+| BR-16 | Only administrators change roles, condominium scopes, assignments or activation state. | RECOMMENDED | DB: `profiles_guard_update` trigger plus RLS; staff RPCs check `is_admin`. **Implemented and tested** (Phase 03 UI: [STAFF_ADMINISTRATION.md](STAFF_ADMINISTRATION.md)). |
+| BR-17 | Deactivated staff immediately lose access to all data, except reading their own profile row (so the UI can explain the situation). | RECOMMENDED | DB: helpers require `is_active`. **Implemented and tested** (pgTAP; E2E with a still-valid JWT). UI: the profile is re-checked on focus/visibility and every 60 s, signing the user out with an explanation (Phase 02). **Phase 03:** revocation is now immediate at every layer — see BR-54. |
+| BR-18 | The platform must always keep at least one active administrator. | RECOMMENDED | DB: `profiles_protect_last_admin` trigger; since Phase 03 a suspended admin does not count. **Implemented and tested**. |
+| BR-19 | Staff records, condominiums, environments, templates and QR Codes are deactivated/archived, never deleted. | RECOMMENDED | DB: no DELETE grant on any of these tables (only template↔environment *link* rows can be removed, and only while no QR Code uses the link; removals are audited); `on delete restrict` foreign keys. **Implemented** (environments, templates, QR Codes in Phase 03). |
 | BR-20 | Admins never receive condominium assignments (they already access everything). | RECOMMENDED | DB: `user_condominiums_validate` trigger. **Implemented**. |
+| BR-53 | Two blocking states: **suspended** (temporary, reason required, profile and assignments kept) and **deactivated** (person left the company). Both deny all data and sign-in immediately, keep history and are reversible by ADM. | CONFIRMED (Phase 03 owner decision) | DB columns `suspended_at`, `suspension_reason` + checks; `effective_user_id()`; `admin_set_staff_status`; Auth ban via `admin-users`. **Implemented and tested**. |
+| BR-54 | Suspension, deactivation or "end sessions" revoke access **immediately**, including already-issued access tokens. | CONFIRMED (Phase 03 requirement) | DB: every RLS helper requires the JWT `session_id` to exist in `auth.sessions`; trigger `profiles_revoke_sessions` deletes sessions/refresh tokens; Auth ban blocks new sign-ins. **Implemented and tested** (pgTAP and E2E with a still-valid JWT). Limits: [STAFF_ADMINISTRATION.md § 3](STAFF_ADMINISTRATION.md#3-effective-revocation-br-54--fixes-the-phase-02-one-hour-limitation). |
+| BR-55 | Nobody, administrators included, can change their own role, condominium scope, assignments' scope, account status or session revocation. | CONFIRMED (Phase 03 requirement) | DB trigger `profiles_guard_update` (42501); UI disables the controls. **Implemented and tested**. |
+| BR-56 | An active supervisor, or an active coordinator with scope `assigned`, has at least one assigned condominium. | CONFIRMED (Phase 03 requirement) | DB: deferred constraint triggers on `profiles` and `user_condominiums`. **Implemented and tested**. |
+| BR-60 | Staff accounts are created only by ADM through an invitation e-mail; the person sets their own password through a one-time link. ADM never sees or sets a password. No public registration. | CONFIRMED (Phase 03 owner decision) | `admin-users` Edge Function (`invite`), `admin_create_staff_profile`, invite template, `/reset-password?type=invite`. **Implemented and tested**. |
 | BR-21 | If a coordinator changes from "All condominiums" to specific ones, their previous assignment rows (if any) become effective again. While scope is `'all'`, assignment rows are ignored. | RECOMMENDED | DB semantics of `user_condominiums`. **Implemented**. |
 
 ## 2. Residents and manifestations
@@ -30,9 +36,9 @@
 | ID | Rule | Status | Enforced by |
 |---|---|---|---|
 | BR-07 | Residents submit manifestations anonymously. Name, telephone number and apartment number are **not** required. | CONFIRMED | Planned: no resident identity columns; submissions only via Edge Function. |
-| BR-08 | Each QR Code identifies a permanent condominium environment. | CONFIRMED | Planned: `qr_codes.environment_id` immutable; token never reused (see [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md)). |
+| BR-08 | Each QR Code identifies a permanent condominium environment. | CONFIRMED | DB: token, condominium and environment immutable (`qr_codes_guard`); unique random token; no DELETE. **Implemented and tested** (Phase 03; see [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md)). |
 | BR-34 | The condominium and environment are identified automatically from the QR Code. The resident never provides them, and the server derives them from the token only. | CONFIRMED | Planned: `submit-manifestation` Edge Function. |
-| BR-35 | The form has exactly four principal categories: SOLICITAR REFORÇO NA LIMPEZA, SOLICITAR ATENÇÃO NA ZELADORIA, SUGERIR UMA MELHORIA, REGISTRAR UM ELOGIO. A submission selects one. | CONFIRMED | Planned: enum `manifestation_category` (fixed in the schema, not editable by templates). |
+| BR-35 | The form has exactly four principal categories: SOLICITAR REFORÇO NA LIMPEZA, SOLICITAR ATENÇÃO NA ZELADORIA, SUGERIR UMA MELHORIA, REGISTRAR UM ELOGIO. A submission selects one. They cannot be created, deleted, renamed or removed. | CONFIRMED | DB enum `manifestation_category` + `manifestation_categories()` (labels fixed, identical in every interface language); template validation rejects any category field. **Implemented (Phase 03)**; use in submissions is Phase 04. |
 | BR-36 | Observation text is optional. | CONFIRMED | Planned: nullable column, server-side length limit. |
 | BR-37 | A photo or video attachment is optional. | CONFIRMED | Planned: signed upload, MIME/size limits (limits are OPEN, Q-P11). |
 | BR-38 | A protocol is generated for each submission and shown to the resident. | CONFIRMED | Planned: generated server-side, unique. Format and any status lookup are OPEN (Q-P3). |
@@ -49,10 +55,14 @@ OPEN (Q-P14).
 
 | ID | Rule | Status | Enforced by |
 |---|---|---|---|
-| BR-09 | QR Code templates can be reused across multiple QR Codes. | CONFIRMED | Planned: `qr_codes.template_id` (many-to-one). |
-| BR-10 | When a template changes, administrators choose whether the change applies to all existing linked QR Codes or only to newly created QR Codes. | CONFIRMED | Planned: immutable `qr_template_versions` plus a publish RPC with `apply_mode`. |
-| BR-26 | Published template versions are immutable; changes always create a new version. | RECOMMENDED | Planned: trigger rejecting updates to published versions. |
-| BR-40 | No production QR Code is generated, printed or distributed before the production domain is selected (deferred deployment decision D-01). | CONFIRMED | Process: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions); the QR base URL is configuration, never hard-coded. |
+| BR-09 | QR Code templates can be reused across multiple QR Codes. | CONFIRMED | `qr_codes.template_id` (many-to-one); templates linked to many environments. **Implemented**. |
+| BR-10 | When a template changes, administrators choose whether the change applies to all existing linked QR Codes or only to newly created QR Codes. | CONFIRMED | `admin_save_template_version(…, apply_mode)`; refused without a mode when QR Codes are linked; UI dialog with no default. **Implemented and tested** ([TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md)). |
+| BR-26 | Template versions are immutable; content changes always create a new version. | RECOMMENDED | Insert-only `qr_template_versions` (trigger rejects update/delete). **Implemented and tested**. |
+| BR-57 | Location hierarchy is Condominium → Environment. Environment names are free text, unique per condominium, manually ordered, with an optional free-text location and optional resident guidance. An environment never moves to another condominium. Towers/floors are not modelled. | CONFIRMED (Phase 03 owner decision) | `environments` table, unique index, `environments_guard`. **Implemented and tested** ([CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md)). |
+| BR-58 | Template content is a fixed set of texts (title, intro, instructions, guidance and examples, observation label/help, attachment instructions, confirmation). Each template version holds the shared texts; each environment may add its own (non-versioned) guidance. Templates are linked to environments, and a QR Code may only use a template linked to its environment. | CONFIRMED (Phase 03 owner decision) | `private.validate_template_definition`; composite FK `qr_codes → qr_template_environments`. **Implemented and tested**. |
+| BR-59 | An environment may have several active QR Codes. Changing a QR Code's template or version, editing the template or renaming the environment never changes the QR Code's token, condominium or environment. | RECOMMENDED (Phase 03) | `qr_codes_guard`. **Implemented and tested**. |
+| BR-61 | Condominiums are unique by name + address (case and surrounding spaces ignored). | RECOMMENDED (Phase 03, "prevent duplicates") | Unique index `condominiums_name_address_key`. **Implemented and tested**. |
+| BR-40 | No production QR Code is generated, printed or distributed before the production domain is selected (deferred deployment decision D-01). | CONFIRMED | Process: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions); base URL from `VITE_PUBLIC_FORM_BASE_URL` (fallback: app origin), never hard-coded; every label carries a "TESTE" banner. **Implemented (Phase 03)**. |
 
 ## 4. Occurrence lifecycle
 
@@ -159,7 +169,7 @@ Details: [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md).
 
 | ID | Rule | Status | Enforced by |
 |---|---|---|---|
-| BR-14a | Every INSERT/UPDATE/DELETE on audited tables is journaled in `audit_log`, with actor, actor role snapshot, before/after data and changed fields. | RECOMMENDED | DB trigger `private.audit_row_change`. **Implemented** for `profiles`, `condominiums` and `user_condominiums`. Every future operational table must attach it. |
+| BR-14a | Every INSERT/UPDATE/DELETE on audited tables is journaled in `audit_log`, with actor, actor role snapshot, before/after data and changed fields. | RECOMMENDED | DB trigger `private.audit_row_change`. **Implemented** for `profiles`, `condominiums`, `user_condominiums` and (Phase 03) `environments`, `qr_templates`, `qr_template_versions`, `qr_template_environments`, `qr_codes`. Every future operational table must attach it. |
 | BR-14b | `audit_log` cannot be updated, deleted or truncated by any API role, including `service_role`. | RECOMMENDED | DB grants plus immutability triggers. **Implemented and tested**. |
 | BR-14c | Only admins can read `audit_log`. Operational history visible to coordinators and supervisors comes from `occurrence_events`. | RECOMMENDED | RLS. **Implemented** for `audit_log`. |
 

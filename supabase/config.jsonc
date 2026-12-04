@@ -298,6 +298,10 @@
       // Zap Pro Connect: recovery link carries a token_hash to the app, which verifies it with
       // verifyOtp(). Works across devices and is not consumed by email link scanners.
       "template": {
+        "invite": {
+          "subject": "Zap Pro Connect — Convite / Invitation / Invitación",
+          "content_path": "./supabase/templates/invite.html"
+        },
         "recovery": {
           "subject": "Zap Pro Connect — Redefinição de senha / Password reset / Restablecer contraseña",
           "content_path": "./supabase/templates/recovery.html"
