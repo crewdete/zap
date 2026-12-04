@@ -1,0 +1,60 @@
+# Continuous integration for Zap Pro Connect.
+# Uses only a disposable local Supabase stack inside the runner; no hosted project, no secrets.
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web — lint, types, unit tests, build, bundle secret scan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:secrets
+
+  database-and-e2e:
+    name: Database (pgTAP) and end-to-end tests on local Supabase
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Start local Supabase
+        run: npx -y supabase@3.5.0 start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Database tests (RLS, roles, scope, locale)
+        run: npx -y supabase@3.5.0 test db
+      - name: Install web dependencies and browser
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        working-directory: web
+        run: |
+          eval "$(cd .. && npx -y supabase@3.5.0 status -o env | grep -E '^(API_URL|SECRET_KEY|PUBLISHABLE_KEY)=')"
+          printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$API_URL" "$PUBLISHABLE_KEY" > .env.local
+          SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
+            npx playwright test e2e/auth.spec.ts

@@ -1,6 +1,8 @@
 # Zap Pro Connect — Design System
 
-> Status: **direction confirmed** (Phase 01.1), **not implemented**. No interface exists yet.
+> Status: **direction confirmed** (Phase 01.1); **tokens and the base components of the
+> authenticated shell and sign-in screens implemented** in Phase 02 (`web/src/styles/`). Screenshots:
+> [`docs/screenshots/phase-02/`](screenshots/phase-02/).
 > The visual direction in [PRODUCT_SPECIFICATION.md § 7](PRODUCT_SPECIFICATION.md#7-visual-identity-and-design-direction-confirmed--phase-011)
 > is confirmed by the owner. The concrete token values, mappings and component rules below are
 > **[RECOMMENDED]**: they implement that direction and may be adjusted during Phase 02, with owner
@@ -100,14 +102,21 @@ Categories appear as a small coloured dot or icon next to the label, never as fu
   (`0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06)`).
 - Breakpoints: mobile < 640, tablet 640–1023, desktop ≥ 1024. Mobile-first CSS.
 - Touch targets ≥ 44 × 44 px.
-- Staff app: top bar plus a collapsible side navigation on desktop; on mobile, bottom or drawer
-  navigation (Phase 02 decides). Content max width about 1280 px.
+- Staff app: top bar (56 px) plus a persistent side navigation (256 px) from 1024 px. Below
+  1024 px the side navigation becomes a **drawer** opened from the top-bar menu button (decided in
+  Phase 02: the navigation has more entries than a bottom bar holds well). Below 480 px the top bar
+  shows only the logo mark. Content max width 1280 px. Unavailable modules appear as disabled
+  items with a short "coming soon" badge.
 - Resident form: single column, max width about 480 px, centred. The four categories are large
   tappable options. Observation and attachment are optional. One clear primary button. The
   confirmation screen shows the protocol.
 
-## 6. Components (to be built in Phase 02+)
+## 6. Components
 
+Implemented in Phase 02: button (primary, secondary, ghost, icon), text/password input with
+show/hide, field label/hint/error, alert (error, info, success), card, badge, dropdown menu
+(language selector, account menu), spinner and full-page states, access-denied / not-found pages,
+side navigation with drawer. Planned:
 Button (primary orange-600 / secondary neutral outline / destructive red / ghost), input,
 textarea, select, file picker (photo/video), status badge, category tag, card, table with
 responsive card fallback on mobile, tabs, dialog, toast, empty state, notification bell with

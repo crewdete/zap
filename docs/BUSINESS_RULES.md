@@ -5,7 +5,8 @@
 > sign-off · **[OPEN]** undecided (see [PRODUCT_SPECIFICATION.md § 10](PRODUCT_SPECIFICATION.md#10-open-and-resolved-questions)).
 >
 > "Enforced by" states where the rule is (or will be) enforced. Only items marked
-> **implemented** exist in the repository today. Last consolidated in Phase 01.1.
+> **implemented** exist in the repository today. Last consolidated in Phase 01.1; BR-51/BR-52
+> added and BR-17 updated in Phase 02.
 
 ## 1. Access and permissions
 
@@ -18,7 +19,7 @@
 | BR-05 | A coordinator with "All condominiums" is a *general coordinator*. | CONFIRMED | Definition: `role = 'coordinator' and condominium_scope = 'all'`. **Implemented**. |
 | BR-06 | General-coordinator access dynamically includes newly created condominiums. | CONFIRMED | Scope `'all'` is evaluated at query time, with no per-condominium rows. **Implemented and tested**. |
 | BR-16 | Only administrators change roles, condominium scopes, assignments or activation state. | RECOMMENDED | DB: `profiles_guard_update` trigger plus RLS. **Implemented**. |
-| BR-17 | Deactivated staff immediately lose access to all data, except reading their own profile row (so the UI can explain the situation). | RECOMMENDED | DB: helpers require `is_active`. **Implemented**. Auth session revocation via Edge Function is planned (Phase 02). |
+| BR-17 | Deactivated staff immediately lose access to all data, except reading their own profile row (so the UI can explain the situation). | RECOMMENDED | DB: helpers require `is_active`. **Implemented and tested** (pgTAP; E2E with a still-valid JWT). UI: the profile is re-checked on focus/visibility and every 60 s, signing the user out with an explanation (Phase 02). Banning the auth user and revoking refresh tokens via the `admin-users` Edge Function is deferred to staff management. |
 | BR-18 | The platform must always keep at least one active administrator. | RECOMMENDED | DB: `profiles_protect_last_admin` trigger. **Implemented**. |
 | BR-19 | Staff records and condominiums are deactivated/archived, never deleted. | RECOMMENDED | DB: no DELETE grant; `on delete restrict` from `auth.users`. **Implemented**. |
 | BR-20 | Admins never receive condominium assignments (they already access everything). | RECOMMENDED | DB: `user_condominiums_validate` trigger. **Implemented**. |
@@ -161,3 +162,10 @@ Details: [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md).
 | BR-14a | Every INSERT/UPDATE/DELETE on audited tables is journaled in `audit_log`, with actor, actor role snapshot, before/after data and changed fields. | RECOMMENDED | DB trigger `private.audit_row_change`. **Implemented** for `profiles`, `condominiums` and `user_condominiums`. Every future operational table must attach it. |
 | BR-14b | `audit_log` cannot be updated, deleted or truncated by any API role, including `service_role`. | RECOMMENDED | DB grants plus immutability triggers. **Implemented and tested**. |
 | BR-14c | Only admins can read `audit_log`. Operational history visible to coordinators and supervisors comes from `occurrence_events`. | RECOMMENDED | RLS. **Implemented** for `audit_log`. |
+
+## 7. Interface language
+
+| ID | Rule | Status | Enforced by |
+|---|---|---|---|
+| BR-51 | The interface is available in Português (pt-BR), English and Español. pt-BR is the default for every first-time user; the browser language is not used. | CONFIRMED (Phase 02) | DB default `profiles.preferred_locale = 'pt-BR'` plus check constraint; frontend default. **Implemented and tested**. Details: [I18N.md](I18N.md). |
+| BR-52 | The language preference belongs to each user: it persists across sessions and devices, and changing it never affects another user. Only the user can change their own language (administrators cannot). | CONFIRMED (persist per user, independent); RECOMMENDED (admins cannot change it) | Column grant plus RLS (own row) plus trigger `profiles_guard_locale`. **Implemented and tested** (pgTAP, E2E). |

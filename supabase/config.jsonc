@@ -190,7 +190,12 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    // Zap Pro Connect: the web app (web/, Vite dev server on port 3000) receives password-recovery links here.
+    "additional_redirect_urls": [
+      "https://127.0.0.1:3000",
+      "http://127.0.0.1:3000/reset-password",
+      "http://localhost:3000/reset-password"
+    ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -290,6 +295,14 @@
       //     "content_path": "./supabase/templates/invite.html"
       //   }
       // },
+      // Zap Pro Connect: recovery link carries a token_hash to the app, which verifies it with
+      // verifyOtp(). Works across devices and is not consumed by email link scanners.
+      "template": {
+        "recovery": {
+          "subject": "Zap Pro Connect — Redefinição de senha / Password reset / Restablecer contraseña",
+          "content_path": "./supabase/templates/recovery.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

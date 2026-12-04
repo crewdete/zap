@@ -75,7 +75,7 @@ foundational migrations only (identity, tenancy, access helpers, audit log); loc
 - [x] RLS behaviour of the implemented tables verified for every role, including anon and deactivated users.
 - [x] No secrets committed; no unrelated files modified.
 
-## Phase 01.1 — Architecture approval, specification consolidation & visual direction — **current**
+## Phase 01.1 — Architecture approval, specification consolidation & visual direction — **done**
 
 **Scope**: record the approved stack (ADR-002); document the visual identity
 ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)); make screenshot-based review part of the workflow; record
@@ -88,9 +88,32 @@ status flows; review Q-P1..Q-P12; defer the production domain (D-01). No code, n
 - [x] Push notifications documented as approved and not implemented, including the iOS/iPadOS limitation.
 - [x] Confirmed form and status flows recorded in every relevant document.
 - [x] Open questions reviewed; production domain recorded as deferred.
-- [ ] Owner approval to start Phase 02.
+- [x] Owner approval to start Phase 02.
 
-## Phase 02 — Application shell, authentication & administrative core (proposed)
+## Phase 02 — Authentication, access control, internationalization & administrative foundation — **current (awaiting owner approval)**
+
+**Scope as defined by the owner's Phase 02 brief** (narrower than the earlier proposal below):
+frontend scaffold; i18n (pt-BR / en / es, per-user preference); email/password sign-in, sign-out,
+password recovery and reset; persistent sessions; protected routes; deactivation handling;
+role-aware authenticated shell; access-denied, loading and error states; first-admin procedure
+(documentation only); pgTAP and E2E tests; CI workflow; real screenshots.
+**Explicitly not in this phase**: condominium management screens, staff creation/management
+(including the `admin-users` Edge Function and auth-level ban/session revocation), towers /
+floors / environments, QR Codes, public form, occurrences, push, uploads, deployment.
+**Acceptance criteria**
+- [x] Sign-in, sign-out, recovery, reset, session restore, expiry and deactivation work against a real (local) Supabase stack.
+- [x] Permissions enforced server-side for every role; verified by pgTAP and by E2E calls to PostgREST with each user's JWT.
+- [x] Three languages, per-user preference, no hardcoded interface text (lint-enforced).
+- [x] No public registration; no privileged key in the frontend (runtime guard, bundle scan, E2E check).
+- [x] Build, lint, typecheck, format, unit, database and E2E tests pass locally. CI workflow added (not yet run on GitHub at the time of writing).
+- [x] Real screenshots in [`docs/screenshots/phase-02/`](screenshots/phase-02/).
+- [ ] Owner approval to start Phase 03.
+
+**Deferred from the earlier proposal** (to be scheduled by the owner): `admin-users` Edge
+Function (create, edit, deactivate with ban and refresh-token revocation, reset); admin management
+of condominiums, assignments, towers, floors and environments; their migrations and screens.
+
+### Earlier proposal for Phase 02 (kept for reference)
 
 **Depends on**: 01.1.
 **Scope**: scaffold the frontend (React + TypeScript + Vite, PWA manifest, design tokens per

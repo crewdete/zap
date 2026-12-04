@@ -1,0 +1,56 @@
+/* Zap Pro Connect design tokens — single source of truth (docs/DESIGN_SYSTEM.md). */
+:root {
+  /* Neutrals */
+  --color-bg: #fafaf7;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2f2ee;
+  --color-border: #e3e3de;
+  --color-border-strong: #8a8a84;
+  --color-text: #1c1c1a;
+  --color-text-secondary: #5c5c57;
+  --color-text-tertiary: #6b6b65;
+
+  /* Accents (small areas only) */
+  --color-orange-600: #c2410c;
+  --color-orange-500: #ea580c;
+  --color-orange-50: #fff4ed;
+  --color-green-700: #15803d;
+  --color-green-50: #eef9f1;
+  --color-blue-700: #1d4ed8;
+  --color-blue-50: #eef3fe;
+  --color-red-700: #b91c1c;
+  --color-red-50: #fdefef;
+  --color-violet-700: #6d28d9;
+  --color-violet-50: #f4f0fe;
+  --color-focus: #c2410c;
+
+  /* Typography */
+  --font-sans: Arial, 'Helvetica Neue', Helvetica, 'Liberation Sans', sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Shape and elevation */
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06);
+
+  /* Layout */
+  --topbar-height: 56px;
+  --sidebar-width: 256px;
+  --content-max: 1280px;
+  --touch-target: 44px;
+}

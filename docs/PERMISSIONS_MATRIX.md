@@ -27,6 +27,9 @@ scope `all` ⇒ every condominium, including ones created later; scope `assigned
 | **Profiles** — read own | ✅ | ✅ | ✅ | ✅ | ❌ | I |
 | Profiles — read others | ✅ | ❔ (Q-P12) | ❔ | ❔ | ❌ | I (currently ❌ for non-admins) |
 | Profiles — edit own name/phone | ✅ | ✅ | ✅ | ✅ | ❌ | I |
+| Profiles — change own interface language (BR-52) | ✅ | ✅ | ✅ | ✅ | ❌ | I |
+| Profiles — change another user's interface language | ❌ | ❌ | ❌ | ❌ | ❌ | I |
+| Administration area of the app (`/admin`) | ✅ | ❌ (access denied) | ❌ | ❌ | ❌ | I (UX; data protected by RLS) |
 | Profiles — change role / scope / active | ✅ (not the last active admin) | ❌ | ❌ | ❌ | ❌ | I |
 | Profiles — change email | via `admin-users` only | ❌ | ❌ | ❌ | ❌ | I (no client grant) / P (function) |
 | Staff users — create / deactivate / revoke sessions | ✅ via `admin-users` | ❌ | ❌ | ❌ | ❌ | P |
@@ -70,5 +73,9 @@ scope `all` ⇒ every condominium, including ones created later; scope `assigned
 | `profiles_protect_last_admin`, `user_condominiums_validate` | same |
 | No `anon` grants; `private` schema not usable by `anon` | migrations 0001–0003 |
 | `audit_log` admin-only SELECT; no write privileges for API roles; immutability triggers | `20261204120200_audit_log.sql` |
+| `preferred_locale` column grant + `profiles_guard_locale` trigger | `20261204190000_profiles_preferred_locale.sql` |
 
-These were verified in Phase 01 with behavioural SQL tests (see [CHANGELOG.md](CHANGELOG.md)).
+Verified in Phase 01 with behavioural SQL tests. Since Phase 02 they are permanent regression tests:
+`supabase/tests/database/01_access_control.test.sql` (pgTAP, every role including anon and
+deactivated users), plus end-to-end tests that call PostgREST directly with each user's JWT
+(`web/e2e/auth.spec.ts`). See [AUTHENTICATION.md](AUTHENTICATION.md).

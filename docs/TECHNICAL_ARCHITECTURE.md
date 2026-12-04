@@ -68,20 +68,21 @@ Key principles:
 | Server-side operations | **Supabase Edge Functions** (Deno, TypeScript) and **secure database functions** (SECURITY DEFINER, `private` schema) | **APPROVED** | Phases 02–05. |
 | Push notifications | **Web Push API + Service Worker** (VAPID) | **APPROVED** | Phase 05. See [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md). |
 | Migrations | Supabase CLI, `supabase/migrations/*.sql` | DECIDED | Version-controlled, forward-only. |
-| Routing / data | React Router; TanStack Query; `@supabase/supabase-js` v2 | RECOMMENDED | Justified in the Phase 02 report. |
+| Routing / data | React Router; `@supabase/supabase-js` v2 | **ADOPTED** (Phase 02) | TanStack Query not added yet: the shell reads two small queries; reconsider when occurrence lists need caching (Phase 04). |
 | Styling | CSS custom properties per [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). A utility framework (e.g. Tailwind CSS) only if justified in Phase 02. | RECOMMENDED | **No UI component library** (design direction, Phase 01.1). |
 | Typography | Arial / system sans-serif stack; no web fonts | APPROVED (design direction) | |
 | Service Worker | Hand-written SW for push and app-shell caching (or `vite-plugin-pwa` in injectManifest mode, if justified) | RECOMMENDED | Phase 05. |
 | Package manager | npm (lockfile committed) | RECOMMENDED | Ships with Node 22 LTS; no extra tooling. |
-| Node.js | 22 LTS | RECOMMENDED | Pinned in `.nvmrc` / `engines` in Phase 02. |
-| Unit / component tests | Vitest + Testing Library | RECOMMENDED | |
+| Node.js | 22 LTS | **ADOPTED** | `engines` in `web/package.json`. |
+| Unit / component tests | Vitest | **ADOPTED** (Phase 02) | Testing Library not added: UI behaviour is covered end-to-end against the real backend. |
+| Internationalization | Typed dictionaries, no library | **ADOPTED** (Phase 02) | [I18N.md](I18N.md). |
 | E2E tests and **screenshots** | Playwright | RECOMMENDED | Chromium and Playwright are already available in the development environment, so screenshots need no new external service (§ 11). |
 | DB tests | pgTAP via `supabase test db` | RECOMMENDED | RLS regression tests for every table. |
 | Lint / format | ESLint (typescript-eslint) + Prettier; `supabase db lint` for SQL | RECOMMENDED | |
 | CI | GitHub Actions: lint, typecheck, unit tests, migrations + pgTAP against `supabase start` | RECOMMENDED | |
 | Hosting (frontend) and **production domain** | Any static host with HTTPS and SPA fallback | **OPEN, deferred** to the final deployment phase (decision D-01) | No deployment before then. See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
 
-## 4. Application structure (planned)
+## 4. Application structure
 
 ```
 /
@@ -106,8 +107,25 @@ Key principles:
         └── components/         shared UI
 ```
 
-Whether the frontend lives at the root or in `web/` is decided in Phase 02 (root is simpler;
-`web/` keeps Deno and Node tooling clearly separated — recommended).
+**Decided in Phase 02: the frontend lives in `web/`** (keeps Node and Deno tooling separate).
+As implemented: `web/src/{app,auth,components,i18n,lib,pages,styles}`, `web/e2e/` (Playwright),
+`supabase/tests/database/` (pgTAP), `supabase/templates/` (auth email templates),
+`.github/workflows/ci.yml`. `features/` folders appear with the first feature modules.
+
+**Phase 02 dependencies** (exact versions in `web/package.json`; `npm audit`: 0 vulnerabilities):
+
+| Package | Why |
+|---|---|
+| `react`, `react-dom` | Approved stack (ADR-002). |
+| `react-router` | Routing, nested layouts for the shell, route guards, error boundaries. |
+| `@supabase/supabase-js` | Official client for Auth and PostgREST. |
+| `vite`, `@vitejs/plugin-react`, `typescript` | Approved build stack. TypeScript 6 is pinned because typescript-eslint does not support 7 yet. |
+| `vitest` | Unit tests that share the Vite config. |
+| `@playwright/test` | E2E tests and the required real screenshots (ADR-010). Pinned to the version of the pre-installed browser. |
+| `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals`, `prettier` | Lint/format; ESLint also enforces "no hardcoded interface text". |
+| `@types/*` | Types only. |
+
+No UI library, CSS framework, icon package or i18n library was added (icons are inline SVG).
 
 Route areas: `/q/:token` (public, no auth, no Supabase session), `/login`, `/admin/*`, `/app/*`
 (coordinators and supervisors). Route guards are a UX convenience only.
@@ -175,7 +193,11 @@ restrict content. EXIF/location metadata stripping is recommended for photograph
 | CAPTCHA site key / secret (if adopted) | Frontend / Edge Function secret | site key no / secret **yes** |
 | `IP_HASH_SECRET` (HMAC key for rate-limit fingerprints) | Edge Function secret | **Yes** |
 
-No `.env` file exists yet. `.gitignore` excludes `.env*` files (root) and `supabase/.env.*` files.
+`web/.env.example` documents the two public frontend variables (`VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY`); real values go in the git-ignored `web/.env.local`. The frontend
+refuses to start with a secret or service-role key (`web/src/lib/env.ts`), and CI scans the
+production bundle (`npm run check:secrets`). E2E tooling reads the **local** secret key from the
+environment only, and refuses non-localhost URLs.
 
 ## 7. Security architecture
 
@@ -202,7 +224,7 @@ No `.env` file exists yet. `.gitignore` excludes `.env*` files (root) and `supab
 | QR identifier security | Random ≥122-bit token, not derived from IDs; no enumeration endpoint; uniform error for unknown/inactive tokens. See [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md). | Planned (Phase 03) |
 | Secure file storage | Private buckets, path-scoped RLS, signed URLs, MIME/size limits. | Planned (Phase 04) |
 | Audit integrity | Append-only `audit_log` (no UPDATE/DELETE/TRUNCATE for any API role incl. `service_role`; triggers block even the owner unless triggers are disabled by a superuser). Writes only via SECURITY DEFINER trigger. | Implemented & tested |
-| Session revocation | (1) `is_active = false` ⇒ all RLS helpers fail on the next request; (2) `admin-users` bans the auth user and revokes refresh tokens; (3) access tokens expire after `jwt_expiry` (3600 s). | (1) implemented; (2) planned Phase 02 |
+| Session revocation | (1) `is_active = false` ⇒ all RLS helpers fail on the next request; (2) the app re-checks the profile on focus/visibility and every 60 s and signs the user out; (3) `admin-users` bans the auth user and revokes refresh tokens; (4) access tokens expire after `jwt_expiry` (3600 s). | (1), (2) implemented and tested; (3) deferred to staff management |
 | Secrets | Service-role/secret key only in Edge Functions; `.env*` ignored by git. | Implemented (`.gitignore`) |
 | SECURITY DEFINER hygiene | `set search_path = ''`, fully-qualified names, kept in non-exposed `private` schema, EXECUTE revoked from `public`. | Implemented |
 | Personal data (LGPD) | Minimal resident data (anonymous); IP fingerprints hashed with short retention; staff PII visible only to self and admins. | Partially implemented (profiles policy) |
@@ -234,7 +256,9 @@ No `.env` file exists yet. `.gitignore` excludes `.env*` files (root) and `supab
   password-reset emails, site URL / redirect URLs for the real domain.
 - Production domain: **deliberately deferred** to the final deployment phase (decision D-01). It must be selected before production QR Codes are generated and distributed.
 - VAPID key pair; CAPTCHA provider account (if adopted).
-- First administrator bootstrap procedure (one-off server-side script or dashboard action, documented in Phase 02).
+- First administrator: documented dashboard procedure in [AUTHENTICATION.md § 6](AUTHENTICATION.md#6-first-administrator-provisioning).
+- Password-recovery email template and redirect URLs mirrored from `supabase/config.jsonc` /
+  `supabase/templates/recovery.html` ([AUTHENTICATION.md § 4](AUTHENTICATION.md#4-password-recovery)).
 
 ## 10. Architecture Decision Records
 

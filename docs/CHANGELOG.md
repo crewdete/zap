@@ -3,6 +3,72 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 02] — 2026-12-04 — Authentication, access control, internationalization & administrative foundation
+
+First application code. Awaiting owner approval; Phase 03 not started.
+
+### Added
+
+- **Frontend** `web/`: React + TypeScript + Vite app.
+  - Sign-in, sign-out, password recovery and reset; persistent, server-validated sessions.
+  - Protected routes with return to the requested page; access-denied, not-found, loading and
+    error states.
+  - Detection of session expiry and of deactivation.
+  - Role-aware authenticated shell: sidebar or mobile drawer, top bar, account menu, language
+    selector, and a visual-only notification bell.
+  - Home page with real RLS-scoped data: the user's role and scope, and the condominiums they
+    can access.
+- **Internationalization**: pt-BR (default), en and es, in typed dictionaries with compile-time
+  key parity.
+  - The language preference is stored per user in `profiles.preferred_locale`.
+  - Dates and numbers are formatted with `Intl`.
+  - Hardcoded interface text is rejected by lint. See `docs/I18N.md`.
+- **Migration** `20261204190000_profiles_preferred_locale.sql`:
+  - `preferred_locale` column, check constraint and column grant.
+  - Trigger `profiles_guard_locale`, so only the user changes their own language (BR-51, BR-52).
+- **pgTAP suite** `supabase/tests/database/01_access_control.test.sql` (44 assertions): RLS,
+  grants and triggers for every role, including anon and deactivated users.
+- **E2E suite** `web/e2e/auth.spec.ts` (26 tests), run against the local Supabase Auth, PostgREST,
+  Postgres and mail catcher, with direct PostgREST checks using each user's JWT.
+  - Local-only seed (`e2e/seed-local.mjs`, which refuses non-localhost URLs).
+  - Opt-in screenshot capture (`npm run e2e:screenshots`).
+- **Password-recovery email template** `supabase/templates/recovery.html` (trilingual, token-hash
+  link); recovery template and redirect URLs added to `supabase/config.jsonc`.
+- **Secret scan** `web/scripts/check-bundle-secrets.mjs` and **CI** `.github/workflows/ci.yml`
+  (format, lint, typecheck, unit, build, bundle scan; pgTAP and E2E on a disposable local stack).
+- **Docs**: `docs/AUTHENTICATION.md` (session lifecycle, recovery, hosted-project configuration,
+  first-admin procedure, testing), `docs/I18N.md`.
+- **Screenshots**: `docs/screenshots/phase-02/` (17 images).
+
+### Changed
+
+- `docs/BUSINESS_RULES.md`: BR-17 status updated; new section 7 with BR-51 and BR-52.
+- `docs/DATABASE_SCHEMA.md`: `preferred_locale`, its constraint, trigger and grant.
+- `docs/PERMISSIONS_MATRIX.md`: language and admin-area rows; tests referenced.
+- `docs/PRODUCT_SPECIFICATION.md`: Q-P1 resolved (three languages).
+- `docs/TECHNICAL_ARCHITECTURE.md`:
+  - `web/` location decided; dependencies justified.
+  - Environment variables and secrets; session revocation status; external configuration.
+- `docs/DESIGN_SYSTEM.md`: implementation status; navigation drawer decision; component list.
+- `docs/DEVELOPMENT_ROADMAP.md`: Phase 01.1 done; Phase 02 scope as briefed by the owner; items
+  deferred from the earlier proposal listed.
+
+### Dependencies
+
+Runtime: `react`, `react-dom`, `react-router`, `@supabase/supabase-js`. Development: Vite,
+TypeScript, Vitest, Playwright, ESLint, Prettier and types. Justification in
+`docs/TECHNICAL_ARCHITECTURE.md` section 4. `npm audit`: 0 vulnerabilities.
+
+### Validation performed
+
+All validation ran on a local Supabase stack (Postgres 17, GoTrue, PostgREST, Mailpit in Docker),
+not against a hosted project.
+- Format, lint, typecheck and build pass; 23 unit tests pass.
+- pgTAP: 44/44.
+- E2E: 26/26.
+- Bundle secret scan: clean.
+- The CI workflow has not yet run on GitHub.
+
 ## [Phase 01.1] — 2026-12-04 — Architecture approval, specification consolidation & visual direction
 
 Documentation only. No application code, no dependencies, no migration or schema changes.

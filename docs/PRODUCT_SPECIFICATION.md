@@ -202,6 +202,7 @@ partly answered question stays open with its remaining scope narrowed.
 
 | ID | Question | Resolution (source) |
 |---|---|---|
+| Q-P1 | Interface language(s). | Three languages: Português (pt-BR, default for first-time users), English and Español, selectable as "Português / English / Español"; preference persisted per user and independent between users; dates and numbers formatted per language; product name not translated (Phase 02). See [I18N.md](I18N.md), BR-51, BR-52. |
 | Q-P2 | Form fields; attachments from residents? | Four fixed categories, optional observation text, optional photo or video, anonymous, no mandatory name/telephone/apartment, automatic condominium/environment identification, protocol per submission, mobile-first (§ 3.1; Phase 01.1). |
 | Q-P4 | Status names and transitions; who may reopen. | Supervisor flow NOTIFICADO → ASSUMIDO → EXECUÇÃO → CONCLUÍDO; coordinator flow NOTIFICADO → CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA. CIENTE required before EXECUÇÃO; closure requires CONCLUÍDO + CONCLUSÃO VALIDADA; the coordinator reopens, returning the supervisor flow to EXECUÇÃO (§ 4; Phase 01.1). Residual details are Q-P13 and Q-P16. |
 | Q-P10 | Production domain for QR Code URLs. | **Deliberately deferred** to the final deployment phase (Phase 06), before production QR Codes are generated and distributed. No production QR Code, printed material or permanent URL may be assumed before then (Phase 01.1). Tracked as deployment decision **D-01** in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
@@ -210,7 +211,6 @@ partly answered question stays open with its remaining scope narrowed.
 
 | ID | Question | Impact |
 |---|---|---|
-| Q-P1 | Categories and statuses are defined in Portuguese. Is the whole interface pt-BR only, or is any other language required? | i18n setup (recommended: pt-BR, with strings kept in one place so other languages can be added later). |
 | Q-P3 | A protocol is generated and shown (confirmed). Can the resident use it later to check the status of their manifestation? | If yes: a public lookup endpoint and an unguessable protocol format. Protocol display format is also open. |
 | Q-P5 | When a field supervisor registers ASSUMIDO, does the occurrence become exclusively theirs? Can other supervisors assigned to the condominium still act on it? | Occurrence ownership column, permissions, notification targeting. |
 | Q-P6 | Can several manifestations be merged into one occurrence (duplicates)? | `occurrences` ↔ `manifestations` cardinality (currently designed 1:1). |

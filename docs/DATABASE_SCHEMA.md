@@ -82,17 +82,21 @@ erDiagram
 | `condominium_scope` | `condominium_scope` not null | Defaulted by trigger: admin/coordinator → `all`, supervisor → `assigned`. |
 | `is_active` | boolean not null default true | |
 | `deactivated_at` | timestamptz null | |
+| `preferred_locale` | text not null default `'pt-BR'` | Interface language: `pt-BR`, `en` or `es` (BR-51, BR-52). Added in `20261204190000`. |
 | `created_at`, `updated_at` | timestamptz | `updated_at` via trigger. |
 | `created_by` | uuid FK → `profiles(id)` `on delete set null` | |
 
 **Constraints**: `profiles_scope_matches_role` — admin ⇒ `all`; supervisor ⇒ `assigned`;
 coordinator ⇒ either. `profiles_deactivation_consistent` — `is_active = (deactivated_at is null)`.
+`profiles_preferred_locale_check` — `preferred_locale in ('pt-BR', 'en', 'es')`.
 **Indexes**: PK; unique `lower(email)`; partial `(role) where is_active`.
 **Triggers**: `profiles_apply_defaults` (BR-03), `profiles_set_updated_at`,
-`profiles_guard_update` (non-admins may change only `full_name`, `phone`), `profiles_protect_last_admin` (BR-18), `profiles_audit`.
+`profiles_guard_update` (non-admins may change only `full_name`, `phone`, `preferred_locale`), `profiles_protect_last_admin` (BR-18),
+`profiles_guard_locale` (only the user changes their own `preferred_locale`, admins included; BR-52), `profiles_audit`.
 **Access**: SELECT own row or admin. UPDATE own row (active users; restricted columns) or admin.
 No client INSERT/DELETE — created by the `admin-users` Edge Function with the service role.
-Column grant for `authenticated` excludes `id`, `email`, `created_*`.
+Column grant for `authenticated` excludes `id`, `email`, `created_*`; UPDATE on
+`preferred_locale` is granted (Phase 02).
 
 ## 2. `condominiums` — **Implemented** (`20261204120100`)
 
