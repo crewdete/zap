@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import jsQR from 'jsqr';
 import { labelFilename, labelSvg, publicFormBaseUrl, qrMatrix, qrUrl } from './qr';
-import {
-  EMPTY_CONTENT,
-  MANIFESTATION_CATEGORIES,
-  TEMPLATE_FIELDS,
-  definitionFromContent,
-  sameDefinition,
-  validateContent,
-} from './templateDefinition';
+import { MANIFESTATION_CATEGORIES, isCategoryCode } from './categories';
 import { dbErrorKey } from './dbErrors';
 
 const TOKEN = 'AbCdEfGhIjKlMnOpQr_-12';
@@ -82,48 +75,17 @@ describe('QR URLs', () => {
   });
 });
 
-describe('template definition', () => {
-  it('requires title, observation label and confirmation; enforces lengths', () => {
-    const errors = validateContent(EMPTY_CONTENT);
-    expect(Object.keys(errors).sort()).toEqual([
-      'confirmation_message',
-      'observation_label',
-      'title',
-    ]);
-    const long = {
-      ...EMPTY_CONTENT,
-      title: 'x'.repeat(121),
-      observation_label: 'a',
-      confirmation_message: 'b',
-    };
-    expect(validateContent(long)).toEqual({ title: 'admin.validation.tooLong' });
-  });
-
-  it('omits empty optional fields and compares by content', () => {
-    const def = definitionFromContent({
-      ...EMPTY_CONTENT,
-      title: ' T ',
-      observation_label: 'O',
-      confirmation_message: 'C',
-    });
-    expect(def).toEqual({
-      schema_version: 1,
-      title: 'T',
-      observation_label: 'O',
-      confirmation_message: 'C',
-    });
-    expect(sameDefinition(def, { ...def })).toBe(true);
-    expect(sameDefinition(def, { ...def, intro: 'x' })).toBe(false);
-  });
-
-  it('has no configurable categories: the four fixed labels live outside the template', () => {
-    expect(TEMPLATE_FIELDS.map((f) => f.key)).not.toContain('categories');
+describe('fixed categories', () => {
+  it('are exactly the four fixed labels, in order, and cannot be extended', () => {
     expect(MANIFESTATION_CATEGORIES.map((c) => c.label)).toEqual([
       'SOLICITAR REFORÇO NA LIMPEZA',
       'SOLICITAR ATENÇÃO NA ZELADORIA',
       'SUGERIR UMA MELHORIA',
       'REGISTRAR UM ELOGIO',
     ]);
+    expect(isCategoryCode('compliment')).toBe(true);
+    expect(isCategoryCode('other')).toBe(false);
+    expect(isCategoryCode(undefined)).toBe(false);
   });
 });
 
@@ -156,9 +118,15 @@ describe('database error messages', () => {
       dbErrorKey({
         code: '23514',
         message:
-          'Choose whether the new version applies to the 2 existing QR Code(s) or only to new ones.',
+          'A staff member with access to all condominiums (TODOS) cannot also hold individual assignments.',
       }),
-    ).toBe('admin.errors.applyModeRequired');
+    ).toBe('admin.errors.scopeConflict');
+    expect(dbErrorKey({ code: '23514', message: 'A garage cannot be above a floor.' })).toBe(
+      'admin.structure.errorGarageAbove',
+    );
+    expect(
+      dbErrorKey({ code: '23503', message: 'A level with active environments cannot be removed.' }),
+    ).toBe('admin.structure.errorLevelInUse');
     expect(dbErrorKey({ message: 'TypeError: Failed to fetch' })).toBe('auth.errors.network');
     expect(dbErrorKey({ code: 'XX000' })).toBe('admin.errors.generic');
   });

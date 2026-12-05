@@ -12,8 +12,6 @@ import { CondominiumDetailPage } from '../admin/CondominiumDetailPage';
 import { TeamPage } from '../admin/TeamPage';
 import { StaffInvitePage } from '../admin/StaffInvitePage';
 import { StaffDetailPage } from '../admin/StaffDetailPage';
-import { TemplatesPage } from '../admin/TemplatesPage';
-import { TemplateEditorPage } from '../admin/TemplateEditorPage';
 import { QrCodesPage } from '../admin/QrCodesPage';
 import { QrCodeDetailPage } from '../admin/QrCodeDetailPage';
 
@@ -24,8 +22,6 @@ const ADMIN_PAGES = [
   { path: 'team', element: <TeamPage /> },
   { path: 'team/new', element: <StaffInvitePage /> },
   { path: 'team/:id', element: <StaffDetailPage /> },
-  { path: 'templates', element: <TemplatesPage /> },
-  { path: 'templates/:id', element: <TemplateEditorPage /> },
   { path: 'qr-codes', element: <QrCodesPage /> },
   { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
 ];

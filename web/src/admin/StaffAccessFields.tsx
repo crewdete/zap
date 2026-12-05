@@ -5,14 +5,18 @@ import type { MessageKey } from '../i18n/translate';
 export interface AccessValue {
   role: AppRole;
   scope: CondominiumScope;
+  /** Individual selection. Kept while TODOS is on, so turning TODOS off restores it. */
   condominiumIds: Set<string>;
 }
 
-/** Normalises the scope for the role: admin → all, supervisor → assigned (BR-04..BR-06). */
+/** Admin → all; encarregado and coordinator → TODOS ("all") or individual ("assigned"). */
 export function effectiveScope(v: AccessValue): CondominiumScope {
-  if (v.role === 'admin') return 'all';
-  if (v.role === 'supervisor') return 'assigned';
-  return v.scope;
+  return v.role === 'admin' ? 'all' : v.scope;
+}
+
+/** Condominium ids to save: none for TODOS or admin (no contradictory state, BR-62). */
+export function assignedIds(v: AccessValue): string[] {
+  return effectiveScope(v) === 'assigned' ? [...v.condominiumIds] : [];
 }
 
 export function validateAccess(v: AccessValue): MessageKey | null {
@@ -23,7 +27,11 @@ export function validateAccess(v: AccessValue): MessageKey | null {
 
 const ROLES: AppRole[] = ['supervisor', 'coordinator', 'admin'];
 
-/** Role, coordinator scope and condominium assignments. The database enforces the same rules. */
+/**
+ * Role and condominium access. Both operational roles get the same selection: individual
+ * condominiums or TODOS — a permanent "all condominiums" scope that also covers condominiums
+ * created later. The database enforces the same rules.
+ */
 export function StaffAccessFields({
   value,
   onChange,
@@ -38,7 +46,7 @@ export function StaffAccessFields({
   error?: MessageKey | null;
 }) {
   const { t } = useI18n();
-  const scope = effectiveScope(value);
+  const all = effectiveScope(value) === 'all';
   // Inactive condominiums cannot be newly assigned; existing assignments to them stay visible.
   const options = condominiums.filter((c) => c.is_active || value.condominiumIds.has(c.id));
 
@@ -63,49 +71,36 @@ export function StaffAccessFields({
         ))}
       </fieldset>
 
-      {value.role === 'coordinator' && (
+      {value.role === 'admin' ? (
+        <p className="text-sm text-secondary">{t('admin.staff.adminAllNote')}</p>
+      ) : (
         <fieldset className="fieldset" disabled={disabled}>
-          <legend>{t('admin.staff.scope')}</legend>
-          <label className="choice">
+          <legend>{t('admin.staff.condominiums')}</legend>
+          <label className="choice choice--strong" data-testid="scope-all">
             <input
-              type="radio"
-              name="staff-scope"
-              checked={value.scope === 'assigned'}
-              onChange={() => onChange({ ...value, scope: 'assigned' })}
-            />
-            <span className="choice__text">
-              <span className="choice__title">{t('scope.assigned')}</span>
-              <span className="choice__hint">{t('admin.staff.scopeAssignedHint')}</span>
-            </span>
-          </label>
-          <label className="choice">
-            <input
-              type="radio"
-              name="staff-scope"
-              checked={value.scope === 'all'}
-              onChange={() => onChange({ ...value, scope: 'all' })}
+              type="checkbox"
+              checked={all}
+              onChange={(e) => onChange({ ...value, scope: e.target.checked ? 'all' : 'assigned' })}
             />
             <span className="choice__text">
               <span className="choice__title">{t('admin.staff.scopeAll')}</span>
               <span className="choice__hint">{t('admin.staff.scopeAllHint')}</span>
             </span>
           </label>
-        </fieldset>
-      )}
-
-      {scope === 'assigned' ? (
-        <fieldset className="fieldset" disabled={disabled}>
-          <legend>{t('admin.staff.condominiums')}</legend>
           {options.length === 0 ? (
             <p className="empty text-sm">{t('admin.staff.noCondominiums')}</p>
           ) : (
-            <div className="check-list check-list--2" data-testid="condominium-choices">
+            <div
+              className="check-list check-list--2"
+              data-testid="condominium-choices"
+              data-all={all}
+            >
               {options.map((c) => (
-                <label key={c.id} className="choice">
+                <label key={c.id} className="choice" data-locked={all}>
                   <input
                     type="checkbox"
-                    checked={value.condominiumIds.has(c.id)}
-                    disabled={!c.is_active && !value.condominiumIds.has(c.id)}
+                    checked={all ? c.is_active : value.condominiumIds.has(c.id)}
+                    disabled={all || (!c.is_active && !value.condominiumIds.has(c.id))}
                     onChange={(e) => {
                       const next = new Set(value.condominiumIds);
                       if (e.target.checked) next.add(c.id);
@@ -123,16 +118,15 @@ export function StaffAccessFields({
               ))}
             </div>
           )}
+          <p className="text-sm text-secondary" data-testid="scope-note">
+            {t(all ? 'admin.staff.allNote' : 'admin.staff.scopeAssignedHint')}
+          </p>
           {error && (
             <span className="field__error" role="alert">
               {t(error)}
             </span>
           )}
         </fieldset>
-      ) : (
-        <p className="text-sm text-secondary">
-          {t(value.role === 'admin' ? 'admin.staff.adminAllNote' : 'admin.staff.generalNote')}
-        </p>
       )}
     </div>
   );

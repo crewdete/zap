@@ -13,9 +13,11 @@ import { CondominiumDialog } from './CondominiumsPage';
 import { EnvironmentsPanel } from './EnvironmentsPanel';
 import { CondominiumTeamPanel } from './CondominiumTeamPanel';
 import { QrCodeList } from './QrCodeList';
+import { CondominiumStructurePanel } from './CondominiumStructurePanel';
+import type { StructureLevel } from '../lib/structure';
 import type { CondominiumRow } from './types';
 
-type Tab = 'environments' | 'team' | 'qr';
+type Tab = 'structure' | 'environments' | 'team' | 'qr';
 
 async function loadCondominium(id: string): Promise<CondominiumRow | null> {
   return unwrap(
@@ -37,6 +39,8 @@ export function CondominiumDetailPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<MessageKey | null>(null);
+  // Unsaved structure edits survive tab switches and name/address edits (reloads).
+  const [draft, setDraft] = useState<{ id: string; levels: StructureLevel[] } | null>(null);
 
   const back = { to: '/admin/condominiums', label: t('admin.condominiums.title') };
   if (state.status === 'loading') return <LoadingBlock />;
@@ -124,12 +128,20 @@ export function CondominiumDetailPage() {
             current={tab}
             onChange={setTab}
             tabs={[
+              { id: 'structure', label: t('admin.condominiums.tabStructure') },
               { id: 'environments', label: t('admin.condominiums.tabEnvironments') },
               { id: 'team', label: t('admin.condominiums.tabTeam') },
               { id: 'qr', label: t('admin.condominiums.tabQrCodes') },
             ]}
           />
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+            {tab === 'structure' && (
+              <CondominiumStructurePanel
+                condominium={c}
+                draft={draft?.id === c.id ? draft.levels : null}
+                onDraftChange={(levels) => setDraft(levels ? { id: c.id, levels } : null)}
+              />
+            )}
             {tab === 'environments' && <EnvironmentsPanel condominium={c} />}
             {tab === 'team' && <CondominiumTeamPanel condominium={c} />}
             {tab === 'qr' && <QrCodeList condominium={c} />}

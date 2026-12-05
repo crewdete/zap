@@ -89,12 +89,12 @@ for (const u of E2E_USERS) {
     suspension_reason: null,
     preferred_locale: 'pt-BR',
   };
-  // An active supervisor / assigned coordinator must always hold at least one condominium
-  // (BR-56, checked at commit). Write such profiles first with scope "all", sync the
-  // assignments, then apply the real role and scope.
+  // An active staff member with individual condominiums must always hold at least one
+  // (BR-56), and scope "all" (TODOS) can never hold assignments (BR-62); both are checked
+  // at commit. Write such profiles first as inactive, sync the assignments, then activate.
   const needsAssignments = u.active && u.scope === 'assigned';
   const first = needsAssignments
-    ? { ...target, role: 'coordinator', condominium_scope: 'all' }
+    ? { ...target, is_active: false, deactivated_at: new Date().toISOString() }
     : target;
   const { error } = await admin.from('profiles').upsert(first, { onConflict: 'id' });
   if (error) throw error;
@@ -125,7 +125,7 @@ for (const u of E2E_USERS) {
   if (needsAssignments) {
     const { error: e } = await admin
       .from('profiles')
-      .update({ role: u.role, condominium_scope: u.scope })
+      .update({ is_active: true, deactivated_at: null })
       .eq('id', id);
     if (e) throw e;
   }

@@ -26,7 +26,6 @@ export function navigationFor(role: AppRole): NavSection[] {
           { label: 'nav.home', icon: 'home', to: '/admin' },
           { label: 'nav.condominiums', icon: 'building', to: '/admin/condominiums' },
           { label: 'nav.team', icon: 'users', to: '/admin/team' },
-          { label: 'nav.templates', icon: 'file', to: '/admin/templates' },
           { label: 'nav.qrCodes', icon: 'qr', to: '/admin/qr-codes' },
           { label: 'nav.audit', icon: 'shield' },
           { label: 'nav.settings', icon: 'settings' },

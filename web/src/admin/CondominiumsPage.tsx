@@ -17,6 +17,13 @@ import {
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { byName, matches, type CondominiumRow } from './types';
+import { StructureEditor } from './StructureEditor';
+import {
+  initialStructure,
+  structurePayload,
+  structureProblem,
+  type StructureLevel,
+} from '../lib/structure';
 
 type StatusFilter = 'active' | 'inactive' | 'all';
 
@@ -179,7 +186,13 @@ export function CondominiumsPage() {
   );
 }
 
-/** Create (no `condominium`) or edit name/address. Duplicates are refused by a unique index. */
+/**
+ * Create (no `condominium`): a two-step wizard — basic info, then the building structure —
+ * saved in one call (admin_create_condominium), so a condominium never exists without its
+ * TÉRREO. Both steps keep their state while moving back and forth. Edit: name/address only;
+ * the structure has its own tab and is never touched here. Duplicates are refused by a
+ * unique index.
+ */
 export function CondominiumDialog({
   condominium,
   onClose,
@@ -190,13 +203,16 @@ export function CondominiumDialog({
   onSaved: (name: string) => void;
 }) {
   const { t } = useI18n();
+  const creating = !condominium;
+  const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState(condominium?.name ?? '');
   const [address, setAddress] = useState(condominium?.address ?? '');
+  const [levels, setLevels] = useState<StructureLevel[]>(initialStructure);
   const [errors, setErrors] = useState<{ name?: MessageKey; address?: MessageKey }>({});
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const submit = async () => {
+  const validateInfo = () => {
     const n = name.trim();
     const a = address.trim();
     const v: typeof errors = {};
@@ -204,55 +220,136 @@ export function CondominiumDialog({
     else if (n.length > 200) v.name = 'admin.validation.tooLong';
     if (a.length > 500) v.address = 'admin.validation.tooLong';
     setErrors(v);
-    if (Object.keys(v).length) return;
-    setBusy(true);
-    setError(null);
-    const sb = getSupabase();
-    const values = { name: n, address: a || null };
-    const { error: e } = condominium
-      ? await sb.from('condominiums').update(values).eq('id', condominium.id)
-      : await sb.from('condominiums').insert(values);
-    setBusy(false);
-    if (e) setError(e.code === '23505' ? 'admin.condominiums.duplicate' : dbErrorKey(e));
-    else onSaved(n);
+    return Object.keys(v).length === 0;
   };
+
+  const submit = async () => {
+    if (!validateInfo()) {
+      setStep(1);
+      return;
+    }
+    if (creating && step === 1) {
+      setError(null);
+      setStep(2);
+      return;
+    }
+    const n = name.trim();
+    const a = address.trim();
+    const sb = getSupabase();
+    let e;
+    if (creating) {
+      const problem = structureProblem(levels);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      ({ error: e } = await sb.rpc('admin_create_condominium', {
+        p_name: n,
+        p_address: a || null,
+        p_levels: structurePayload(levels),
+      }));
+    } else {
+      setBusy(true);
+      setError(null);
+      ({ error: e } = await sb
+        .from('condominiums')
+        .update({ name: n, address: a || null })
+        .eq('id', condominium.id));
+    }
+    setBusy(false);
+    if (e) {
+      setError(e.code === '23505' ? 'admin.condominiums.duplicate' : dbErrorKey(e));
+      // A duplicate name/address is fixed on the first step; the structure is kept.
+      if (e.code === '23505') setStep(1);
+    } else onSaved(n);
+  };
+
+  const onStructureStep = creating && step === 2;
 
   return (
     <Dialog
       title={t(condominium ? 'admin.condominiums.editTitle' : 'admin.condominiums.createTitle')}
+      description={
+        creating ? t('admin.condominiums.stepOf', { current: step, total: 2 }) : undefined
+      }
       onClose={onClose}
       onSubmit={() => void submit()}
+      wide={onStructureStep}
       testId="condominium-dialog"
       footer={
         <>
-          <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>
-            {t('admin.common.cancel')}
-          </button>
+          {onStructureStep ? (
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => {
+                setError(null);
+                setStep(1);
+              }}
+              disabled={busy}
+            >
+              {t('admin.condominiums.back')}
+            </button>
+          ) : (
+            <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>
+              {t('admin.common.cancel')}
+            </button>
+          )}
           <button type="submit" className="btn btn--primary" disabled={busy}>
-            {busy ? t('admin.common.saving') : t('admin.common.save')}
+            {busy
+              ? t('admin.common.saving')
+              : !creating
+                ? t('admin.common.save')
+                : step === 1
+                  ? t('admin.condominiums.next')
+                  : t('admin.condominiums.create')}
           </button>
         </>
       }
     >
+      {creating && (
+        <ol
+          className="steps"
+          aria-label={t('admin.condominiums.stepOf', { current: step, total: 2 })}
+        >
+          <li aria-current={step === 1 ? 'step' : undefined} data-done={step > 1}>
+            {t('admin.condominiums.stepInfo')}
+          </li>
+          <li aria-current={step === 2 ? 'step' : undefined}>
+            {t('admin.condominiums.stepStructure')}
+          </li>
+        </ol>
+      )}
       {error && <Alert kind="error">{t(error)}</Alert>}
-      <TextField
-        id="condominium-name"
-        label={t('admin.condominiums.name')}
-        value={name}
-        onChange={setName}
-        required
-        maxLength={200}
-        error={errors.name ? t(errors.name) : null}
-      />
-      <TextField
-        id="condominium-address"
-        label={t('admin.condominiums.address')}
-        value={address}
-        onChange={setAddress}
-        maxLength={500}
-        hint={t('admin.condominiums.addressHint')}
-        error={errors.address ? t(errors.address) : null}
-      />
+      {onStructureStep ? (
+        <>
+          <p className="text-sm text-secondary">{t('admin.structure.subtitle')}</p>
+          <StructureEditor levels={levels} onChange={setLevels} disabled={busy} />
+        </>
+      ) : (
+        <>
+          <TextField
+            id="condominium-name"
+            label={t('admin.condominiums.name')}
+            value={name}
+            onChange={setName}
+            required
+            maxLength={200}
+            error={errors.name ? t(errors.name) : null}
+          />
+          <TextField
+            id="condominium-address"
+            label={t('admin.condominiums.address')}
+            value={address}
+            onChange={setAddress}
+            maxLength={500}
+            hint={t('admin.condominiums.addressHint')}
+            error={errors.address ? t(errors.address) : null}
+          />
+        </>
+      )}
     </Dialog>
   );
 }

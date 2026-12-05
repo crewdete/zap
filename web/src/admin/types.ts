@@ -15,6 +15,7 @@ export interface EnvironmentRow {
   name: string;
   location: string | null;
   resident_guidance: string | null;
+  level_id: string | null;
   sort_order: number;
   is_active: boolean;
   archived_at: string | null;
@@ -46,34 +47,11 @@ export interface StaffAuthStatus {
   banned_until: string | null;
 }
 
-export interface TemplateRow {
-  id: string;
-  name: string;
-  description: string | null;
-  is_active: boolean;
-  current_version_id: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface TemplateVersionRow {
-  id: string;
-  template_id: string;
-  version_number: number;
-  definition: Record<string, unknown>;
-  apply_mode: 'initial' | 'all_existing' | 'new_only';
-  qr_codes_updated: number;
-  created_at: string;
-  created_by: string | null;
-}
-
 export interface QrCodeRow {
   id: string;
   public_token: string;
   condominium_id: string;
   environment_id: string;
-  template_id: string;
-  template_version_id: string;
   label: string | null;
   is_active: boolean;
   deactivated_at: string | null;

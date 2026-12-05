@@ -1,11 +1,11 @@
 -- =============================================================================
 -- Zap Pro Connect — Phase 03 database tests (pgTAP)
 -- Staff status & session revocation, staff access RPCs, condominiums, environments,
--- fixed categories, templates & versioning, template links, QR Codes, audit.
+-- fixed categories, retired templates (Phase 04), QR Codes, audit.
 -- Everything runs in one transaction that is rolled back.
 -- =============================================================================
 begin;
-select plan(98);
+select plan(83);  -- Phase 04: versioning assertions replaced by template-retirement assertions
 
 -- ---------------------------------------------------------------- fixtures --
 insert into auth.users (id, email, aud, role) values
@@ -155,12 +155,12 @@ update public.profiles set suspended_at = null, suspension_reason = null where i
 -- ============================================================== staff access ==
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
-select lives_ok($$select public.admin_set_staff_access('00000000-0000-4000-8000-0000000003b1', 'supervisor', 'all',
+select lives_ok($$select public.admin_set_staff_access('00000000-0000-4000-8000-0000000003b1', 'supervisor', 'assigned',
   array['33333333-0000-4000-8000-00000000000a', '33333333-0000-4000-8000-00000000000b']::uuid[])$$,
   'admin assigns a second condominium to a supervisor');
 reset role;
 select is((select condominium_scope::text from public.profiles where id = '00000000-0000-4000-8000-0000000003b1'),
-  'assigned', 'BR-02: a supervisor is always scope assigned, whatever the request says');
+  'assigned', 'BR-02: individual selection keeps the supervisor on scope assigned');
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003b1');
 set local role authenticated;
 select is(pg_temp.visible_condos(), 2, 'the supervisor now sees both assigned condominiums');
@@ -295,53 +295,31 @@ select results_eq('select label from public.manifestation_categories() order by 
 select is((select count(*)::int from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'manifestation_category'),
   4, 'BR-35: the category type has exactly four values');
 
--- ================================================================ templates ==
+-- ============================================ templates retired (Phase 04, A1) ==
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
-select throws_ok($$select public.admin_create_template('Bad', null,
-  '{"schema_version":1,"title":"T","observation_label":"Obs","confirmation_message":"Ok","categories":["X"]}')$$,
-  '23514', null, 'BR-35: a template cannot define categories');
-select throws_ok($$select public.admin_create_template('Bad', null,
-  '{"schema_version":1,"observation_label":"Obs","confirmation_message":"Ok"}')$$,
-  '23514', null, 'a template needs a title');
-select lives_ok($$select set_config('p3.t1', public.admin_create_template('P3 Garagem', 'Para garagens',
-  '{"schema_version":1,"title":"Garagem","intro":"Conte-nos","observation_label":"Observação","confirmation_message":"Obrigado"}')::text, true)$$,
-  'admin creates a template');
-select lives_ok($$select set_config('p3.t2', public.admin_create_template('P3 Piscina', null,
-  '{"schema_version":1,"title":"Piscina","observation_label":"Observação","confirmation_message":"Obrigado"}')::text, true)$$,
-  'admin creates a second template');
-select throws_ok($$select public.admin_create_template(' p3 garagem ', null,
-  '{"schema_version":1,"title":"T","observation_label":"O","confirmation_message":"C"}')$$,
-  '23505', null, 'template names are unique');
-reset role;
-select ok((select t.current_version_id = v.id and v.version_number = 1 and v.apply_mode = 'initial'
-           from public.qr_templates t join public.qr_template_versions v on v.template_id = t.id
-           where t.id = current_setting('p3.t1')::uuid),
-  'the first version is created and current');
-select throws_ok($$update public.qr_template_versions set definition = definition where template_id = current_setting('p3.t1')::uuid$$,
-  '42501', null, 'BR-26: versions are immutable, even server-side');
-
-select pg_temp.login_as('00000000-0000-4000-8000-0000000003c1');
-set local role authenticated;
-select is((select count(*)::int from public.qr_templates), 0, 'coordinators cannot read templates (admin only)');
-select throws_ok($$select public.admin_create_template('Rogue', null,
-  '{"schema_version":1,"title":"T","observation_label":"O","confirmation_message":"C"}')$$,
-  '42501', null, 'coordinators cannot create templates');
+select throws_ok($$select public.admin_create_template('P3 Garagem', null,
+  '{"schema_version":1,"title":"t","observation_label":"o","confirmation_message":"c"}')$$,
+  '42501', null, 'A1: templates can no longer be created (one fixed form)');
+select throws_ok($$select public.admin_save_template_version(gen_random_uuid(), '{}'::jsonb, 'new_only')$$,
+  '42501', null, 'A1: template versions can no longer be saved');
+select throws_ok($$select public.admin_set_qr_code_template(gen_random_uuid(), gen_random_uuid())$$,
+  '42501', null, 'A1: a QR Code can no longer select a template');
+select throws_ok($$insert into public.qr_template_environments (template_id, environment_id) values (gen_random_uuid(), '44444444-0000-4000-8000-0000000000e1')$$,
+  '42501', null, 'A1: template links can no longer be created');
+select lives_ok('select count(*) from public.qr_templates', 'template history stays readable by administrators');
+select throws_ok($$insert into public.qr_codes (environment_id, template_id) values ('44444444-0000-4000-8000-0000000000e1', gen_random_uuid())$$,
+  '42501', null, 'A1: a QR Code cannot be given a template');
 reset role;
 
--- ====================================================== links and QR codes ==
+-- ================================================================ QR codes ==
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
-select throws_ok($$insert into public.qr_codes (environment_id, template_id) values ('44444444-0000-4000-8000-0000000000e1', current_setting('p3.t1')::uuid)$$,
-  '23503', null, 'BR-58: a QR Code needs a template linked to its environment');
-insert into public.qr_template_environments (template_id, environment_id) values
-  (current_setting('p3.t1')::uuid, '44444444-0000-4000-8000-0000000000e1'),
-  (current_setting('p3.t1')::uuid, '44444444-0000-4000-8000-0000000000e3');
-select lives_ok($$insert into public.qr_codes (environment_id, template_id, label) values
-  ('44444444-0000-4000-8000-0000000000e1', current_setting('p3.t1')::uuid, 'P3 Portão'),
-  ('44444444-0000-4000-8000-0000000000e1', current_setting('p3.t1')::uuid, 'P3 Rampa')$$,
-  'admin creates two QR Codes for the same environment');
-select throws_ok($$insert into public.qr_codes (environment_id, template_id, public_token) values ('44444444-0000-4000-8000-0000000000e1', current_setting('p3.t1')::uuid, 'AAAAAAAAAAAAAAAAAAAAAA')$$,
+select lives_ok($$insert into public.qr_codes (environment_id, label) values
+  ('44444444-0000-4000-8000-0000000000e1', 'P3 Portão'),
+  ('44444444-0000-4000-8000-0000000000e1', 'P3 Rampa')$$,
+  'admin creates two QR Codes for the same environment (fixed form, no template)');
+select throws_ok($$insert into public.qr_codes (environment_id, public_token) values ('44444444-0000-4000-8000-0000000000e1', 'AAAAAAAAAAAAAAAAAAAAAA')$$,
   '42501', null, 'clients cannot choose the public token');
 reset role;
 select set_config('p3.q1', (select id::text from public.qr_codes where label = 'P3 Portão'), true);
@@ -350,84 +328,50 @@ select ok((select bool_and(public_token ~ '^[A-Za-z0-9_-]{22}$') and count(disti
            from public.qr_codes where label like 'P3 %'),
   'BR-08: tokens are 22-character URL-safe random strings, distinct');
 select ok((select bool_and(condominium_id = '33333333-0000-4000-8000-00000000000a'
-                     and template_version_id = (select current_version_id from public.qr_templates where id = current_setting('p3.t1')::uuid))
+                     and template_id is null and template_version_id is null)
            from public.qr_codes where label like 'P3 %'),
-  'condominium comes from the environment and the version from the template');
+  'the condominium comes from the environment; new QR Codes carry no template');
 select set_config('p3.token1', (select public_token from public.qr_codes where id = current_setting('p3.q1')::uuid), true);
 select throws_ok($$update public.qr_codes set public_token = 'BBBBBBBBBBBBBBBBBBBBBB' where id = current_setting('p3.q1')::uuid$$,
   '23514', null, 'BR-08: the token never changes, even server-side');
 select throws_ok($$update public.qr_codes set environment_id = '44444444-0000-4000-8000-0000000000e2' where id = current_setting('p3.q1')::uuid$$,
   '23514', null, 'BR-08: a QR Code is never re-pointed to another place');
 
+-- A QR Code created before Phase 04 keeps its historical template reference, frozen.
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
-set local role authenticated;
-select throws_ok($$select public.admin_save_template_version(current_setting('p3.t1')::uuid,
-  '{"schema_version":1,"title":"Garagem v2","observation_label":"Observação","confirmation_message":"Obrigado"}')$$,
-  '23514', null, 'BR-10: with linked QR Codes the administrator must choose how to apply the change');
-select is(public.admin_save_template_version(current_setting('p3.t1')::uuid,
-  '{"schema_version":1,"title":"Garagem v2","observation_label":"Observação","confirmation_message":"Obrigado"}', 'new_only'),
-  2, 'BR-10: "only new QR Codes" creates version 2');
-reset role;
-select ok((select bool_and(v.version_number = 1) from public.qr_codes q join public.qr_template_versions v on v.id = q.template_version_id
-           where q.label like 'P3 %'),
-  'BR-10: existing QR Codes keep version 1 (not silently changed)');
-select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
-set local role authenticated;
-insert into public.qr_codes (environment_id, template_id, label) values
-  ('44444444-0000-4000-8000-0000000000e3', current_setting('p3.t1')::uuid, 'P3 Hall Y');
-reset role;
-select is((select v.version_number from public.qr_codes q join public.qr_template_versions v on v.id = q.template_version_id
-           where q.label = 'P3 Hall Y'), 2, 'a QR Code created afterwards uses version 2');
+select set_config('p3.t1', public.admin_create_template('P3 Legado', null,
+  '{"schema_version":1,"title":"Legado","observation_label":"Obs","confirmation_message":"Ok"}')::text, true);
+insert into public.qr_template_environments (template_id, environment_id)
+  values (current_setting('p3.t1')::uuid, '44444444-0000-4000-8000-0000000000e1');
+alter table public.qr_codes disable trigger qr_codes_guard;
+update public.qr_codes q set template_id = t.id, template_version_id = t.current_version_id
+  from public.qr_templates t where t.id = current_setting('p3.t1')::uuid and q.id = current_setting('p3.q2')::uuid;
+alter table public.qr_codes enable trigger qr_codes_guard;
+select throws_ok($$update public.qr_codes set template_id = null where id = current_setting('p3.q2')::uuid$$,
+  '23514', null, 'A1: the historical template reference of an older QR Code is frozen');
+select ok((select template_id = current_setting('p3.t1')::uuid from public.qr_codes where id = current_setting('p3.q2')::uuid),
+  'A1: historical template data is preserved, not deleted');
 
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
-select is(public.admin_save_template_version(current_setting('p3.t1')::uuid,
-  '{"schema_version":1,"title":"Garagem v3","observation_label":"Observação","confirmation_message":"Obrigado"}', 'all_existing'),
-  3, 'BR-10: "all linked QR Codes" creates version 3');
-select throws_ok($$select public.admin_save_template_version(current_setting('p3.t1')::uuid,
-  '{"schema_version":1,"title":"Garagem v3","observation_label":"Observação","confirmation_message":"Obrigado"}', 'all_existing')$$,
-  '23514', null, 'saving identical content is rejected');
-reset role;
-select ok((select bool_and(v.version_number = 3) and count(*) = 3 from public.qr_codes q
-           join public.qr_template_versions v on v.id = q.template_version_id where q.template_id = current_setting('p3.t1')::uuid),
-  'BR-10: every QR Code of the template now uses version 3');
-select is((select qr_codes_updated from public.qr_template_versions
-           where template_id = current_setting('p3.t1')::uuid and version_number = 3), 3,
-  'the version records how many QR Codes it was applied to');
-select is((select array_agg(version_number || ':' || apply_mode order by version_number) from public.qr_template_versions
-           where template_id = current_setting('p3.t1')::uuid),
-  array['1:initial', '2:new_only', '3:all_existing'], 'the full version history is preserved');
-select is((select public_token from public.qr_codes where id = current_setting('p3.q1')::uuid),
-  current_setting('p3.token1'), 'BR-08: template edits never change the QR token');
-
-select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
-set local role authenticated;
-select throws_ok($$delete from public.qr_template_environments where template_id = current_setting('p3.t1')::uuid and environment_id = '44444444-0000-4000-8000-0000000000e1'$$,
-  '23503', null, 'a template link used by QR Codes cannot be removed');
-select throws_ok($$select public.admin_set_qr_code_template(current_setting('p3.q2')::uuid, current_setting('p3.t2')::uuid)$$,
-  '23503', null, 'a QR Code cannot switch to a template not linked to its environment');
-insert into public.qr_template_environments (template_id, environment_id) values (current_setting('p3.t2')::uuid, '44444444-0000-4000-8000-0000000000e1');
-select lives_ok($$select public.admin_set_qr_code_template(current_setting('p3.q2')::uuid, current_setting('p3.t2')::uuid)$$,
-  'a QR Code switches to another linked template (current version)');
 update public.environments set name = 'Garagem coberta', location = 'Subsolo 2' where id = '44444444-0000-4000-8000-0000000000e1';
 select lives_ok($$update public.qr_codes set is_active = false, deactivated_at = now(), deactivation_reason = 'Adesivo danificado' where id = current_setting('p3.q2')::uuid$$,
-  'admin deactivates a QR Code');
+  'admin deactivates a QR Code (also one with a historical template)');
 select throws_ok($$delete from public.qr_codes where id = current_setting('p3.q2')::uuid$$,
   '42501', null, 'QR Codes are never deleted');
 update public.environments set is_active = false, archived_at = now() where id = '44444444-0000-4000-8000-0000000000e2';
-insert into public.qr_template_environments (template_id, environment_id) values (current_setting('p3.t1')::uuid, '44444444-0000-4000-8000-0000000000e2');
-select throws_ok($$insert into public.qr_codes (environment_id, template_id) values ('44444444-0000-4000-8000-0000000000e2', current_setting('p3.t1')::uuid)$$,
+select throws_ok($$insert into public.qr_codes (environment_id) values ('44444444-0000-4000-8000-0000000000e2')$$,
   '23514', null, 'no new QR Codes for an inactive environment');
 reset role;
 select ok((select public_token = current_setting('p3.token1') and environment_id = '44444444-0000-4000-8000-0000000000e1'
            from public.qr_codes where id = current_setting('p3.q1')::uuid),
   'renaming the environment keeps the QR Code identity and link');
-select is((select count(*)::int from public.qr_codes where label like 'P3 %'), 3,
+select is((select count(*)::int from public.qr_codes where label like 'P3 %'), 2,
   'deactivations keep every QR record');
 
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003b1');
 set local role authenticated;
-select is((select count(*)::int from public.qr_codes), 0, 'supervisors cannot read QR Codes (admin only in Phase 03)');
+select is((select count(*)::int from public.qr_codes), 0, 'supervisors cannot read QR Codes (admin only)');
 reset role;
 set local role anon;
 select throws_ok('select * from public.qr_codes', '42501', null, 'anon cannot read QR Codes');
@@ -435,11 +379,12 @@ select throws_ok('select * from public.environments', '42501', null, 'anon canno
 reset role;
 
 -- =================================================================== audit ==
-select ok((select count(*) >= 3 from public.audit_log
+select ok(exists (select 1 from public.audit_log
            where table_name = 'qr_codes' and action = 'update'
              and actor_id = '00000000-0000-4000-8000-0000000003a1'
-             and 'template_version_id' = any (changed_fields)),
-  'BR-14a: re-pointed QR Codes are audited with the administrator and changed fields');
+             and record_id = current_setting('p3.q2')
+             and 'is_active' = any (changed_fields)),
+  'BR-14a: QR Code deactivation is audited with the administrator and changed fields');
 select ok(exists (select 1 from public.audit_log where table_name = 'environments' and action = 'update'
                   and record_id = '44444444-0000-4000-8000-0000000000e1' and old_data ->> 'name' = 'Garagem'
                   and new_data ->> 'name' = 'Garagem coberta'),

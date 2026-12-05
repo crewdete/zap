@@ -65,10 +65,10 @@ select is((select preferred_locale from public.profiles where id = '00000000-000
 select is((select condominium_scope::text from public.profiles where id = '00000000-0000-4000-8000-0000000000c1'),
   'all', 'BR-03: coordinator defaults to all condominiums (general coordinator)');
 select is((select condominium_scope::text from public.profiles where id = '00000000-0000-4000-8000-0000000000b1'),
-  'assigned', 'BR-02: supervisor scope is assigned');
+  'assigned', 'BR-02: supervisor scope defaults to assigned (TODOS only when ADM chooses it, Phase 04)');
 select throws_ok(
-  $$update public.profiles set condominium_scope = 'all' where id = '00000000-0000-4000-8000-0000000000b1'$$,
-  '23514', null, 'supervisor can never get scope all');
+  $$update public.profiles set condominium_scope = 'assigned' where id = '00000000-0000-4000-8000-0000000000a1'$$,
+  '23514', null, 'an administrator can never get scope assigned');
 select throws_ok(
   $$update public.profiles set preferred_locale = 'fr' where id = '00000000-0000-4000-8000-0000000000a1'$$,
   '23514', null, 'unsupported locale rejected');

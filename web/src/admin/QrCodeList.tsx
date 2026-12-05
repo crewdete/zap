@@ -7,6 +7,7 @@ import { dbErrorKey } from '../lib/dbErrors';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { Alert } from '../components/Alert';
 import { EmptyState, LoadError, LoadingBlock, StatusBadge, TextField } from '../components/AdminUi';
+import { levelLabel } from '../lib/structure';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { loadQrEntries } from './qrData';
@@ -16,7 +17,7 @@ type StatusFilter = 'active' | 'inactive' | 'all';
 
 /**
  * QR Codes list: per condominium (detail tab) or across all condominiums (QR Codes page).
- * Shows condominium, environment, template and the pinned template version.
+ * Shows condominium, environment and level. Every QR Code opens the same fixed form.
  */
 export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
   const { t, formatDateTime } = useI18n();
@@ -32,11 +33,11 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
         (status === 'all' || (status === 'active') === q.is_active) &&
         (!query ||
           matches(
-            `${q.condominiumName} ${q.environmentName} ${q.templateName} ${q.label ?? ''} ${q.public_token}`,
+            `${q.condominiumName} ${q.environmentName} ${q.level ? levelLabel(t, q.level.kind, q.level.number, q.level.name) : ''} ${q.label ?? ''} ${q.public_token}`,
             query,
           )),
     );
-  }, [state, query, status]);
+  }, [state, query, status, t]);
 
   const canCreate = !condominium || condominium.is_active;
 
@@ -98,7 +99,7 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
                   <tr>
                     <th>{t('admin.qr.colEnvironment')}</th>
                     {!condominium && <th>{t('admin.qr.colCondominium')}</th>}
-                    <th>{t('admin.qr.colTemplate')}</th>
+                    <th>{t('admin.qr.colLevel')}</th>
                     <th>{t('admin.qr.colCreated')}</th>
                     <th>{t('admin.common.status')}</th>
                     <th>
@@ -120,18 +121,11 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
                       {!condominium && (
                         <td data-label={t('admin.qr.colCondominium')}>{q.condominiumName}</td>
                       )}
-                      <td data-label={t('admin.qr.colTemplate')}>
-                        <span>
-                          {q.templateName}{' '}
-                          <span className="muted">
-                            {t('admin.templates.versionN', { n: q.versionNumber })}
-                          </span>
-                        </span>
-                        {q.versionNumber !== q.currentVersionNumber && (
-                          <>
-                            {' '}
-                            <StatusBadge kind="outdated" />
-                          </>
+                      <td data-label={t('admin.qr.colLevel')}>
+                        {q.level ? (
+                          levelLabel(t, q.level.kind, q.level.number, q.level.name)
+                        ) : (
+                          <span className="muted">{t('admin.environments.wholeCondominium')}</span>
                         )}
                       </td>
                       <td data-label={t('admin.qr.colCreated')}>{formatDateTime(q.created_at)}</td>
@@ -162,13 +156,11 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
 interface CreateOptions {
   condominiums: { id: string; name: string }[];
   environments: { id: string; name: string; condominium_id: string }[];
-  templates: { id: string; name: string }[];
-  links: { template_id: string; environment_id: string }[];
 }
 
 async function loadCreateOptions(): Promise<CreateOptions> {
   const sb = getSupabase();
-  const [c, e, t, l] = await Promise.all([
+  const [c, e] = await Promise.all([
     sb.from('condominiums').select('id, name').eq('is_active', true),
     sb
       .from('environments')
@@ -176,18 +168,14 @@ async function loadCreateOptions(): Promise<CreateOptions> {
       .eq('is_active', true)
       .order('sort_order')
       .order('name'),
-    sb.from('qr_templates').select('id, name').eq('is_active', true),
-    sb.from('qr_template_environments').select('template_id, environment_id'),
   ]);
   return {
     condominiums: unwrap(c).sort(byName),
     environments: unwrap(e),
-    templates: unwrap(t).sort(byName),
-    links: unwrap(l),
   };
 }
 
-/** Generates a new permanent QR Code. Only active environments and linked, active templates. */
+/** Generates a new permanent QR Code for an active environment. It opens the fixed form. */
 function CreateQrDialog({
   condominiumId,
   onClose,
@@ -200,20 +188,15 @@ function CreateQrDialog({
   const { state, reload } = useLoad(loadCreateOptions, []);
   const [condo, setCondo] = useState(condominiumId ?? '');
   const [envId, setEnvId] = useState('');
-  const [templateId, setTemplateId] = useState('');
   const [label, setLabel] = useState('');
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
 
   const data = state.status === 'ready' ? state.data : null;
   const envs = data?.environments.filter((e) => e.condominium_id === condo) ?? [];
-  const linked = new Set(
-    data?.links.filter((l) => l.environment_id === envId).map((l) => l.template_id) ?? [],
-  );
-  const templates = data?.templates.filter((tp) => linked.has(tp.id)) ?? [];
 
   const submit = async () => {
-    if (!envId || !templateId) {
+    if (!envId) {
       setError('admin.qr.selectAll');
       return;
     }
@@ -225,7 +208,7 @@ function CreateQrDialog({
     setError(null);
     const { data: row, error: e } = await getSupabase()
       .from('qr_codes')
-      .insert({ environment_id: envId, template_id: templateId, label: label.trim() || null })
+      .insert({ environment_id: envId, label: label.trim() || null })
       .select('id')
       .single<{ id: string }>();
     setBusy(false);
@@ -268,7 +251,6 @@ function CreateQrDialog({
                 onChange={(e) => {
                   setCondo(e.target.value);
                   setEnvId('');
-                  setTemplateId('');
                 }}
               >
                 <option value="">{t('admin.common.select')}</option>
@@ -289,10 +271,7 @@ function CreateQrDialog({
               className="input"
               value={envId}
               disabled={!condo}
-              onChange={(e) => {
-                setEnvId(e.target.value);
-                setTemplateId('');
-              }}
+              onChange={(e) => setEnvId(e.target.value)}
             >
               <option value="">{t('admin.common.select')}</option>
               {envs.map((e) => (
@@ -303,28 +282,6 @@ function CreateQrDialog({
             </select>
             {condo && envs.length === 0 && (
               <span className="field__hint">{t('admin.qr.noEnvironments')}</span>
-            )}
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="qr-template">
-              {t('admin.qr.template')}
-            </label>
-            <select
-              id="qr-template"
-              className="input"
-              value={templateId}
-              disabled={!envId}
-              onChange={(e) => setTemplateId(e.target.value)}
-            >
-              <option value="">{t('admin.common.select')}</option>
-              {templates.map((tp) => (
-                <option key={tp.id} value={tp.id}>
-                  {tp.name}
-                </option>
-              ))}
-            </select>
-            {envId && templates.length === 0 && (
-              <span className="field__hint">{t('admin.qr.noTemplates')}</span>
             )}
           </div>
           <TextField

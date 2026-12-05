@@ -508,7 +508,9 @@ function AccessCard({
     staff.role === 'admin'
       ? 'admin.staff.perm.admin'
       : staff.role === 'supervisor'
-        ? 'admin.staff.perm.supervisor'
+        ? staff.condominium_scope === 'all'
+          ? 'admin.staff.perm.supervisorAll'
+          : 'admin.staff.perm.supervisor'
         : staff.condominium_scope === 'all'
           ? 'admin.staff.perm.coordinatorAll'
           : 'admin.staff.perm.coordinatorAssigned';

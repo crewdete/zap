@@ -26,41 +26,28 @@ import {
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { loadQrEntries, type QrListEntry } from './qrData';
+import { levelLabel } from '../lib/structure';
 
 interface DetailData {
   qr: QrListEntry | null;
   environmentLocation: string | null;
-  linkedTemplates: { id: string; name: string }[];
 }
 
 async function loadDetail(id: string): Promise<DetailData> {
-  const sb = getSupabase();
   const all = await loadQrEntries();
   const qr = all.find((q) => q.id === id) ?? null;
-  if (!qr) return { qr: null, environmentLocation: null, linkedTemplates: [] };
-  const [env, links, templates] = await Promise.all([
-    sb
-      .from('environments')
-      .select('location')
-      .eq('id', qr.environment_id)
-      .single<{ location: string | null }>(),
-    sb
-      .from('qr_template_environments')
-      .select('template_id')
-      .eq('environment_id', qr.environment_id),
-    sb.from('qr_templates').select('id, name').eq('is_active', true),
-  ]);
-  const linked = new Set(unwrap(links).map((l: { template_id: string }) => l.template_id));
-  return {
-    qr,
-    environmentLocation: unwrap(env).location,
-    linkedTemplates: unwrap(templates).filter((tp: { id: string }) => linked.has(tp.id)),
-  };
+  if (!qr) return { qr: null, environmentLocation: null };
+  const env = await getSupabase()
+    .from('environments')
+    .select('location')
+    .eq('id', qr.environment_id)
+    .single<{ location: string | null }>();
+  return { qr, environmentLocation: unwrap(env).location };
 }
 
 /**
- * One QR Code: printable label preview, public URL, download (PNG/SVG), native share, and
- * the template it uses. Re-downloading always encodes the same permanent token.
+ * One QR Code: printable label preview, public URL, download (PNG/SVG) and native share. Every
+ * QR Code opens the same fixed form. Re-downloading always encodes the same permanent token.
  */
 export function QrCodeDetailPage() {
   const { id = '' } = useParams();
@@ -71,7 +58,7 @@ export function QrCodeDetailPage() {
     (location.state as { created?: boolean } | null)?.created ? 'admin.qr.created' : null,
   );
   const [error, setError] = useState<MessageKey | null>(null);
-  const [dialog, setDialog] = useState<'toggle' | 'template' | 'label' | 'update' | null>(null);
+  const [dialog, setDialog] = useState<'toggle' | 'label' | null>(null);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
 
@@ -84,7 +71,19 @@ export function QrCodeDetailPage() {
       product: translate('pt-BR', 'admin.qr.product'),
       environment: qr.environmentName,
       condominium: qr.condominiumName,
-      detail: state.data.environmentLocation,
+      detail:
+        [
+          qr.level &&
+            levelLabel(
+              (k, p) => translate('pt-BR', k, p),
+              qr.level.kind,
+              qr.level.number,
+              qr.level.name,
+            ),
+          state.data.environmentLocation,
+        ]
+          .filter(Boolean)
+          .join(' · ') || null,
       instruction: translate('pt-BR', 'admin.qr.labelInstruction'),
       testMarker: translate('pt-BR', 'admin.qr.testMarker'),
       url,
@@ -106,8 +105,6 @@ export function QrCodeDetailPage() {
         <PageHeader title={t('admin.qr.notFound')} back={back} />
       </div>
     );
-
-  const outdated = qr.versionNumber !== qr.currentVersionNumber;
 
   const run = async (
     op: () => PromiseLike<{ error: { code?: string; message?: string } | null }>,
@@ -272,6 +269,17 @@ export function QrCodeDetailPage() {
               </div>
               <p className="text-sm text-secondary">{t('admin.qr.permanentNote')}</p>
               <div>
+                <a
+                  className="btn btn--secondary btn--sm"
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="qr-open-form"
+                >
+                  {t('admin.qr.openForm')}
+                </a>
+              </div>
+              <div>
                 <TestDataNote />
               </div>
               <p className="text-sm muted">{t('admin.qr.urlNote')}</p>
@@ -300,14 +308,18 @@ export function QrCodeDetailPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt>{t('admin.qr.template')}</dt>
+                  <dt>{t('admin.qr.level')}</dt>
                   <dd>
-                    <Link to={`/admin/templates/${qr.template_id}`}>{qr.templateName}</Link>
-                    <span className="badge" data-testid="qr-version">
-                      {t('admin.templates.versionN', { n: qr.versionNumber })}
-                    </span>
-                    {outdated && <StatusBadge kind="outdated" />}
+                    {qr.level ? (
+                      levelLabel(t, qr.level.kind, qr.level.number, qr.level.name)
+                    ) : (
+                      <span className="muted">{t('admin.environments.wholeCondominium')}</span>
+                    )}
                   </dd>
+                </div>
+                <div>
+                  <dt>{t('admin.qr.form')}</dt>
+                  <dd>{t('admin.qr.fixedForm')}</dd>
                 </div>
                 <div>
                   <dt>{t('admin.qr.label')}</dt>
@@ -319,28 +331,6 @@ export function QrCodeDetailPage() {
                 </div>
               </dl>
               <div className="row qr-detail-actions">
-                {outdated && (
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--sm"
-                    onClick={() => {
-                      setError(null);
-                      setDialog('update');
-                    }}
-                  >
-                    {t('admin.qr.updateVersion', { n: qr.currentVersionNumber })}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--sm"
-                  onClick={() => {
-                    setError(null);
-                    setDialog('template');
-                  }}
-                >
-                  {t('admin.qr.changeTemplate')}
-                </button>
                 <button
                   type="button"
                   className="btn btn--secondary btn--sm"
@@ -398,48 +388,6 @@ export function QrCodeDetailPage() {
           )}
         </ConfirmDialog>
       )}
-      {dialog === 'update' && (
-        <ConfirmDialog
-          title={t('admin.qr.updateVersionTitle')}
-          description={t('admin.qr.updateVersionBody', {
-            from: qr.versionNumber,
-            to: qr.currentVersionNumber,
-          })}
-          confirmLabel={t('admin.qr.updateVersionConfirm')}
-          busy={busy}
-          error={error ? t(error) : null}
-          onClose={() => setDialog(null)}
-          onConfirm={() =>
-            void run(
-              () =>
-                getSupabase().rpc('admin_set_qr_code_template', {
-                  p_qr_code_id: qr.id,
-                  p_template_id: qr.template_id,
-                }),
-              'admin.qr.versionUpdated',
-            )
-          }
-        />
-      )}
-      {dialog === 'template' && (
-        <ChangeTemplateDialog
-          qr={qr}
-          templates={state.data.linkedTemplates}
-          busy={busy}
-          error={error}
-          onClose={() => setDialog(null)}
-          onConfirm={(templateId) =>
-            void run(
-              () =>
-                getSupabase().rpc('admin_set_qr_code_template', {
-                  p_qr_code_id: qr.id,
-                  p_template_id: templateId,
-                }),
-              'admin.qr.templateChanged',
-            )
-          }
-        />
-      )}
       {dialog === 'label' && (
         <Dialog
           title={t('admin.qr.editLabel')}
@@ -477,58 +425,5 @@ export function QrCodeDetailPage() {
         </Dialog>
       )}
     </div>
-  );
-}
-
-function ChangeTemplateDialog({
-  qr,
-  templates,
-  busy,
-  error,
-  onClose,
-  onConfirm,
-}: {
-  qr: QrListEntry;
-  templates: { id: string; name: string }[];
-  busy: boolean;
-  error: MessageKey | null;
-  onClose: () => void;
-  onConfirm: (templateId: string) => void;
-}) {
-  const { t } = useI18n();
-  const others = templates.filter((tp) => tp.id !== qr.template_id);
-  const [selected, setSelected] = useState(others[0]?.id ?? '');
-  return (
-    <ConfirmDialog
-      title={t('admin.qr.changeTemplate')}
-      description={t('admin.qr.changeTemplateBody')}
-      confirmLabel={t('admin.qr.changeTemplateConfirm')}
-      busy={busy}
-      confirmDisabled={!selected}
-      error={error ? t(error) : null}
-      onClose={onClose}
-      onConfirm={() => selected && onConfirm(selected)}
-    >
-      {others.length === 0 ? (
-        <p className="empty">{t('admin.qr.noOtherTemplates')}</p>
-      ) : (
-        <fieldset className="fieldset">
-          <legend>{t('admin.qr.template')}</legend>
-          {others.map((tp) => (
-            <label key={tp.id} className="choice">
-              <input
-                type="radio"
-                name="qr-template"
-                checked={selected === tp.id}
-                onChange={() => setSelected(tp.id)}
-              />
-              <span className="choice__text">
-                <span className="choice__title">{tp.name}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-    </ConfirmDialog>
   );
 }

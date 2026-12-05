@@ -8,52 +8,49 @@ import { Alert } from '../components/Alert';
 import { EmptyState, LoadError, LoadingBlock, StatusBadge, TextField } from '../components/AdminUi';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
-import { byName, type CondominiumRow, type EnvironmentRow } from './types';
+import { levelLabel, type LevelKind } from '../lib/structure';
+import type { CondominiumRow, EnvironmentRow } from './types';
 
-interface TemplateOption {
+export interface LevelOption {
   id: string;
-  name: string;
-  is_active: boolean;
+  kind: LevelKind;
+  number: number | null;
+  name: string | null;
+  position: number;
 }
 
 interface PanelData {
   environments: EnvironmentRow[];
-  templates: TemplateOption[];
-  links: Map<string, Set<string>>; // environment → template ids
+  /** Active levels of the building structure, top → bottom. */
+  levels: LevelOption[];
   qrCounts: Map<string, number>;
 }
 
 const ENV_COLUMNS =
-  'id, condominium_id, name, location, resident_guidance, sort_order, is_active, archived_at';
+  'id, condominium_id, name, location, resident_guidance, sort_order, is_active, archived_at, level_id';
 
 async function loadPanel(condominiumId: string): Promise<PanelData> {
   const sb = getSupabase();
-  const [e, t, l, q] = await Promise.all([
+  const [e, l, q] = await Promise.all([
     sb
       .from('environments')
       .select(ENV_COLUMNS)
       .eq('condominium_id', condominiumId)
       .order('sort_order')
       .order('name'),
-    sb.from('qr_templates').select('id, name, is_active'),
     sb
-      .from('qr_template_environments')
-      .select('template_id, environment_id')
-      .eq('condominium_id', condominiumId),
+      .from('condominium_level_labels')
+      .select('id, kind, number, name, position')
+      .eq('condominium_id', condominiumId)
+      .order('position', { ascending: false }),
     sb.from('qr_codes').select('environment_id').eq('condominium_id', condominiumId),
   ]);
-  const links = new Map<string, Set<string>>();
-  for (const r of unwrap(l)) {
-    if (!links.has(r.environment_id)) links.set(r.environment_id, new Set());
-    links.get(r.environment_id)!.add(r.template_id);
-  }
   const qrCounts = new Map<string, number>();
   for (const r of unwrap(q))
     qrCounts.set(r.environment_id, (qrCounts.get(r.environment_id) ?? 0) + 1);
   return {
     environments: unwrap(e),
-    templates: unwrap(t).sort(byName),
-    links,
+    levels: unwrap(l) as LevelOption[],
     qrCounts,
   };
 }
@@ -77,8 +74,8 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
 
   if (state.status === 'loading') return <LoadingBlock />;
   if (state.status === 'error') return <LoadError onRetry={reload} />;
-  const { environments, templates, links, qrCounts } = state.data;
-  const templateName = new Map(templates.map((tp) => [tp.id, tp.name]));
+  const { environments, levels, qrCounts } = state.data;
+  const levelById = new Map(levels.map((l) => [l.id, l]));
 
   const move = async (index: number, delta: -1 | 1) => {
     const order = [...environments];
@@ -157,10 +154,7 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
       ) : (
         <ul className="item-list" data-testid="environment-list">
           {environments.map((env, i) => {
-            const linked = [...(links.get(env.id) ?? [])]
-              .map((id) => templateName.get(id) ?? '')
-              .filter(Boolean)
-              .sort();
+            const level = env.level_id ? levelById.get(env.level_id) : undefined;
             return (
               <li key={env.id} data-testid="environment-item" data-inactive={!env.is_active}>
                 <span className="order-btns">
@@ -199,17 +193,14 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
                       .join(' · ')}
                   </div>
                   <div className="chips chips--spaced">
-                    {linked.length === 0 ? (
-                      <span className="badge badge--orange">
-                        {t('admin.environments.noLinkedTemplates')}
-                      </span>
-                    ) : (
-                      linked.map((name) => (
-                        <span key={name} className="badge">
-                          {name}
-                        </span>
-                      ))
-                    )}
+                    <span
+                      className={`badge level-badge level-badge--${level?.kind ?? 'all'}`}
+                      data-testid="environment-level"
+                    >
+                      {level
+                        ? levelLabel(t, level.kind, level.number, level.name)
+                        : t('admin.environments.wholeCondominium')}
+                    </span>
                   </div>
                 </div>
                 <div className="item-list__actions">
@@ -243,8 +234,7 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
           condominiumId={condominium.id}
           environment={editing === 'new' ? undefined : editing}
           nextSortOrder={(environments.at(-1)?.sort_order ?? 0) + 10}
-          templates={templates}
-          linked={editing === 'new' ? new Set() : (links.get(editing.id) ?? new Set())}
+          levels={levels}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -282,16 +272,14 @@ function EnvironmentDialog({
   condominiumId,
   environment,
   nextSortOrder,
-  templates,
-  linked,
+  levels,
   onClose,
   onSaved,
 }: {
   condominiumId: string;
   environment?: EnvironmentRow;
   nextSortOrder: number;
-  templates: TemplateOption[];
-  linked: Set<string>;
+  levels: LevelOption[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -299,15 +287,12 @@ function EnvironmentDialog({
   const [name, setName] = useState(environment?.name ?? '');
   const [location, setLocation] = useState(environment?.location ?? '');
   const [guidance, setGuidance] = useState(environment?.resident_guidance ?? '');
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(linked));
+  const [levelId, setLevelId] = useState(environment?.level_id ?? '');
   const [errors, setErrors] = useState<
     Partial<Record<'name' | 'location' | 'guidance', MessageKey>>
   >({});
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
-
-  // Inactive templates cannot be newly linked; existing links to them stay visible.
-  const options = templates.filter((tp) => tp.is_active || linked.has(tp.id));
 
   const submit = async () => {
     const v: typeof errors = {};
@@ -324,35 +309,16 @@ function EnvironmentDialog({
       name: name.trim(),
       location: location.trim() || null,
       resident_guidance: guidance.trim() || null,
+      level_id: levelId || null,
     };
-    let envId = environment?.id;
     if (environment) {
       const { error: e } = await sb.from('environments').update(values).eq('id', environment.id);
       if (e) return fail(e.code === '23505' ? 'admin.environments.duplicate' : dbErrorKey(e));
     } else {
-      const { data, error: e } = await sb
+      const { error: e } = await sb
         .from('environments')
-        .insert({ ...values, condominium_id: condominiumId, sort_order: nextSortOrder })
-        .select('id')
-        .single<{ id: string }>();
+        .insert({ ...values, condominium_id: condominiumId, sort_order: nextSortOrder });
       if (e) return fail(e.code === '23505' ? 'admin.environments.duplicate' : dbErrorKey(e));
-      envId = data.id;
-    }
-    const add = [...selected].filter((id) => !linked.has(id));
-    const remove = [...linked].filter((id) => !selected.has(id));
-    if (add.length) {
-      const { error: e } = await sb
-        .from('qr_template_environments')
-        .insert(add.map((template_id) => ({ template_id, environment_id: envId })));
-      if (e) return fail(dbErrorKey(e));
-    }
-    for (const template_id of remove) {
-      const { error: e } = await sb
-        .from('qr_template_environments')
-        .delete()
-        .eq('template_id', template_id)
-        .eq('environment_id', envId!);
-      if (e) return fail(e.code === '23503' ? 'admin.environments.unlinkInUse' : dbErrorKey(e));
     }
     setBusy(false);
     onSaved();
@@ -416,37 +382,25 @@ function EnvironmentDialog({
           />
         </div>
       </div>
-      <fieldset className="fieldset">
-        <legend>{t('admin.environments.templates')}</legend>
-        <p className="field__hint">{t('admin.environments.templatesHint')}</p>
-        {options.length === 0 ? (
-          <p className="empty text-sm">{t('admin.environments.noTemplates')}</p>
-        ) : (
-          <div className="check-list check-list--2">
-            {options.map((tp) => (
-              <label key={tp.id} className="choice">
-                <input
-                  type="checkbox"
-                  checked={selected.has(tp.id)}
-                  disabled={!tp.is_active && !selected.has(tp.id)}
-                  onChange={(e) => {
-                    const next = new Set(selected);
-                    if (e.target.checked) next.add(tp.id);
-                    else next.delete(tp.id);
-                    setSelected(next);
-                  }}
-                />
-                <span className="choice__text">
-                  <span className="choice__title">{tp.name}</span>
-                  {!tp.is_active && (
-                    <span className="choice__hint">{t('admin.status.inactive')}</span>
-                  )}
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-      </fieldset>
+      <div className="field">
+        <label className="field__label" htmlFor="environment-level">
+          {t('admin.environments.level')}
+        </label>
+        <select
+          id="environment-level"
+          className="input"
+          value={levelId}
+          onChange={(e) => setLevelId(e.target.value)}
+        >
+          <option value="">{t('admin.environments.wholeCondominium')}</option>
+          {levels.map((l) => (
+            <option key={l.id} value={l.id}>
+              {levelLabel(t, l.kind, l.number, l.name)}
+            </option>
+          ))}
+        </select>
+        <span className="field__hint">{t('admin.environments.levelHint')}</span>
+      </div>
     </Dialog>
   );
 }

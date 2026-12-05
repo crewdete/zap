@@ -130,7 +130,9 @@ export function CondominiumTeamPanel({ condominium }: { condominium: Condominium
                   {s.full_name}
                 </Link>
                 <div className="item-list__meta">
-                  {s.role === 'admin' ? t('roles.admin') : t('scope.generalCoordinator')}
+                  {s.role === 'admin'
+                    ? t('roles.admin')
+                    : `${t(`roles.${s.role}`)} · ${t('scope.all')}`}
                 </div>
               </div>
               <StatusBadge kind={staffState(s)} />
