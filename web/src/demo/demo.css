@@ -1,0 +1,233 @@
+/* Demo role selection (Phase 06.1). Tokens only; same identity as the rest of the app. */
+.demo {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-bg);
+}
+
+.demo__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.demo__main {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-12);
+}
+
+.demo__intro {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.demo__kicker {
+  color: var(--color-orange-600);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.demo__title {
+  font-size: var(--text-3xl);
+}
+
+.demo__subtitle {
+  color: var(--color-text-secondary);
+  font-size: var(--text-lg);
+}
+
+.demo__fictional {
+  margin: var(--space-2) 0 0;
+}
+
+.demo__current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid #b9e3c6;
+  border-radius: var(--radius-card);
+  background: var(--color-green-50);
+  font-weight: 700;
+}
+
+.demo__h2 {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.demo__roles {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.demo-role__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--color-orange-50);
+  color: var(--color-orange-600);
+}
+
+.demo-role__title {
+  font-size: var(--text-xl);
+}
+
+.demo-role__name {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.demo-role__body {
+  flex: 1;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.demo-role__btn {
+  width: 100%;
+  min-height: var(--touch-target);
+  margin-top: var(--space-2);
+}
+
+.demo__section {
+  margin: 0;
+}
+
+.demo__forms {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo__form-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.demo__form-link:hover {
+  border-color: var(--color-border-strong);
+}
+
+.demo__form-link span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.demo__form-open {
+  flex: none;
+  color: var(--color-orange-600);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.demo__section summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  margin: 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.demo__section summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Disclosure chevron (the native marker is lost with display: flex). */
+.demo__section summary::after {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  transform: rotate(45deg);
+  content: '';
+}
+
+.demo__section[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.demo__credentials {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo__credentials li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+}
+
+.demo__credential-role {
+  min-width: 110px;
+  font-weight: 700;
+}
+
+.demo__credentials code {
+  overflow-wrap: anywhere;
+}
+
+.demo__reset {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (min-width: 760px) {
+  .demo__header {
+    padding: var(--space-4) var(--space-8);
+  }
+
+  .demo__main {
+    padding-top: var(--space-12);
+  }
+
+  .demo__roles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

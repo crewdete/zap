@@ -183,10 +183,15 @@ test.describe('supervision dashboard', () => {
     await expect(page.getByTestId('dash-total-manifestations').locator('dd')).toHaveText('3');
     await expect(page.getByTestId('dash-total-open').locator('dd')).toHaveText('2');
     await expect(page.getByTestId('dash-total-closed').locator('dd')).toHaveText('1');
-    // Assumed but not yet acknowledged + the untouched one are waiting for the coordinator.
-    await expect(page.getByTestId('dash-total-awaiting_ack').locator('dd')).toHaveText('2');
-    await expect(page.getByTestId('dash-total-awaiting_field').locator('dd')).toHaveText('1');
-    await expect(page.getByTestId('dash-total-awaiting_validation').locator('dd')).toHaveText('0');
+    // Phase 06.1: exactly three summary indicators; received = open + closed.
+    await expect(page.getByTestId('dash-totals').locator('.dash-tile')).toHaveCount(3);
+    for (const gone of ['awaiting_ack', 'awaiting_field', 'awaiting_validation', 'reopened']) {
+      await expect(page.getByTestId(`dash-total-${gone}`)).toHaveCount(0);
+    }
+    // Intermediate states remain available as a filter.
+    await page.getByTestId('dash-status').selectOption('awaiting_ack');
+    await expect(page.getByTestId('dash-total-manifestations').locator('dd')).toHaveText('2');
+    await page.getByTestId('dash-status').selectOption('');
     // Times exist only for what actually happened (sample size shown, never invented).
     await expect(page.getByTestId('dash-time-to_assume')).toContainText('Base: 2');
     await expect(page.getByTestId('dash-time-awaiting_validation')).toContainText('Base: 1');

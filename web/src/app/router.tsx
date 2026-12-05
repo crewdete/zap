@@ -20,6 +20,36 @@ import { OccurrenceListPage } from '../occurrences/OccurrenceListPage';
 import { OccurrenceDetailPage } from '../occurrences/OccurrenceDetailPage';
 import { OccurrenceLinkRedirect } from '../occurrences/OccurrenceLinkRedirect';
 import { LoadingBlock } from '../components/AdminUi';
+import { isDemoMode } from '../demo/config';
+
+// Demo builds only (VITE_DEMO_MODE=true): role selection page. In a normal build DEMO_BUILD is
+// the constant false and this chunk is not produced (docs/DEMO_ENVIRONMENT.md).
+const LazyDemoPage = __DEMO_BUILD__
+  ? lazy(() => import('../demo/DemoPage').then((m) => ({ default: m.DemoPage })))
+  : null;
+const demoRoutes = LazyDemoPage
+  ? [
+      {
+        path: '/demo',
+        element: (
+          <Suspense fallback={null}>
+            <LazyDemoPage />
+          </Suspense>
+        ),
+      },
+    ]
+  : [];
+// Account management (invitations, suspension, roles, assignments) is not part of the demo.
+// In a normal build the component is not even part of the bundle.
+const LazyDemoUnavailable = __DEMO_BUILD__
+  ? lazy(() => import('../demo/DemoUnavailable').then((m) => ({ default: m.DemoUnavailable })))
+  : null;
+const demoUnavailable =
+  LazyDemoUnavailable && isDemoMode() ? (
+    <Suspense fallback={<LoadingBlock />}>
+      <LazyDemoUnavailable />
+    </Suspense>
+  ) : null;
 
 // The supervision dashboard is used by few people (ADM, coordinators with TODOS): loaded on
 // demand so encarregados never download it.
@@ -37,8 +67,8 @@ const ADMIN_PAGES = [
   { path: 'condominiums', element: <CondominiumsPage /> },
   { path: 'condominiums/:id', element: <CondominiumDetailPage /> },
   { path: 'team', element: <TeamPage /> },
-  { path: 'team/new', element: <StaffInvitePage /> },
-  { path: 'team/:id', element: <StaffDetailPage /> },
+  { path: 'team/new', element: demoUnavailable ?? <StaffInvitePage /> },
+  { path: 'team/:id', element: demoUnavailable ?? <StaffDetailPage /> },
   { path: 'qr-codes', element: <QrCodesPage /> },
   { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
   { path: 'dashboard', element: dashboard },
@@ -60,6 +90,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <RootRedirect /> },
+      ...demoRoutes,
       {
         path: '/login',
         element: (

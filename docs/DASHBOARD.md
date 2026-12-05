@@ -39,14 +39,35 @@ equals the number of occurrences in the base set.
 
 ### 2.2 Metric definitions
 
-| Metric | Definition |
+**Summary indicators (Phase 06.1): exactly three.** In every language (pt-BR / en / es):
+
+| Indicator | Definition |
 |---|---|
-| Manifestações recebidas | Size of the base set. |
-| Em aberto / Encerradas | Current state. Closed = field flow `CONCLUÍDO` **and** coordinator flow `CONCLUSÃO VALIDADA` (`closed_at` set). |
+| MANIFESTAÇÕES RECEBIDAS / REPORTS RECEIVED / MANIFESTACIONES RECIBIDAS | Size of the base set: every submission in the period (one submission = one occurrence). |
+| EM ABERTO / OPEN / ABIERTAS | Base-set occurrences **not** at final closure (`closed_at` is null), whatever stage they are in. |
+| ENCERRADAS / CLOSED / CERRADAS | Base-set occurrences at final closure: field flow `CONCLUÍDO` **and** coordinator flow `CONCLUSÃO VALIDADA` (`closed_at` set). |
+
+Received = Em aberto + Encerradas, always. A reopened occurrence clears `closed_at`, so it counts
+as open again; it is one occurrence and is never counted twice (pgTAP and the demo E2E suite check
+the identity before and after a reopen).
+
+**Intermediate states are not summary indicators.** They stay available as the "Situação atual"
+filter (`st`), in the tables and in the workflow screens:
+
+| Filter value | Definition |
+|---|---|
 | Aguardando CIENTE da coordenação | Open, coordinator flow at `NOTIFICADO`. |
 | Aguardando ação do encarregado | Open, field flow not `CONCLUÍDO`, and not blocked by a missing `CIENTE` (i.e. not "assumed and waiting for CIENTE"). |
 | Aguardando validação da coordenação | Open, field flow `CONCLUÍDO`. |
-| Reabertas | Occurrences in the base set with at least one `reopened` event. |
+
+Reopenings are shown in the performance tables ("Reabertas" / "Reaberturas" columns): occurrences
+with at least one `reopened` event. The server still returns this count (`totals.reopened`), but
+it is not a summary tile.
+
+Other metrics:
+
+| Metric | Definition |
+|---|---|
 | Até o encarregado assumir | `opened_at` → first `ASSUMIDO` event. |
 | Até o CIENTE da coordenação | `opened_at` → first `CIENTE` event. |
 | Do envio até CONCLUÍDO | `opened_at` → first `CONCLUÍDO` event. |

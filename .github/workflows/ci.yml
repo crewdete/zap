@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   web:
-    name: Web — lint, types, unit tests, build, bundle secret scan
+    name: Web — lint, types, unit tests, build, bundle secret and demo-code scans
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,6 +31,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:secrets
+      - name: Production bundle contains no demo mode (Phase 06.1)
+        run: npm run check:demo
 
   database-and-e2e:
     name: Database (pgTAP) and end-to-end tests on local Supabase
@@ -68,4 +70,10 @@ jobs:
           GATEWAY=$(docker network inspect supabase_network_zap-pro-connect -f '{{(index .IPAM.Config 0).Gateway}}')
           test "$GATEWAY" = 172.18.0.1 || { echo "unexpected Docker gateway $GATEWAY"; exit 1; }
           SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
-            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts --trace off
+            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts e2e/demo-guard.spec.ts --trace off
+      - name: Demo environment tests (demo build on the local stack; fictional demo data only)
+        working-directory: web
+        run: |
+          eval "$(cd .. && npx -y supabase@3.5.0 status -o env | grep -E '^(API_URL|SECRET_KEY|PUBLISHABLE_KEY)=')"
+          SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
+            npx playwright test -c playwright.demo.config.ts --trace off

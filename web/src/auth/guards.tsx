@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { FullPageLoader, FullPageMessage } from '../components/FullPageState';
 import { AccessDeniedPage } from '../pages/AccessDeniedPage';
 import { useAuth } from './AuthProvider';
+import { isDemoMode } from '../demo/config';
 import { canAccessArea, homePathFor, safeRedirectPath, type Area } from './access';
 
 function SessionError() {
@@ -66,5 +67,5 @@ export function RootRedirect() {
   const { t } = useI18n();
   if (status === 'loading') return <FullPageLoader label={t('common.loading')} />;
   if (status === 'signedIn' && profile) return <Navigate to={homePathFor(profile.role)} replace />;
-  return <Navigate to="/login" replace />;
+  return <Navigate to={isDemoMode() ? '/demo' : '/login'} replace />;
 }

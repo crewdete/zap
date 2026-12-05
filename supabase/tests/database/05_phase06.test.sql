@@ -295,5 +295,25 @@ reset role;
 select is((select array_agg(storage_path) from private.occurrence_upload_slots where storage_path like 'p6/%'),
   array['p6/new.jpg'], 'forgetting never removes a slot that is still within its lifetime');
 
+-- ------------------------------------------- Phase 06.1: three summary indicators --
+-- Received = open + closed, each occurrence counted once; a reopened one counts as open.
+select pg_temp.login_as('00000000-0000-4000-8000-0000000006a1');
+set local role authenticated;
+select ok((t->>'manifestations')::int = (t->>'open')::int + (t->>'closed')::int,
+  'received = open + closed (before reopening)') from (select pg_temp.dash()->'totals' t) x;
+reset role;
+select pg_temp.login_as('00000000-0000-4000-8000-0000000006c1');
+set local role authenticated;
+select public.occurrence_reopen(current_setting('p6.o1')::uuid, 'Teste: reabrir para conferir a contagem');
+reset role;
+select pg_temp.login_as('00000000-0000-4000-8000-0000000006a1');
+set local role authenticated;
+select is((pg_temp.dash()->'totals') - array['awaiting_ack', 'awaiting_field', 'awaiting_validation'],
+  '{"manifestations":3,"open":3,"closed":0,"reopened":1}'::jsonb,
+  'a reopened occurrence counts once, as open, and never twice');
+select ok((t->>'manifestations')::int = (t->>'open')::int + (t->>'closed')::int,
+  'received = open + closed (after reopening)') from (select pg_temp.dash()->'totals' t) x;
+reset role;
+
 select * from finish();
 rollback;

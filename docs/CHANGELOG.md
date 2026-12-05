@@ -3,6 +3,35 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 06.1] — 2026-12-05 — Demonstration environment & interface review
+
+Local demonstration environment for the owner's review. No deployment, no remote preview, no
+production QR Codes, no change to authentication, RLS, grants, permissions or business rules.
+
+### Added
+- **Demo mode** (demo builds only, `VITE_DEMO_MODE=true`; inactive unless the Supabase URL is
+  local/private): `/demo` role selection (ADM / Encarregado / Coordenação) that signs in with
+  dedicated fictional demo accounts through the normal password flow; DEMO badge in the top bar
+  back to `/demo`; demo public QR forms list; demo credentials panel. All texts in pt-BR/en/es.
+- **Account management disabled in demo mode** (invite, staff detail, condominium team
+  assign/remove) with a "not available in the demonstration" panel/badge.
+- `web/scripts/demo.mjs` (`npm run demo`, `demo:reset`, `demo:seed`, `demo:stop`, `--lan`): starts
+  the local stack, seeds fictional data through the real RPCs / Edge Functions (4 condominiums
+  with different structures, 7 demo staff, 70 submissions with photos/video, every workflow stage,
+  reopenings, evidence, notifications, 60-day history), builds and serves the demo app. Refuses
+  non-local URLs; never writes the service key to disk or into the build.
+- Tests: `e2e/demo/demo.spec.ts` (14, demo build), `e2e/demo-guard.spec.ts` (normal build has no
+  demo), unit tests for the shared host rule and demo accounts, `npm run check:demo` (production
+  bundle has no demo code; in CI).
+- Docs: [DEMO_ENVIRONMENT.md](DEMO_ENVIRONMENT.md); screenshots in `screenshots/phase-06.1/`.
+
+### Changed
+- **Dashboard summary: exactly three indicators** — MANIFESTAÇÕES RECEBIDAS, EM ABERTO,
+  ENCERRADAS (received = open + closed; reopened counted once). The awaiting/reopened tiles were
+  removed from the summary; those states remain as the "Situação atual" filter, in the tables and
+  in the workflow ([DASHBOARD.md](DASHBOARD.md) §2.2). Definitions text updated in all languages.
+- Demo badge and "unavailable" panel load lazily and only in demo builds.
+
 ## [Phase 06] — 2026-12-05 — Supervision dashboard, UX refinement, security hardening, production readiness
 
 Awaiting owner approval of the production configuration. No deployment, no production domain, no

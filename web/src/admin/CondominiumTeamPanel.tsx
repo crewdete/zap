@@ -1,3 +1,4 @@
+import { isDemoMode } from '../demo/config';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/I18nProvider';
@@ -30,6 +31,7 @@ async function loadTeam(condominiumId: string): Promise<TeamData> {
 
 /** Who can work in this condominium: assigned staff, plus everyone with global scope. */
 export function CondominiumTeamPanel({ condominium }: { condominium: CondominiumRow }) {
+  const demo = isDemoMode();
   const { t } = useI18n();
   const { state, reload } = useLoad(() => loadTeam(condominium.id), [condominium.id]);
   const [assigning, setAssigning] = useState(false);
@@ -76,15 +78,21 @@ export function CondominiumTeamPanel({ condominium }: { condominium: Condominium
             </h2>
             <p className="text-secondary text-sm">{t('admin.team.assignedHint')}</p>
           </div>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={!condominium.is_active}
-            onClick={() => setAssigning(true)}
-          >
-            <Icon name="plus" />
-            {t('admin.team.assign')}
-          </button>
+          {demo ? (
+            <span className="badge" data-testid="demo-accounts-disabled">
+              {t('demo.accountsDisabled')}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={!condominium.is_active}
+              onClick={() => setAssigning(true)}
+            >
+              <Icon name="plus" />
+              {t('admin.team.assign')}
+            </button>
+          )}
         </div>
         {assignedStaff.length === 0 ? (
           <EmptyState icon="users" title={t('admin.team.assignedEmpty')} />
@@ -101,16 +109,18 @@ export function CondominiumTeamPanel({ condominium }: { condominium: Condominium
                   </div>
                 </div>
                 <StatusBadge kind={staffState(s)} />
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  onClick={() => {
-                    setError(null);
-                    setRemoving(s);
-                  }}
-                >
-                  {t('admin.team.remove')}
-                </button>
+                {!demo && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => {
+                      setError(null);
+                      setRemoving(s);
+                    }}
+                  >
+                    {t('admin.team.remove')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

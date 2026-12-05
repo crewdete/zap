@@ -305,6 +305,15 @@ VAPID subject D-05, staging, real-device push verification, production QR Codes,
 **Still deferred**: `app_settings` / admin configuration UI and the audit-log viewer (sidebar items
 "Auditoria" and "Configurações" remain "Em breve"); overdue rule (owner decision).
 
+## Phase 06.1 — Demonstration environment & interface review — **done, awaiting owner review**
+
+**Delivered**: local demo environment with role selection and fictional data
+([DEMO_ENVIRONMENT.md](DEMO_ENVIRONMENT.md)); dashboard reduced to three summary indicators;
+responsive review on iPad/desktop/phone (no overflow found on the reviewed screens); demo and
+guard tests; screenshots in `screenshots/phase-06.1/`.
+**Not done (needs owner approval)**: a remote preview (needs staging/hosting accounts, or an
+access-controlled tunnel); everything listed under Phase 06 "Not done".
+
 ### Earlier Phase 06 proposal (kept for reference)
 
 #### Phase 06 — Administration, audit views, hardening, domain selection & release readiness (proposed)

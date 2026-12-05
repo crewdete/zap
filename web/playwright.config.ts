@@ -7,6 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  // The demo suite needs the demo build (playwright.demo.config.ts).
+  testIgnore: ['demo/**'],
   fullyParallel: false,
   workers: 1, // tests change shared database state (deactivation, language, passwords)
   retries: 0,

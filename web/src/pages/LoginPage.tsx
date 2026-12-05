@@ -1,3 +1,4 @@
+import { isDemoMode } from '../demo/config';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -106,6 +107,11 @@ export function LoginPage() {
       </form>
       <div className="auth-card__footer">
         <Link to="/forgot-password">{t('auth.login.forgot')}</Link>
+        {isDemoMode() && (
+          <Link to="/demo" data-testid="login-demo-link">
+            {t('demo.loginLink')}
+          </Link>
+        )}
         <p className="auth-card__note">{t('auth.login.noSignup')}</p>
       </div>
     </AuthLayout>

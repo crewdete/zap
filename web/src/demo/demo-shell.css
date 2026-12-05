@@ -1,0 +1,39 @@
+/* Demo builds only (Phase 06.1): environment marker in the top bar, link back to /demo. */
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 1px solid #f6c9ad;
+  border-radius: 999px;
+  background: var(--color-orange-50);
+  color: var(--color-orange-600);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.demo-badge__tag {
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 599px) {
+  .demo-badge__text {
+    display: none;
+  }
+}
+
+.demo-unavailable {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: 560px;
+}
+
+.demo-unavailable__icon {
+  width: 32px;
+  height: 32px;
+  color: var(--color-orange-600);
+}

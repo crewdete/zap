@@ -756,10 +756,6 @@ const ptBR = {
       manifestations: 'Manifestações recebidas',
       open: 'Em aberto',
       closed: 'Encerradas',
-      awaiting_ack: 'Aguardando CIENTE da coordenação',
-      awaiting_field: 'Aguardando ação do encarregado',
-      awaiting_validation: 'Aguardando validação da coordenação',
-      reopened: 'Reabertas',
     },
     times: {
       title: 'Tempos médios',
@@ -838,9 +834,10 @@ const ptBR = {
     definitions: {
       title: 'Como os números são calculados',
       base: 'Base: ocorrências cuja manifestação foi recebida no período (data e hora do envio pelo morador) e que atendem a todos os filtros. Cada manifestação gera exatamente uma ocorrência.',
-      state: 'Em aberto e encerradas: situação atual. Encerrada = CONCLUÍDO e CONCLUSÃO VALIDADA.',
+      state:
+        'Recebidas = Em aberto + Encerradas. Encerrada: chegou ao fechamento final (CONCLUÍDO e CONCLUSÃO VALIDADA). Em aberto: ainda não chegou. Situação atual de cada ocorrência, contada uma única vez: uma ocorrência reaberta volta a contar como em aberto e nunca é contada duas vezes.',
       awaiting:
-        'Aguardando CIENTE: coordenação em NOTIFICADO. Aguardando o encarregado: fluxo do encarregado ainda não CONCLUÍDO e não bloqueado pela falta de CIENTE. Aguardando validação: CONCLUÍDO sem CONCLUSÃO VALIDADA. Uma ocorrência pode aguardar as duas equipes ao mesmo tempo.',
+        'Filtro “Situação atual” (as etapas continuam no fluxo e em cada ocorrência): Aguardando CIENTE = coordenação em NOTIFICADO. Aguardando o encarregado = fluxo do encarregado ainda não CONCLUÍDO e não bloqueado pela falta de CIENTE. Aguardando validação = CONCLUÍDO sem CONCLUSÃO VALIDADA.',
       times:
         'Tempos: diferença entre horários gravados no histórico. Até assumir, até o CIENTE e até CONCLUÍDO contam a partir do envio do morador (primeira vez de cada passo). Execução: de EXECUÇÃO, ou da reabertura, até CONCLUÍDO, em cada ciclo. Validação: de CONCLUÍDO até CONCLUSÃO VALIDADA no mesmo ciclo.',
       people:
@@ -865,6 +862,57 @@ const ptBR = {
       title: 'Painel de supervisão',
       body: 'Indicadores, tempos e distribuição por ambiente e categoria.',
       open: 'Abrir painel',
+    },
+  },
+  demo: {
+    kicker: 'Somente para teste',
+    title: 'Ambiente de demonstração',
+    subtitle:
+      'Escolha um perfil para abrir a interface real do ZAP PRO | CONNECT com dados fictícios.',
+    fictional:
+      'Todos os nomes, condomínios e manifestações são fictícios e servem só para teste. As alterações ficam apenas neste ambiente local e podem ser desfeitas restaurando a demonstração.',
+    current: 'Perfil em uso: {name}',
+    continue: 'Continuar',
+    rolesTitle: 'Perfis da equipe',
+    enterAs: 'Entrar como {role}',
+    entering: 'Entrando…',
+    publicTitle: 'Formulário do morador (QR Code)',
+    publicBody:
+      'Abre o formulário público real, sem login, como o morador o vê. Cada envio cria uma manifestação de demonstração neste ambiente.',
+    openForm: 'Abrir',
+    noForms:
+      'Nenhum formulário de demonstração disponível. Restaure a demonstração no computador que a executa.',
+    credentialsTitle: 'Acesso manual em outro dispositivo',
+    credentialsBody:
+      'Na tela de login, use um destes e-mails com a senha de demonstração {password}.',
+    resetBody:
+      'Para voltar aos dados iniciais, rode “npm run demo:reset” no computador que executa a demonstração.',
+    signInFailed:
+      'Não foi possível entrar com o perfil de demonstração. Restaure a demonstração e tente de novo.',
+    blockedHost:
+      'A demonstração só funciona com o banco de dados local de demonstração. Este servidor não é permitido.',
+    badge: 'DEMO',
+    switch: 'Trocar perfil',
+    badgeLabel: 'Ambiente de demonstração: trocar perfil',
+    loginLink: 'Abrir a demonstração',
+    accountsDisabled: 'Gestão de contas indisponível na demonstração',
+    unavailableTitle: 'Indisponível na demonstração',
+    unavailableBody:
+      'A gestão de contas da equipe (convites, suspensões, perfis e vínculos) não faz parte desta demonstração. A lista da equipe continua disponível para consulta.',
+    unavailableBack: 'Voltar para a equipe',
+    roles: {
+      admin: {
+        title: 'ADM',
+        body: 'Condomínios e estrutura do prédio, equipe (somente consulta), QR Codes, ocorrências de todos os condomínios e painel de supervisão.',
+      },
+      supervisor: {
+        title: 'Encarregado',
+        body: 'Ocorrências de dois condomínios: ASSUMIDO, EXECUÇÃO, evidências e CONCLUÍDO, além das notificações.',
+      },
+      coordinator: {
+        title: 'Coordenação',
+        body: 'Coordenação geral (TODOS): CIENTE, MONITORAMENTO, CONCLUSÃO VALIDADA, reabertura, notificações e painel de supervisão.',
+      },
     },
   },
 } as const;

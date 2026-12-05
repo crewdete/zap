@@ -18,7 +18,13 @@
     "test:e2e": "playwright test",
     "e2e:seed": "node e2e/seed-local.mjs",
     "e2e:screenshots": "CAPTURE_SCREENSHOTS=1 playwright test e2e/screenshots.spec.ts",
-    "check:secrets": "node scripts/check-bundle-secrets.mjs"
+    "check:secrets": "node scripts/check-bundle-secrets.mjs",
+    "check:demo": "node scripts/check-no-demo.mjs",
+    "test:e2e:demo": "playwright test -c playwright.demo.config.ts",
+    "demo": "node scripts/demo.mjs start",
+    "demo:reset": "node scripts/demo.mjs reset",
+    "demo:seed": "node scripts/demo.mjs seed",
+    "demo:stop": "node scripts/demo.mjs stop"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

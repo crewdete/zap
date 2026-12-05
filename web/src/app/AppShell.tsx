@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useI18n } from '../i18n/I18nProvider';
@@ -9,6 +9,12 @@ import { AccountMenu } from './AccountMenu';
 import { navigationFor } from './navigation';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { PushPrompt } from '../notifications/PushPrompt';
+
+// Demo builds only: environment marker linking back to the role selection page. In a normal
+// build __DEMO_BUILD__ is `false` and the component is not part of the bundle.
+const LazyDemoBadge = __DEMO_BUILD__
+  ? lazy(() => import('../demo/DemoBadge').then((m) => ({ default: m.DemoBadge })))
+  : null;
 
 /** Authenticated layout: top bar, role-aware sidebar (drawer below 1024px), content. */
 export function AppShell() {
@@ -48,6 +54,11 @@ export function AppShell() {
           <Logo />
         </div>
         <div className="topbar__end">
+          {LazyDemoBadge && (
+            <Suspense fallback={null}>
+              <LazyDemoBadge />
+            </Suspense>
+          )}
           <LanguageSelector />
           <NotificationBell />
           <AccountMenu />

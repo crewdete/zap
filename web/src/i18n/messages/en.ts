@@ -757,10 +757,6 @@ const en = {
       manifestations: 'Reports received',
       open: 'Open',
       closed: 'Closed',
-      awaiting_ack: 'Awaiting coordinator CIENTE',
-      awaiting_field: 'Awaiting field supervisor action',
-      awaiting_validation: 'Awaiting coordinator validation',
-      reopened: 'Reopened',
     },
     times: {
       title: 'Average times',
@@ -838,9 +834,10 @@ const en = {
     definitions: {
       title: 'How the numbers are calculated',
       base: 'Base: occurrences whose report was received in the period (date and time of the resident’s submission) and that match every filter. Each report creates exactly one occurrence.',
-      state: 'Open and closed: current status. Closed = CONCLUÍDO and CONCLUSÃO VALIDADA.',
+      state:
+        "Received = Open + Closed. Closed: reached final closure (CONCLUÍDO and CONCLUSÃO VALIDADA). Open: not yet. Each occurrence's current status, counted once: a reopened occurrence counts as open again and is never counted twice.",
       awaiting:
-        'Awaiting CIENTE: coordinator flow at NOTIFICADO. Awaiting the field supervisor: field flow not yet CONCLUÍDO and not blocked by a missing CIENTE. Awaiting validation: CONCLUÍDO without CONCLUSÃO VALIDADA. An occurrence can await both teams at once.',
+        '“Current status” filter (the steps remain in the workflow and on each occurrence): Awaiting CIENTE = coordinator flow at NOTIFICADO. Awaiting the field supervisor = field flow not yet CONCLUÍDO and not blocked by a missing CIENTE. Awaiting validation = CONCLUÍDO without CONCLUSÃO VALIDADA.',
       times:
         'Times: difference between timestamps recorded in the history. Until assumed, until CIENTE and until CONCLUÍDO count from the resident’s submission (first time each step happened). Execution: from EXECUÇÃO, or from the reopen, to CONCLUÍDO, in every cycle. Validation: from CONCLUÍDO to CONCLUSÃO VALIDADA in the same cycle.',
       people:
@@ -865,6 +862,53 @@ const en = {
       title: 'Supervision dashboard',
       body: 'Indicators, times and distribution by environment and category.',
       open: 'Open dashboard',
+    },
+  },
+  demo: {
+    kicker: 'For testing only',
+    title: 'Demonstration environment',
+    subtitle: 'Choose a profile to open the real ZAP PRO | CONNECT interface with fictional data.',
+    fictional:
+      'All names, condominiums and reports are fictional and exist only for testing. Changes stay in this local environment and can be undone by restoring the demo.',
+    current: 'Profile in use: {name}',
+    continue: 'Continue',
+    rolesTitle: 'Team profiles',
+    enterAs: 'Enter as {role}',
+    entering: 'Signing in…',
+    publicTitle: 'Resident form (QR Code)',
+    publicBody:
+      'Opens the real public form, without login, as a resident sees it. Each submission creates a demo report in this environment.',
+    openForm: 'Open',
+    noForms: 'No demo form available. Restore the demo on the computer that runs it.',
+    credentialsTitle: 'Manual sign-in on another device',
+    credentialsBody:
+      'On the sign-in screen, use one of these e-mails with the demo password {password}.',
+    resetBody:
+      'To return to the initial data, run “npm run demo:reset” on the computer that runs the demo.',
+    signInFailed: 'Could not sign in with the demo profile. Restore the demo and try again.',
+    blockedHost: 'The demo only works with the local demo database. This server is not allowed.',
+    badge: 'DEMO',
+    switch: 'Switch profile',
+    badgeLabel: 'Demonstration environment: switch profile',
+    loginLink: 'Open the demo',
+    accountsDisabled: 'Account management unavailable in the demo',
+    unavailableTitle: 'Unavailable in the demo',
+    unavailableBody:
+      'Team account management (invitations, suspensions, roles and assignments) is not part of this demo. The team list remains available to browse.',
+    unavailableBack: 'Back to the team',
+    roles: {
+      admin: {
+        title: 'ADM',
+        body: 'Condominiums and building structure, team (read only), QR Codes, occurrences of every condominium and the supervision dashboard.',
+      },
+      supervisor: {
+        title: 'Field supervisor',
+        body: 'Occurrences of two condominiums: ASSUMIDO, EXECUÇÃO, evidence and CONCLUÍDO, plus notifications.',
+      },
+      coordinator: {
+        title: 'Coordinator',
+        body: 'General coordinator (TODOS): CIENTE, MONITORAMENTO, CONCLUSÃO VALIDADA, reopening, notifications and the supervision dashboard.',
+      },
     },
   },
 } satisfies Messages;

@@ -393,21 +393,15 @@ function formatDay(locale: string, iso: string): string {
 
 function Totals({ data }: { data: DashboardSummary }) {
   const { t, formatNumber } = useI18n();
-  const items = [
-    'manifestations',
-    'open',
-    'closed',
-    'awaiting_ack',
-    'awaiting_field',
-    'awaiting_validation',
-    'reopened',
-  ] as const;
+  // Exactly three summary indicators (Phase 06.1): received = open + closed. Intermediate
+  // workflow states stay in the workflow, the status filter and the occurrence pages.
+  const items = ['manifestations', 'open', 'closed'] as const;
   return (
     <section aria-labelledby="dash-totals-title">
       <h2 id="dash-totals-title" className="visually-hidden">
         {t('dashboard.totals.title')}
       </h2>
-      <dl className="dash-tiles" data-testid="dash-totals">
+      <dl className="dash-tiles dash-tiles--summary" data-testid="dash-totals">
         {items.map((k) => (
           <div
             key={k}

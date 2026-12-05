@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { isDemoMode } from '../demo/config';
 import { useI18n } from '../i18n/I18nProvider';
 import type { AppRole } from '../auth/types';
 import { getSupabase } from '../lib/supabase';
@@ -63,10 +64,16 @@ export function TeamPage() {
         title={t('admin.team.title')}
         subtitle={t('admin.team.subtitle')}
         actions={
-          <Link className="btn btn--primary" to="/admin/team/new">
-            <Icon name="plus" />
-            {t('admin.team.invite')}
-          </Link>
+          isDemoMode() ? (
+            <span className="badge" data-testid="demo-accounts-disabled">
+              {t('demo.accountsDisabled')}
+            </span>
+          ) : (
+            <Link className="btn btn--primary" to="/admin/team/new">
+              <Icon name="plus" />
+              {t('admin.team.invite')}
+            </Link>
+          )
         }
       />
       {state.status === 'loading' && <LoadingBlock />}
