@@ -627,9 +627,12 @@ test.describe('public QR form', () => {
     await expect(page.getByTestId('pf-anonymous')).toHaveText(
       'Você não precisa se identificar: não sabemos quem enviou a mensagem.',
     );
-    await expect(page.getByTestId('pf-guidance')).toContainText(
-      'Informe se é perto da portaria ou dos elevadores.',
+    // Phase 05: no contextual tips, even when the environment has stored guidance text.
+    await expect(page.getByTestId('pf-guidance')).toHaveCount(0);
+    await expect(page.getByText('Informe se é perto da portaria ou dos elevadores.')).toHaveCount(
+      0,
     );
+    await expect(page.getByTestId('pf-observation')).not.toHaveAttribute('placeholder', /.+/);
     await expect(page.locator('input[type=email], input[type=tel], input[name*=name]')).toHaveCount(
       0,
     );
@@ -805,7 +808,7 @@ test.describe('public QR form', () => {
     expect(resolved.status).toBe(200);
     const form = resolved.body.form as Record<string, unknown>;
     expect(Object.keys(form).sort()).toEqual(
-      ['categories', 'condominium', 'environment', 'guidance', 'level', 'limits'].sort(),
+      ['categories', 'condominium', 'environment', 'level', 'limits'].sort(),
     );
     expect(JSON.stringify(form)).not.toContain(a.condo.id);
     expect(form.limits).toEqual({

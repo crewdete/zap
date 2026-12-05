@@ -9,6 +9,8 @@
 > added and BR-17 updated in Phase 02; BR-53..BR-61 added and QR/template rules implemented in
 > Phase 03. **Phase 04:** templates retired (BR-09, BR-10, BR-26, BR-58 marked RETIRED, history
 > kept); BR-02/BR-05 updated for TODOS; BR-62..BR-70 added; resident-form rules implemented.
+> **Phase 05:** occurrence lifecycle and notifications implemented; owner decisions recorded as
+> BR-71..BR-80; BR-31, BR-43, BR-44 and BR-46 resolved; BR-63 updated (contextual tips removed).
 
 ## 1. Access and permissions
 
@@ -49,7 +51,7 @@
 | BR-23 | Public submissions are rate-limited and validated server-side. | RECOMMENDED | `public-form` Edge Function; see BR-66. **Implemented (Phase 04)**. |
 | BR-24 | A manifestation records what the resident saw: environment name and level (kind, number, name) at submission time. | RECOMMENDED (replaces "template version", Phase 04) | Snapshot columns on `manifestations`. **Implemented**. |
 | BR-25 | Submissions to an inactive QR Code, or to an inactive condominium/environment, are rejected. QR Codes never expire otherwise. | RECOMMENDED | `private.public_qr()`. **Implemented and tested (Phase 04)**. |
-| BR-63 | Every QR Code opens the **same fixed form**; only the condominium, environment, level and the environment's guidance differ. No templates, no per-QR form selection. | CONFIRMED (Phase 04, A1) | `web/src/public`, `public_form_resolve`. **Implemented**. |
+| BR-63 | Every QR Code opens the **same fixed form**; only the condominium, environment and level differ. No templates, no per-QR form selection. **Phase 05:** contextual tips (generic tips and the environment's guidance) are no longer shown; the short hint under each category is kept because it explains the category, not the location. | CONFIRMED (Phase 04, A1; tips removed by the Phase 05 brief) | `web/src/public`, `public_form_resolve` (no `guidance` key since Phase 05). **Implemented and tested**. |
 | BR-64 | Attachment limits (configurable, `private.public_form_settings`): up to 5 photos of ≤ 10 MB and 1 video of ≤ 100 MB and ≤ 120 s per submission. | CONFIRMED (owner: "Up to 5 photos - larger videos"; values are the applied interpretation) | Browser + Edge Function + DB + bucket limits; video duration checked in the browser only. **Implemented and tested**. |
 | BR-65 | Attachments are stored privately and accepted only when their real content (file signature) matches the declared photo/video type. | RECOMMENDED (Phase 04 security requirement) | Private bucket without policies; `fileSignature.ts`. **Implemented and tested**. |
 | BR-66 | Public submissions are protected against abuse: per-sender and per-QR rate limits, idempotent retries (same protocol), body size limit, safe error codes. | RECOMMENDED (Phase 04 security requirement) | `public_form_rate_check`, `submission_key`. **Implemented and tested**. |
@@ -89,6 +91,15 @@ OPEN (Q-P14).
 | BR-15 | Reopened occurrences preserve their previous history. | CONFIRMED |
 | BR-14 | All employee actions are auditable. | CONFIRMED |
 | BR-42 | Every action is recorded with the responsible user and the timestamp. | CONFIRMED |
+| BR-71 | Reopen returns the coordinator flow to **MONITORAMENTO** and the encarregado flow to **EXECUÇÃO**; a reason is mandatory. Reopen is possible once the encarregado flow is CONCLUÍDO (before or after validation). | CONFIRMED (Phase 05 owner decision) |
+| BR-72 | All four categories (including SUGERIR UMA MELHORIA and REGISTRAR UM ELOGIO) follow the same workflow. | CONFIRMED (Phase 05 owner decision) |
+| BR-73 | Only the encarregado who assumed the occurrence may continue it (EXECUÇÃO, evidence, CONCLUÍDO, observations). There is no transfer in this phase. | CONFIRMED (Phase 05 owner decision) |
+| BR-74 | Coordinators never change the encarregado flow. ADM is read-only on both flows but may add observations. | CONFIRMED (Phase 05 owner decision) |
+| BR-75 | Strict order in both flows: no step is skipped, nothing goes backwards except through reopen. CONCLUSÃO VALIDADA only after CONCLUÍDO. | CONFIRMED (Phase 05 owner decision) |
+| BR-76 | Staff may add observations at any time (coordinators: "interventions"). The assignee adds photo/video evidence during EXECUÇÃO and when completing. | CONFIRMED (Phase 05 brief) |
+| BR-77 | Staff evidence limits are the resident limits (BR-64) **per action**: up to 5 photos ≤ 10 MB and 1 video ≤ 100 MB / 120 s; real content checked (BR-65); files are kept (no deletion). | CONFIRMED (Phase 05 owner decision) |
+| BR-78 | Resident attachments and staff evidence are opened only through short-lived signed URLs (5 minutes) issued after a server-side permission check; buckets stay private. | CONFIRMED (Phase 05 security requirement) |
+| BR-79 | No duplicate or spam handling of manifestations in this phase (deferred). | CONFIRMED (Phase 05 owner decision) |
 
 ### 4.2 Confirmed status model
 
@@ -98,7 +109,7 @@ OPEN (Q-P14).
 |---|---|---|---|
 | 1 | NOTIFICADO | `notified` | Initial. |
 | 2 | ASSUMIDO | `assumed` | Independent of CIENTE (BR-41). |
-| 3 | EXECUÇÃO | `in_execution` | Requires coordinator CIENTE or later (BR-12). Target state on reopen (BR-30). |
+| 3 | EXECUÇÃO | `in_execution` | Requires coordinator CIENTE or later (BR-12). Target state on reopen (BR-30, BR-71). |
 | 4 | CONCLUÍDO | `completed` | Final for this flow. |
 
 **Coordinator (coordenador) flow** [CONFIRMED]
@@ -107,10 +118,12 @@ OPEN (Q-P14).
 |---|---|---|---|
 | 1 | NOTIFICADO | `notified` | Initial. |
 | 2 | CIENTE | `acknowledged` | The acknowledgment required by BR-12. |
-| 3 | MONITORAMENTO | `monitoring` | Counts as acknowledged. |
+| 3 | MONITORAMENTO | `monitoring` | Counts as acknowledged. Target state on reopen (BR-71). |
 | 4 | CONCLUSÃO VALIDADA | `completion_validated` | Final for this flow. Counts as acknowledged. |
 
-Labels are displayed exactly as above. The English codes are internal identifiers only.
+Labels are displayed exactly as above, in every interface language. The English codes are internal
+identifiers (PostgreSQL enums `supervisor_status`, `coordinator_status`). A closed occurrence is
+shown as **OCORRÊNCIA ENCERRADA!**.
 
 Derived occurrence state (computed from the two flows, not stored independently):
 
@@ -125,11 +138,11 @@ open   : otherwise
 |---|---|---|
 | BR-27 | The database rejects any state where the supervisor flow is EXECUÇÃO or CONCLUÍDO while the coordinator flow is NOTIFICADO. This is the database form of BR-12, so it is not only a UI check. | RECOMMENDED (direct consequence of BR-12) |
 | BR-28 | Status changes happen only through server-side workflow functions (RPC). These validate the transition, the actor's role and condominium access, and write an `occurrence_events` row with actor and timestamp in the same transaction (BR-42). Clients have no direct UPDATE grant on status columns. | RECOMMENDED |
-| BR-29 | When both flows reach their final states, the occurrence is closed automatically (`closed_at` set, `closed` event written). | RECOMMENDED (implements BR-13) |
-| BR-43 | On reopen: `cycle` is incremented, `closed_at` is cleared, the supervisor flow is set to EXECUÇÃO, and a `reopened` event with the coordinator's reason is written. Earlier events, attachments and status history are never modified or deleted. Because of BR-12, the coordinator flow cannot return to NOTIFICADO; its exact target state is OPEN (Q-P13). | CONFIRMED parts per BR-30; coordinator target OPEN |
-| BR-44 | Recommended sequencing not stated by the owner: ASSUMIDO before EXECUÇÃO; CONCLUSÃO VALIDADA only after CONCLUÍDO. | RECOMMENDED / OPEN (Q-P16) |
-| BR-31 | Who may change each flow. Coordinator flow: coordinators with access to the condominium. Supervisor flow: supervisors with access to the condominium. Whether admins may act on either flow, and whether coordinators may act on the supervisor flow, is OPEN (Q-P16). Whether ASSUMIDO makes the occurrence exclusive to one supervisor is OPEN (Q-P5). | CONFIRMED by role / OPEN details |
-| BR-33 | `occurrence_events` and `audit_log` are append-only. | RECOMMENDED. `audit_log` is **implemented**; `occurrence_events` is planned. |
+| BR-29 | When both flows reach their final states, the occurrence is closed automatically (`closed_at` set, `closed` event written). Because validation requires CONCLUÍDO (BR-75), closure happens in the validation transaction. | RECOMMENDED (implements BR-13). **Implemented and tested (Phase 05)** |
+| BR-43 | On reopen: `cycle` is incremented, `closed_at` is cleared, the supervisor flow is set to EXECUÇÃO, the coordinator flow to MONITORAMENTO (BR-71), and a `reopened` event with the coordinator's reason is written. Earlier events, attachments and status history are never modified or deleted. | CONFIRMED (Q-P13 answered in Phase 05). **Implemented and tested** |
+| BR-44 | ASSUMIDO before EXECUÇÃO; CONCLUSÃO VALIDADA only after CONCLUÍDO. | CONFIRMED (BR-75, Phase 05). **Implemented and tested** |
+| BR-31 | Who may change each flow. Coordinator flow: coordinators with access to the condominium. Supervisor flow: supervisors with access to the condominium; after ASSUMIDO only the assignee (BR-73). Admins act on neither flow; coordinators never on the supervisor flow (BR-74). | CONFIRMED (Q-P5, Q-P16 answered in Phase 05). **Implemented and tested** |
+| BR-33 | `occurrence_events` and `audit_log` are append-only. | RECOMMENDED. **Implemented and tested** (both reject update/delete/truncate). |
 
 ### 4.4 Workflow diagram
 
@@ -145,7 +158,7 @@ stateDiagram-v2
         s1 --> s2 : supervisor assumes (no CIENTE needed, BR-41)
         s2 --> s3 : only if coordinator has registered CIENTE (BR-12)
         s3 --> s4
-        s4 --> s3 : coordinator reopens (BR-30)
+        s4 --> s3 : coordinator reopens with a reason (BR-30, BR-71)
     }
     state "Coordinator flow" as C {
         state "NOTIFICADO" as c1
@@ -156,7 +169,8 @@ stateDiagram-v2
         c1 --> c2
         c2 --> c3
         c3 --> c4
-        note right of c4 : state after reopen is OPEN (Q-P13)
+        c4 --> c3 : reopen (BR-71)
+        note right of c4 : only after CONCLUÍDO (BR-75)
     }
 ```
 
@@ -167,7 +181,8 @@ Closure: `CONCLUÍDO ∧ CONCLUSÃO VALIDADA ⇒ closed`.
 | ID | Rule | Status |
 |---|---|---|
 | BR-45 | Internal notifications are always available, independently of browser push permission. | CONFIRMED |
-| BR-46 | When permission is granted, push notifications are sent for new manifestations and relevant occurrence status changes. Exactly which changes go to which role is OPEN (Q-P7). | CONFIRMED / OPEN detail |
+| BR-46 | Recipients (internal and push, owner matrix): new manifestation → ADM, coordinators and encarregados with access; ASSUMIDO, EXECUÇÃO, CONCLUÍDO → coordinators; CIENTE → the assignee, or all encarregados with access if nobody assumed; closed → assignee + coordinators; reopened → assignee + coordinators; MONITORAMENTO and observations → nobody. The actor is never notified of their own action. | CONFIRMED (Q-P7 answered in Phase 05). **Implemented and tested** |
+| BR-80 | Push payloads are lock-screen safe: title + protocol only, never the condominium, environment, observation or names. One notification per event and user (deduplicated). | CONFIRMED (Phase 05 brief). **Implemented and tested** |
 | BR-47 | Notifications (internal and push) respect roles and condominium access. | CONFIRMED |
 | BR-48 | Clicking a notification opens the corresponding occurrence. | CONFIRMED |
 | BR-49 | Denying permission never blocks use of the application; users may enable notifications later. | CONFIRMED |

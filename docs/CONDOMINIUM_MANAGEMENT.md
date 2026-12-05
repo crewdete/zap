@@ -106,7 +106,7 @@ reachable.
 | `name` | 1–120 characters, unique per condominium ignoring case and surrounding spaces. |
 | `level_id` | Optional: one **active** level of the same condominium (composite FK and trigger). Empty means "Todo o condomínio". Shown as a chip in the list, on the QR Code list and on the public form. |
 | `location` | Optional, ≤ 200 characters. |
-| `resident_guidance` | Optional, ≤ 2000 characters. Environment-specific guidance shown on the public form ([QR_CODE_SYSTEM.md § 3](QR_CODE_SYSTEM.md#3-the-fixed-resident-form-a1-br-35br-37-br-63--implemented)). |
+| `resident_guidance` | Optional, ≤ 2000 characters. **Since Phase 05 not shown on the public form and no longer editable in the admin screen** (contextual tips removed). The column and existing values are kept; retiring or repurposing it is an open owner decision. |
 | `sort_order` | Manual order (up/down buttons, renumbered in steps of 10). Display order for staff. |
 | `is_active` / `archived_at` | Deactivate or reactivate with confirmation. Existing QR Codes stay; no new QR Codes for an inactive environment, and its public form answers "unavailable". |
 

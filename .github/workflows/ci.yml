@@ -42,10 +42,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Local Edge Function secrets (throwaway VAPID pair; mock push service origin)
+        # The Supabase network is the first one created on a fresh runner (gateway 172.18.0.1);
+        # the E2E step checks this and fails loudly otherwise.
+        run: |
+          node web/scripts/generate-vapid.mjs > supabase/.env
+          echo 'PUSH_TEST_ENDPOINT_ORIGINS=http://172.18.0.1:8099' >> supabase/.env
       - name: Start local Supabase
-        # Storage and Edge Functions are required (public form uploads, public-form and admin-users functions).
-        run: npx -y supabase@3.5.0 start -x realtime,imgproxy,studio,logflare,vector,supavisor,postgres-meta
-      - name: Database tests (RLS, roles, scope, locale, revocation, management, structure, public form)
+        # Storage, Realtime and Edge Functions are required (uploads, live updates, public-form,
+        # admin-users, occurrence-media and dispatch-push functions).
+        run: npx -y supabase@3.5.0 start -x imgproxy,studio,logflare,vector,supavisor,postgres-meta
+      - name: Database tests (RLS, roles, scope, locale, revocation, management, structure, public form, occurrences, notifications, push)
         run: npx -y supabase@3.5.0 test db
       - name: Install web dependencies and browser
         working-directory: web
@@ -57,5 +64,8 @@ jobs:
         run: |
           eval "$(cd .. && npx -y supabase@3.5.0 status -o env | grep -E '^(API_URL|SECRET_KEY|PUBLISHABLE_KEY)=')"
           printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$API_URL" "$PUBLISHABLE_KEY" > .env.local
+          grep '^VAPID_PUBLIC_KEY=' ../supabase/.env | sed 's/^/VITE_/' >> .env.local
+          GATEWAY=$(docker network inspect supabase_network_zap-pro-connect -f '{{(index .IPAM.Config 0).Gateway}}')
+          test "$GATEWAY" = 172.18.0.1 || { echo "unexpected Docker gateway $GATEWAY"; exit 1; }
           SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
-            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts --trace off
+            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts --trace off

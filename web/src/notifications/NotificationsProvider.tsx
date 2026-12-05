@@ -1,0 +1,194 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useAuth } from '../auth/AuthProvider';
+import { getSupabase } from '../lib/supabase';
+import { useLiveReload, type LiveStatus } from '../lib/realtime';
+import {
+  enablePush,
+  pushPermission,
+  pushSupport,
+  registerServiceWorker,
+  syncPushSubscription,
+  type PushPermission,
+  type PushSupport,
+} from './push';
+
+/**
+ * Internal notifications (always available, BR-45) + the browser push state of this device.
+ * The list and the unread counter come from the database under RLS (own rows, accessible
+ * condominiums only) and refresh live through Realtime.
+ */
+
+export type NotificationType =
+  'created' | 'assumed' | 'in_execution' | 'completed' | 'acknowledged' | 'closed' | 'reopened';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  created_at: string;
+  read_at: string | null;
+  occurrence_id: string;
+  condominium_id: string;
+  occurrences: { protocol: string } | null;
+  condominiums: { name: string } | null;
+}
+
+interface NotificationsValue {
+  items: AppNotification[];
+  unread: number;
+  loaded: boolean;
+  /** Increments whenever the user's notifications change (pages reload their counters). */
+  version: number;
+  live: LiveStatus;
+  markRead: (opts: { ids?: string[]; occurrenceId?: string }) => Promise<void>;
+  markAllRead: () => Promise<void>;
+  push: { support: PushSupport; permission: PushPermission; subscribed: boolean };
+  enable: () => Promise<PushPermission>;
+}
+
+const Ctx = createContext<NotificationsValue | null>(null);
+const LIST_LIMIT = 30;
+
+export function NotificationsProvider({ children }: { children: ReactNode }) {
+  const { profile } = useAuth();
+  const userId = profile?.id ?? null;
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [permission, setPermission] = useState<PushPermission>(() => pushPermission());
+  const [subscribed, setSubscribed] = useState(false);
+  const support = useMemo(() => pushSupport(), []);
+
+  const fetchAll = useCallback(async () => {
+    if (!userId) return null;
+    const supabase = getSupabase();
+    const [list, count] = await Promise.all([
+      supabase
+        .from('notifications')
+        .select(
+          'id, type, created_at, read_at, occurrence_id, condominium_id, occurrences(protocol), condominiums(name)',
+        )
+        .eq('recipient_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(LIST_LIMIT),
+      supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('recipient_id', userId)
+        .is('read_at', null),
+    ]);
+    return {
+      items: list.error ? null : ((list.data ?? []) as unknown as AppNotification[]),
+      unread: count.error ? null : (count.count ?? 0),
+    };
+  }, [userId]);
+
+  const apply = useCallback((r: Awaited<ReturnType<typeof fetchAll>>) => {
+    if (!r) return;
+    if (r.items) setItems(r.items);
+    if (r.unread !== null) setUnread(r.unread);
+    setLoaded(true);
+    setVersion((v) => v + 1);
+  }, []);
+
+  const load = useCallback(() => fetchAll().then(apply), [fetchAll, apply]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchAll().then((r) => active && apply(r));
+    return () => {
+      active = false;
+    };
+  }, [fetchAll, apply]);
+
+  const live = useLiveReload(
+    userId ? [{ table: 'notifications', filter: `recipient_id=eq.${userId}` }] : null,
+    () => void load(),
+  );
+
+  // Service Worker for push clicks; re-bind an existing permission to this user (no prompt).
+  useEffect(() => {
+    if (!userId || support !== 'ok') return;
+    let active = true;
+    void registerServiceWorker();
+    void syncPushSubscription().then((ok) => active && setSubscribed(ok));
+    const onMessage = (e: MessageEvent) => {
+      if ((e.data as { type?: string } | null)?.type === 'push-subscription-change') {
+        void syncPushSubscription().then((ok) => active && setSubscribed(ok));
+      }
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => {
+      active = false;
+      navigator.serviceWorker?.removeEventListener('message', onMessage);
+    };
+  }, [userId, support]);
+
+  const markRead = useCallback(
+    async ({ ids, occurrenceId }: { ids?: string[]; occurrenceId?: string }) => {
+      const { data } = await getSupabase().rpc('notifications_mark_read', {
+        p_ids: ids ?? null,
+        p_occurrence_id: occurrenceId ?? null,
+      });
+      if (typeof data === 'number' && data > 0) await load();
+    },
+    [load],
+  );
+
+  const markAllRead = useCallback(() => markRead({}), [markRead]);
+
+  const enable = useCallback(async () => {
+    try {
+      const result = await enablePush();
+      setPermission(result);
+      setSubscribed(result === 'granted');
+      return result;
+    } catch {
+      setPermission(pushPermission());
+      setSubscribed(false);
+      return pushPermission();
+    }
+  }, []);
+
+  const value = useMemo<NotificationsValue>(
+    () => ({
+      items,
+      unread,
+      loaded,
+      version,
+      live,
+      markRead,
+      markAllRead,
+      push: { support, permission, subscribed },
+      enable,
+    }),
+    [
+      items,
+      unread,
+      loaded,
+      version,
+      live,
+      markRead,
+      markAllRead,
+      support,
+      permission,
+      subscribed,
+      enable,
+    ],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useNotifications(): NotificationsValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useNotifications must be used inside NotificationsProvider');
+  return v;
+}

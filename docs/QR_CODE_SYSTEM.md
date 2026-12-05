@@ -97,7 +97,7 @@ Every QR Code opens the same form. Only the place differs:
 |---|---|---|
 | Header | Kicker "Formulário público", title "Sugestões, elogios e solicitações", condominium name, environment name and its level (e.g. "Garagem — bloco A · GARAGEM -1"). | Owner decision, Phase 04. Place resolved server-side. |
 | Anonymity note | "Você não precisa se identificar: não sabemos quem enviou a mensagem." | Owner decision. The note deliberately does not mention that the place of submission is known. |
-| Guidance | The environment's own `resident_guidance`, a fixed tip for its level kind, and a general tip. | `environments.resident_guidance` and i18n. |
+| Guidance | **Removed in Phase 05** (owner brief: no contextual tips). The form shows no generic tips, level tips or environment guidance; the stored `resident_guidance` values are kept but not shown. Each category keeps its short explanatory hint. | — |
 | Category (**required**) | The four fixed categories (BR-35). They cannot be modified. | `manifestation_category` enum and `public.manifestation_categories()`. |
 | Observation (optional) | Free text, up to `max_observation_chars` (default 2000). Placeholder adapted to the chosen category. | — |
 | Photo / video (optional) | The form states that attachments are optional (§ 7). | — |
@@ -126,7 +126,7 @@ Resident scans → GET /q/<token>
 
   → GET  functions/v1/public-form?token=…
          rate check (resolve) → public_form_resolve(token)
-      ← { form: { condominium, environment, guidance, level, categories, limits } }
+      ← { form: { condominium, environment, level, categories, limits } }   (no guidance since Phase 05)
         or 404 { error: "unavailable" }
 
   → for each chosen file:

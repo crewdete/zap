@@ -33,7 +33,7 @@ export function navigationFor(role: AppRole): NavSection[] {
       },
       {
         title: 'nav.sectionOperations',
-        items: [{ label: 'nav.occurrences', icon: 'clipboard' }],
+        items: [{ label: 'nav.occurrences', icon: 'clipboard', to: '/admin/occurrences' }],
       },
     ];
   }
@@ -42,7 +42,7 @@ export function navigationFor(role: AppRole): NavSection[] {
       title: 'nav.sectionOperations',
       items: [
         { label: 'nav.home', icon: 'home', to: '/app' },
-        { label: 'nav.occurrences', icon: 'clipboard' },
+        { label: 'nav.occurrences', icon: 'clipboard', to: '/app/occurrences' },
       ],
     },
   ];

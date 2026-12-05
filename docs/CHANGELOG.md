@@ -3,6 +3,56 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 05] — 2026-12-05 — Occurrences, both workflows, evidence, notifications & Web Push
+
+Awaiting owner approval. Phase 06 not started. No deployment, no production domain, no production
+QR Codes, and no production push configuration.
+
+### Added
+
+**Migration** `20261207100000_occurrences.sql` (additive; existing manifestations backfilled with
+one occurrence each; nothing dropped or deleted):
+- enums `supervisor_status`, `coordinator_status`; `occurrences` (one per manifestation, created by
+  trigger) with CHECK constraints for BR-12/13/75 and assignee consistency;
+- append-only `occurrence_events`; immutable `occurrence_attachments`; private bucket
+  `occurrence-evidence`; upload slots and media settings (resident limits per action);
+- workflow functions `occurrence_assume`, `_start_execution`, `_complete`, `_acknowledge`,
+  `_monitor`, `_validate`, `_reopen`, `_add_observation` (role, scope, assignee and state checks;
+  errors 42501 / P0002 / ZP409 / 23514);
+- `notifications` (owner recipient matrix, actor excluded, deduplicated), `push_subscriptions`,
+  outbox `private.push_deliveries`, `push_settings`, pg_net wake-up trigger; `push_subscribe`,
+  `push_unsubscribe`, `notifications_mark_read`, `occurrence_condominium_summary`;
+- deactivation/suspension revokes push subscriptions; Realtime publication for occurrences,
+  events and notifications.
+
+**Edge Functions**: `occurrence-media` (signed URLs after RLS, 5 min; signed uploads; real-content
+verification) and `dispatch-push` (RFC 8291/8292 with WebCrypto, endpoint allowlist, retries,
+410 revocation). `supabase/.env.example`, `web/scripts/generate-vapid.mjs`.
+
+**Web**: "Ocorrências" (condominium cards, list with filters, detail with both flows, actions,
+evidence upload with progress, media viewer, history), notification bell with unread counter and
+mark-all-read, opt-in card, Service Worker (`public/sw.js`, no caching), deep link
+`/occurrences/:id`, live updates with reconnection catch-up; all texts in pt-BR, en and es.
+
+**Tests**: `supabase/tests/database/04_phase05.test.sql` (146 assertions);
+`web/e2e/phase05.spec.ts` (10 tests: UI workflow with two live sessions, notifications and deep
+links, permission states, Service Worker display, encrypted push delivery to a mock push service,
+signed URLs and buckets, API bypass, deactivated accounts, en/es and mobile);
+`web/src/notifications/webpush.node.test.ts`; screenshots spec `e2e/screenshots-phase05.spec.ts`.
+
+**Docs**: [OCCURRENCE_WORKFLOW.md](OCCURRENCE_WORKFLOW.md); 48 screenshots in
+[`screenshots/phase-05/`](screenshots/phase-05/).
+
+### Changed
+- Public form: contextual tips removed (generic tips, level tips, environment guidance, observation
+  placeholder); the category hints stay. `public_form_resolve` no longer returns `guidance`; the
+  admin environment form no longer edits `resident_guidance` (column and data kept).
+- Roadmap: the earlier "04b" and "05" proposals merged into Phase 05.
+- Business rules: BR-71..BR-80 added; BR-29/31/33/43/44/46/63 updated. Permissions matrix,
+  database schema, notification system, product specification, QR Code and condominium docs
+  updated.
+- CI: Realtime enabled, throwaway VAPID keys generated, Phase 05 E2E included.
+
 ## [Phase 04] — 2026-12-05 — Phase 03 corrections & public resident QR form
 
 Awaiting owner approval. Phase 05 not started. No deployment, no production domain and no

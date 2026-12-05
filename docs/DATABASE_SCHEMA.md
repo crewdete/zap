@@ -1,6 +1,6 @@
 # Zap Pro Connect — Database Schema
 
-> **Implemented** = exists in `supabase/migrations/` (Phases 01–04).
+> **Implemented** = exists in `supabase/migrations/` (Phases 01–05).
 > **Planned (Phase N)** = designed here, *not* migrated yet. Planned designs may change when the
 > open questions in [PRODUCT_SPECIFICATION.md § 10](PRODUCT_SPECIFICATION.md#10-open-and-resolved-questions)
 > are answered; update this document in the same change as the migration.
@@ -27,19 +27,19 @@
 | 11a | `manifestation_attachments` | Resident photos/videos (private bucket) | **Implemented** (04) |
 | 12 | `private.public_submission_attempts` | Rate-limit ledger (service-role only) | **Implemented** (04) |
 | 12a | `private.public_upload_slots`, `private.public_form_settings`, `private.public_form_secret` | Upload slots, configurable limits, hashing pepper | **Implemented** (04) |
-| 13 | `coordinator_statuses` | Lookup: coordinator flow states | Planned (05) |
-| 14 | `supervisor_statuses` | Lookup: supervisor (encarregado) flow states | Planned (05) |
-| 15 | `occurrence_status_transitions` | Allowed transitions per flow and role | Planned (05) |
-| 16 | `occurrences` | Operational occurrence with two status flows | Planned (05) |
-| 17 | `occurrence_events` | Append-only domain history (incl. across reopen cycles) | Planned (05) |
-| 18 | `attachments` | Metadata of staff photos/videos in Storage | Planned (05) |
-| 19 | `notifications` | Internal per-user notifications | Planned (05) |
-| 20 | `push_subscriptions` | Web Push endpoints per user/device | Planned (05) |
-| 21 | `push_deliveries` | Outbox for push sending | Planned (05) |
+| 13–15 | status lookups / transition table | **Replaced** (05) by enums `supervisor_status`, `coordinator_status` + transitions in the workflow functions |
+| 16 | `occurrences` | Operational occurrence with two status flows (1 per manifestation) | **Implemented** (05) |
+| 17 | `occurrence_events` | Append-only domain history (incl. across reopen cycles) | **Implemented** (05) |
+| 18 | `occurrence_attachments` (+ `private.occurrence_upload_slots`, `private.occurrence_media_settings`) | Staff photo/video evidence (private bucket `occurrence-evidence`) | **Implemented** (05) |
+| 19 | `notifications` | Internal per-user notifications | **Implemented** (05) |
+| 20 | `push_subscriptions` | Web Push endpoints per user/device | **Implemented** (05) |
+| 21 | `private.push_deliveries` (+ `private.push_settings`) | Outbox for push sending | **Implemented** (05) |
 | 22 | `app_settings` | Administrative configuration (key/value) | Planned (06; earlier if needed) |
 
 Enums (implemented): `app_role ('admin','coordinator','supervisor')`, `condominium_scope ('all','assigned')`,
-`level_kind ('ground','floor','garage','leisure')` (Phase 04).
+`level_kind ('ground','floor','garage','leisure')` (Phase 04),
+`supervisor_status ('notified','assumed','in_execution','completed')` and
+`coordinator_status ('notified','acknowledged','monitoring','completion_validated')` (Phase 05).
 Enum (**implemented** in Phase 03, values confirmed in Phase 01.1): `manifestation_category ('cleaning_reinforcement',
 'caretaking_attention', 'improvement_suggestion', 'compliment')`, labelled respectively SOLICITAR REFORÇO NA
 LIMPEZA, SOLICITAR ATENÇÃO NA ZELADORIA, SUGERIR UMA MELHORIA, REGISTRAR UM ELOGIO (BR-35). An enum is
@@ -58,9 +58,10 @@ erDiagram
     qr_templates |o--o{ qr_codes : "historical only (retired)"
     qr_codes ||--o{ manifestations : ""
     manifestations ||--o{ manifestation_attachments : ""
-    manifestations ||--|| occurrences : "creates (Phase 05)"
+    manifestations ||--|| occurrences : "creates"
     occurrences ||--o{ occurrence_events : history
-    occurrences ||--o{ attachments : ""
+    occurrences ||--o{ occurrence_attachments : "staff evidence"
+    occurrence_events ||--o{ occurrence_attachments : ""
     occurrences ||--o{ notifications : ""
     profiles ||--o{ notifications : recipient
     profiles ||--o{ push_subscriptions : ""
@@ -338,88 +339,110 @@ All tables live in schema `private`. Grants are revoked from `public`, `anon` an
 | `public_upload_slots` | One signed-upload slot per file: QR Code, kind, MIME type, declared size, storage path, `used_at`. Unused slots older than `upload_slot_hours` are removed with their files by the Edge Function. |
 | `public_submission_attempts` | Rate-limit ledger: `fingerprint` (HMAC-SHA256 of the address with the pepper), `action` (`resolve` / `upload` / `submit`), `created_at`. No QR Code or manifestation link. Purged after 2 days. |
 
-## 13–15. Status lookups and transitions — Planned (Phase 05)
+All Phase 05 objects: migration `20261207100000_occurrences.sql` (additive; existing
+manifestations were backfilled with one occurrence each). Tests: `supabase/tests/database/04_phase05.test.sql`.
 
-`coordinator_statuses` / `supervisor_statuses`: `code` text PK · `label` text (pt-BR, displayed
-exactly) · `sort_order` · `is_initial` bool · `is_final` bool · plus
-`counts_as_acknowledgment` (coordinator) / `requires_coordinator_acknowledgment` (supervisor).
-A partial unique index enforces exactly one `is_initial` per table. Seeded by migration with the
-**confirmed** values ([BUSINESS_RULES.md § 4.2](BUSINESS_RULES.md#42-confirmed-status-model)):
+## 13–15. Status lookups and transitions — **Replaced by enums** (Phase 05)
 
-| Table | code → label | Flags |
+The planned lookup tables were not created. The two flows are fixed product rules (BR-11, owner
+confirmed) and are not admin configuration, so they are PostgreSQL enums (`supervisor_status`,
+`coordinator_status`); the allowed transitions live in the workflow functions (§ 16) and in CHECK
+constraints. Display labels are fixed in the app (`web/src/lib/occurrences.ts`), identical in every
+language ([BUSINESS_RULES.md § 4.2](BUSINESS_RULES.md#42-confirmed-status-model)).
+
+## 16. `occurrences` — **Implemented** (`20261207100000`)
+
+Created by trigger `manifestations_create_occurrence` (after insert on `manifestations`), together
+with a `created` event and the notifications.
+
+`id` uuid PK · `manifestation_id` **unique** (composite FK with `condominium_id`) · `condominium_id` ·
+`environment_id` (composite FK) · `protocol` (copied from the manifestation, `ZP-YYMM-XXXXXX`) ·
+`category` · `supervisor_status` default `notified` · `coordinator_status` default `notified` ·
+`assigned_to` null → `profiles` (the encarregado who assumed; BR-73) · `cycle` ≥ 1 · `opened_at` ·
+`closed_at` null · `last_event_at`.
+
+Constraints:
+- `occurrences_execution_needs_ack`: EXECUÇÃO/CONCLUÍDO ⇒ coordinator ≠ NOTIFICADO (BR-12/BR-27).
+- `occurrences_assignee_consistent`: `assigned_to` set ⇔ supervisor ≠ NOTIFICADO.
+- `occurrences_validation_after_completion`: CONCLUSÃO VALIDADA ⇒ CONCLUÍDO (BR-75).
+- `occurrences_closed_consistent`: `closed_at` set ⇔ both final (BR-13).
+- Guard trigger: identity columns immutable; DELETE refused. Audit trigger → `audit_log`.
+
+Access: SELECT with `can_access_condominium`; **no INSERT/UPDATE/DELETE grant**. Changes only via
+SECURITY DEFINER functions (errors: `42501` forbidden, `P0002` not found / out of scope,
+`ZP409` wrong state, `23514` invalid input). Each locks the row, checks role, scope and state, writes
+the event and notifications in the same transaction:
+
+| Function | Who | Transition |
 |---|---|---|
-| `supervisor_statuses` | `notified` → NOTIFICADO · `assumed` → ASSUMIDO · `in_execution` → EXECUÇÃO · `completed` → CONCLUÍDO | initial: `notified`; final: `completed`; `requires_coordinator_acknowledgment`: `in_execution`, `completed` |
-| `coordinator_statuses` | `notified` → NOTIFICADO · `acknowledged` → CIENTE · `monitoring` → MONITORAMENTO · `completion_validated` → CONCLUSÃO VALIDADA | initial: `notified`; final: `completion_validated`; `counts_as_acknowledgment`: `acknowledged`, `monitoring`, `completion_validated` |
+| `occurrence_assume(id)` | encarregado with access | NOTIFICADO → ASSUMIDO, sets `assigned_to` |
+| `occurrence_start_execution(id, note)` | the assignee; requires CIENTE | ASSUMIDO → EXECUÇÃO |
+| `occurrence_complete(id, note, uploads[])` | the assignee | EXECUÇÃO → CONCLUÍDO (+ completion evidence) |
+| `occurrence_acknowledge(id, note)` | coordinator | NOTIFICADO → CIENTE |
+| `occurrence_monitor(id, note)` | coordinator | CIENTE → MONITORAMENTO |
+| `occurrence_validate(id, note)` | coordinator; requires CONCLUÍDO | MONITORAMENTO → CONCLUSÃO VALIDADA, closes |
+| `occurrence_reopen(id, reason)` | coordinator; requires CONCLUÍDO; reason mandatory | → EXECUÇÃO / MONITORAMENTO, `cycle`+1, `closed_at` cleared |
+| `occurrence_add_observation(id, note, uploads[])` | ADM, coordinators, the assignee (evidence: assignee in EXECUÇÃO) | no status change |
 
-`occurrence_status_transitions`: `flow` (`coordinator` | `supervisor`) · `from_code` · `to_code` ·
-`allowed_roles app_role[]` · `is_reopen` bool; PK `(flow, from_code, to_code)`. Seeded with the
-confirmed transitions, plus the reopen transition supervisor `completed → in_execution` (coordinator
-only, BR-30/BR-32). Rows that depend on Q-P13/Q-P16 are added once those questions are answered.
-Access: SELECT staff; changed by migration only (statuses are confirmed product rules, not admin configuration).
+Also: `occurrence_condominium_summary()` (unread + open counts per accessible condominium),
+`occurrence_media_limits()`.
 
-## 16. `occurrences` — Planned (Phase 05)
+## 17. `occurrence_events` — **Implemented** (`20261207100000`)
 
-`id` uuid PK · `number` bigint identity (display "ZP-000123"; per-condominium numbering is OPEN) ·
-`condominium_id` · `environment_id` · `qr_code_id` · `manifestation_id` **unique** (1:1 unless
-merging is required, Q-P6; whether every category creates an occurrence is OPEN, Q-P14) · `category`
-(copied from the manifestation for filtering) · `coordinator_status` FK → `coordinator_statuses` · `supervisor_status`
-FK → `supervisor_statuses` · `cycle` int not null default 1 · `opened_at` · `closed_at` null ·
-`assumed_by` uuid null FK → `profiles` (supervisor who registered ASSUMIDO; exclusivity OPEN, Q-P5) ·
-`last_event_at` · timestamps.
-Invariants (trigger, using lookup flags):
-- BR-12/BR-27: supervisor status `in_execution`/`completed` ⇒ coordinator status counts as acknowledgment
-  (CIENTE, MONITORAMENTO or CONCLUSÃO VALIDADA).
-- BR-41: `assumed` has no coordinator precondition.
-- BR-13/BR-29: `closed_at is not null` ⇔ supervisor `completed` and coordinator `completion_validated`.
-- BR-30/BR-43: reopen sets supervisor to `in_execution`, clears `closed_at`, increments `cycle`.
-Indexes: `(condominium_id, closed_at nulls first, opened_at desc)`; `(environment_id)`;
-partial `(condominium_id) where closed_at is null`.
-Access: SELECT staff with condominium access. **No direct UPDATE grant**: changes via RPCs
-`set_coordinator_status(occurrence_id, to_code, note)`, `set_supervisor_status(...)`,
-`reopen_occurrence(occurrence_id, reason)` (coordinator, BR-32) (SECURITY DEFINER; check role, scope, transition table,
-expected current status for optimistic concurrency; write `occurrence_events`).
+`id` bigint identity · `occurrence_id` + `condominium_id` (composite FK) · `cycle` · `event_type`
+(`created`, `supervisor_status`, `coordinator_status`, `observation`, `closed`, `reopened`) · `flow` ·
+`from_status` · `to_status` · `actor_id` (null = resident) · `actor_role` · `actor_name` (snapshot) ·
+`note` ≤ 2000 chars · `created_at`.
+**Append-only**: UPDATE, DELETE and TRUNCATE rejected by trigger (BR-33). SELECT with condominium
+access; inserted only by the workflow functions.
 
-## 17. `occurrence_events` — Planned (Phase 05)
+## 18. `occurrence_attachments` — **Implemented** (`20261207100000`)
 
-**Purpose**: append-only domain history visible to staff (BR-14, BR-15). Every action records the
-responsible user and timestamp (BR-42).
-`id` bigint identity PK · `occurrence_id` · `condominium_id` · `cycle` int · `event_type`
-(`created`, `coordinator_status_changed`, `supervisor_status_changed`, `comment_added`,
-`attachment_added`, `closed`, `reopened`, …) · `flow` null · `from_status` · `to_status` ·
-`actor_id` uuid null (null = resident/system) · `actor_role` `app_role` null · `actor_name` text
-snapshot · `note` text null · `created_at`.
-Immutable (same trigger pattern as `audit_log`). Indexes: `(occurrence_id, id)`, `(condominium_id, created_at desc)`.
-Access: SELECT staff with condominium access; inserted only by workflow functions.
+Staff evidence (resident files remain `manifestation_attachments`, § 11a).
+`id` uuid · `occurrence_id`, `condominium_id`, `event_id` (composite FKs) · `stage`
+(`execution` | `completion`) · `kind` (`photo` | `video`) · `mime_type` · `size_bytes` ·
+`storage_path` unique (`<condominium>/<occurrence>/<slot>.<ext>`) · `uploaded_by` ·
+`uploaded_by_name` · `created_at`. Immutable, audited, never deleted (BR-77).
 
-## 18. `attachments` — Planned (Phase 05; resident attachments are `manifestation_attachments`, § 11a)
+- `private.occurrence_upload_slots`: one signed-upload slot per file (user, occurrence, kind, MIME,
+  declared size); `verified_at`/`verified_bytes` set by `occurrence-media` after the content
+  check; `used_at` when attached. Only verified slots of the same user and occurrence attach.
+- `private.occurrence_media_settings`: limits (5 photos ≤ 10 MB, 1 video ≤ 100 MB / 120 s,
+  slot lifetime 24 h), same values as residents.
+- Bucket `occurrence-evidence`: private, no storage policies; files are read only through signed
+  URLs issued by the `occurrence-media` Edge Function (5 min, `OCCURRENCE_MEDIA_URL_TTL`).
+- `occurrence_create_upload(...)` (user), `occurrence_upload_slot` / `occurrence_verify_upload`
+  (`service_role` only).
 
-`id` uuid PK · `condominium_id` · `occurrence_id` · `manifestation_id` null · `occurrence_event_id` null ·
-`source` (`resident` | `staff`) · `uploaded_by` uuid null · `bucket` · `object_path` unique ·
-`media_kind` (`image` | `video`) · `mime_type` · `size_bytes` · `status` (`pending` | `ready` | `rejected`) ·
-`created_at`. Object path starts with `condominium_id`. Resident attachments are optional: a photo or a video (BR-37). Count, size and duration limits
-and retention are OPEN (Q-P11). Never hard-deleted.
-Access: SELECT staff with condominium access (download via signed URL); INSERT through RPC/Edge
-Function only.
+## 19. `notifications` — **Implemented** (`20261207100000`)
 
-## 19. `notifications` — Planned (Phase 05)
+`id` uuid · `recipient_id` · `condominium_id` · `occurrence_id` · `event_id` · `type` (`created`,
+`assumed`, `in_execution`, `completed`, `acknowledged`, `closed`, `reopened`) · `created_at` ·
+`read_at` null. Unique `(event_id, recipient_id)` (deduplication). Title and body are not stored:
+the app and the push payload derive them from `type` + protocol, in the reader's language.
+Recipients: `private.occurrence_recipients` (owner matrix, BR-46), filtered by
+`private.occurrence_notify` (never the actor, only active users with access).
+Access: SELECT own rows *and* current condominium access; no direct writes;
+`notifications_mark_read(ids[], occurrence_id)` sets `read_at`.
 
-`id` uuid PK · `recipient_id` FK → `profiles` · `condominium_id` null · `occurrence_id` null ·
-`type` text · `title`, `body` text · `data` jsonb · `read_at` null · `created_at`.
-Indexes: `(recipient_id, created_at desc)`, partial `(recipient_id) where read_at is null`.
-Access: SELECT/UPDATE(`read_at` only) own rows; inserted by server-side fan-out function.
-Details: [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md).
+## 20. `push_subscriptions` — **Implemented** (`20261207100000`)
 
-## 20. `push_subscriptions` — Planned (Phase 05)
+`id` · `user_id` · `endpoint` unique · `p256dh` · `auth_secret` · `user_agent` · `created_at` ·
+`last_success_at` · `revoked_at`.
+Access: users SELECT their own rows (without the key columns); writes only through
+`push_subscribe(...)` (upsert; an endpoint moves to the calling user) and `push_unsubscribe(endpoint)`.
+Trigger `profiles_revoke_push`: suspension or deactivation revokes all the user's subscriptions.
 
-`id` uuid PK · `user_id` FK → `profiles` · `endpoint` text **unique** · `p256dh` text · `auth_secret` text ·
-`user_agent` text · `created_at` · `last_success_at` · `revoked_at` null.
-Access: user may INSERT/SELECT/DELETE own rows; `dispatch-push` reads with service role.
+## 21. `private.push_deliveries` / `private.push_settings` — **Implemented** (`20261207100000`)
 
-## 21. `push_deliveries` — Planned (Phase 05)
-
-Outbox: `id` bigint identity PK · `notification_id` · `subscription_id` · `status`
-(`queued` | `sent` | `failed` | `expired`) · `attempts` · `last_error` · `created_at` · `sent_at`.
-Service role only.
+Outbox, one row per notification × active subscription: `status` (`queued`, `sending`, `sent`,
+`failed`, `expired`, `skipped`) · `attempts` · `last_status` · `last_error` · `next_attempt_at` ·
+`sent_at`. Statement trigger `push_deliveries_wake` calls the `dispatch-push` Edge Function via
+`pg_net` with the database-held secret. `push_claim_deliveries` / `push_report_delivery` /
+`push_dispatch_secret`: `service_role` only. 404/410 → `expired` + subscription revoked; other
+failures retried with exponential backoff up to `max_attempts` (5).
+`push_settings`: `dispatch_url` (null = push disabled; set per environment), `dispatch_secret`
+(random), `max_attempts`, `ttl_seconds` (86400).
 
 ## 22. `app_settings` — Planned (Phase 06, or earlier if a phase needs a setting)
 

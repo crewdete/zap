@@ -214,8 +214,6 @@ test.describe('resident form', () => {
     await page.goto(`/q/${token}`);
     await expect(page.getByTestId('public-form')).toBeVisible();
     await shot(page, '19-form-mobile-initial');
-    await page.getByTestId('pf-guidance').scrollIntoViewIfNeeded();
-    await shot(page, '20-form-mobile-guidance');
     await page.getByTestId('pf-submit').click();
     await page.getByTestId('pf-categories').scrollIntoViewIfNeeded();
     await shot(page, '21-form-mobile-category-required');

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { disablePushForThisDevice } from '../notifications/push';
 import { getSupabase } from '../lib/supabase';
 import { useI18n } from '../i18n/I18nProvider';
 import type { Locale } from '../i18n/locales';
@@ -109,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (reason: AuthNotice = 'signedOut', scope: 'local' | 'global' = 'local') => {
       expectedSignOut.current = true;
       setNotice(reason);
+      // This device stops receiving the user's push notifications (best effort).
+      await disablePushForThisDevice().catch(() => undefined);
       // 'local' revokes this session's refresh token on the server; 'global' revokes all sessions.
       await getSupabase().auth.signOut({ scope });
       setSession(null);

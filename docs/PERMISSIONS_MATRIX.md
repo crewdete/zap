@@ -3,7 +3,7 @@
 > All rules here are enforced in the database (RLS, grants, triggers, SECURITY DEFINER functions)
 > or in Edge Functions that re-check the caller in the database. The frontend only hides what the
 > user cannot do. Legend: ✅ allowed · 🔸 allowed within condominium scope · ❌ denied ·
-> ❔ open decision (see [PRODUCT_SPECIFICATION.md § 10.2](PRODUCT_SPECIFICATION.md#102-still-open)). Status column: **I** implemented (Phase 01–04), **P** planned.
+> ❔ open decision (see [PRODUCT_SPECIFICATION.md § 10.2](PRODUCT_SPECIFICATION.md#102-still-open)). Status column: **I** implemented (Phase 01–05), **P** planned.
 
 ## 1. Actors
 
@@ -58,19 +58,20 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | **Manifestation** — submit (one of 4 categories, optional observation and photos/video; receives a protocol) | — | — | — | — | ✅ anonymous, via the Edge Function only (no table, RPC or storage access) | I (Phase 04) |
 | Manifestations & attachment rows — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (RLS, Phase 04; UI in Phase 05) |
 | Manifestations — update / delete | ❌ (nobody: immutable, triggers) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
-| Attachment files (private bucket) — download | ❌ in Phase 04 (no storage policy; staff viewing comes with Phase 05) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
-| **Occurrences** — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| Occurrence — coordinator flow (CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA) | ❔ (Q-P16) | ✅ | 🔸 | ❌ | ❌ | P (BR-31) |
-| Occurrence — supervisor ASSUMIDO (no CIENTE needed, BR-41) | ❔ (Q-P16) | ❔ (Q-P16) | ❔ (Q-P16) | 🔸 | ❌ | P |
-| Occurrence — supervisor EXECUÇÃO → CONCLUÍDO (EXECUÇÃO only after CIENTE, BR-12) | ❔ (Q-P16) | ❔ (Q-P16) | ❔ (Q-P16) | 🔸 (exclusivity after ASSUMIDO: Q-P5) | ❌ | P |
-| Occurrence — comment / attach media | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| Occurrence — reopen (supervisor flow returns to EXECUÇÃO, BR-30) | ❔ (Q-P16) | ✅ | 🔸 | ❌ | ❌ | P (BR-32, confirmed: coordinator) |
-| Occurrence — delete | ❌ (never) | ❌ | ❌ | ❌ | ❌ | P |
-| **Occurrence history** (`occurrence_events`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| **Attachments** — read (signed URL) | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| Attachments — upload with own submission (optional photo or video, BR-37) | — | — | — | — | ✅ via signed upload URL | P |
-| **Notifications** — receive (only for accessible condominiums, BR-47) / read / mark read own | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
-| **Push subscriptions** — enable / disable own (permission requested on access, BR-49) | ✅ | ✅ | ✅ | ✅ | ❌ (never asked) | P |
+| Resident attachment files — open | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 05: signed URL, 5 min, via `occurrence-media` after an RLS check; no storage policies) |
+| **Occurrences** — read (cards, list, detail) | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 05) |
+| Occurrence — coordinator flow (CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA) | ❌ read-only (BR-74) | ✅ | 🔸 | ❌ | ❌ | I (BR-31) |
+| Occurrence — ASSUMIDO (no CIENTE needed, BR-41) | ❌ | ❌ (BR-74) | ❌ | 🔸 | ❌ | I |
+| Occurrence — EXECUÇÃO (only after CIENTE, BR-12) → CONCLUÍDO | ❌ | ❌ | ❌ | 🔸 only the encarregado who assumed (BR-73) | ❌ | I |
+| Occurrence — observation / intervention | ✅ (BR-74) | ✅ | 🔸 | 🔸 only the assignee | ❌ | I |
+| Occurrence — staff evidence upload (EXECUÇÃO and completion) | ❌ | ❌ | ❌ | 🔸 only the assignee, only in EXECUÇÃO (BR-76, BR-77) | ❌ | I |
+| Occurrence — reopen (reason required; after CONCLUÍDO; → EXECUÇÃO / MONITORAMENTO, BR-71) | ❌ | ✅ | 🔸 | ❌ | ❌ | I (BR-32) |
+| Occurrence — transfer to another encarregado | ❌ (not in this phase, BR-73) | ❌ | ❌ | ❌ | ❌ | — |
+| Occurrence / history / evidence — update or delete | ❌ (never; append-only) | ❌ | ❌ | ❌ | ❌ | I |
+| **Occurrence history** (`occurrence_events`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
+| **Staff evidence files** — open (signed URL, 5 min) | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
+| **Notifications** — receive (owner matrix BR-46; only accessible condominiums, BR-47) / read / mark read own | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
+| **Push subscriptions** — enable / disable own (opt-in card after login, BR-49) | ✅ | ✅ | ✅ | ✅ | ❌ (never asked) | I |
 | **Audit log** — read | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | Audit log — modify / delete | ❌ (nobody, incl. `service_role`) | ❌ | ❌ | ❌ | ❌ | I |
 | **Admin configuration** — read | ✅ | ❔ | ❔ | ❔ | ❌ | P |
@@ -94,6 +95,8 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | Phase 04: `condominium_levels` RLS (read in scope, no client writes), guard and deferred validation triggers, `admin_create_condominium`, `admin_save_condominium_structure`, `environments.level_id` checks | `20261206100100_condominium_structure.sql` |
 | Phase 04: `manifestations` / `manifestation_attachments` RLS (read in scope), immutability triggers, private bucket, `public_form_*` functions executable by `service_role` only, rate-limit ledger | `20261206100200_public_form.sql` |
 | `public-form` Edge Function (no session; token-only resolution; signature checks; safe errors) | `supabase/functions/public-form/index.ts` |
+| Phase 05: `occurrences`, `occurrence_events`, `occurrence_attachments`, `notifications`, `push_subscriptions` RLS (read in scope / own rows), no client writes, append-only triggers, `occurrence_*` workflow functions (role, scope, assignee and state checks), private bucket `occurrence-evidence`, service-only push functions | `20261207100000_occurrences.sql` |
+| `occurrence-media` Edge Function (user JWT for every permission check; signed URLs only after RLS allows the row; content-signature verification) and `dispatch-push` (database-held secret; endpoint allowlist) | `supabase/functions/occurrence-media/`, `supabase/functions/dispatch-push/` |
 | `admin-users` Edge Function (service role kept server-side; caller re-checked with `is_admin` through the caller's own JWT; Auth ban/unban, invite, e-mail change) | `supabase/functions/admin-users/index.ts` |
 
 Verified in Phase 01 with behavioural SQL tests. Since Phase 02 they are permanent regression tests:
@@ -102,4 +105,6 @@ deactivated users), plus end-to-end tests that call PostgREST directly with each
 (`web/e2e/auth.spec.ts`). Phase 03 added `supabase/tests/database/02_management.test.sql` and
 `web/e2e/admin.spec.ts` (revocation with a still-valid JWT, self-change refusal, isolation). Phase 04
 added `supabase/tests/database/03_phase04.test.sql` and `web/e2e/phase04.spec.ts` (TODOS, structure
-rules, anonymous submission, no public read, RLS on manifestations). See [AUTHENTICATION.md](AUTHENTICATION.md).
+rules, anonymous submission, no public read, RLS on manifestations). Phase 05 added
+`supabase/tests/database/04_phase05.test.sql` and `web/e2e/phase05.spec.ts` (both flows, API bypass
+attempts, cross-condominium isolation, signed URLs, push). See [AUTHENTICATION.md](AUTHENTICATION.md).

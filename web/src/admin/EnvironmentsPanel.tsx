@@ -286,11 +286,8 @@ function EnvironmentDialog({
   const { t } = useI18n();
   const [name, setName] = useState(environment?.name ?? '');
   const [location, setLocation] = useState(environment?.location ?? '');
-  const [guidance, setGuidance] = useState(environment?.resident_guidance ?? '');
   const [levelId, setLevelId] = useState(environment?.level_id ?? '');
-  const [errors, setErrors] = useState<
-    Partial<Record<'name' | 'location' | 'guidance', MessageKey>>
-  >({});
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'location', MessageKey>>>({});
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -299,7 +296,6 @@ function EnvironmentDialog({
     if (!name.trim()) v.name = 'admin.validation.required';
     else if (name.trim().length > 120) v.name = 'admin.validation.tooLong';
     if (location.trim().length > 200) v.location = 'admin.validation.tooLong';
-    if (guidance.trim().length > 2000) v.guidance = 'admin.validation.tooLong';
     setErrors(v);
     if (Object.keys(v).length) return;
     setBusy(true);
@@ -308,7 +304,6 @@ function EnvironmentDialog({
     const values = {
       name: name.trim(),
       location: location.trim() || null,
-      resident_guidance: guidance.trim() || null,
       level_id: levelId || null,
     };
     if (environment) {
@@ -368,19 +363,6 @@ function EnvironmentDialog({
           maxLength={200}
           error={errors.location ? t(errors.location) : null}
         />
-        <div className="form-grid__wide">
-          <TextField
-            id="environment-guidance"
-            label={t('admin.environments.guidance')}
-            hint={t('admin.environments.guidanceHint')}
-            value={guidance}
-            onChange={setGuidance}
-            multiline
-            rows={4}
-            maxLength={2000}
-            error={errors.guidance ? t(errors.guidance) : null}
-          />
-        </div>
       </div>
       <div className="field">
         <label className="field__label" htmlFor="environment-level">

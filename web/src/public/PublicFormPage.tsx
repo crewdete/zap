@@ -50,7 +50,7 @@ interface Receipt {
 
 /**
  * The fixed resident form (docs/QR_CODE_SYSTEM.md § 5). Anonymous and the same for every QR
- * Code; only the condominium, environment, level and guidance shown come from the QR token,
+ * Code; only the condominium, environment and level shown come from the QR token,
  * resolved by the server. Attachments are optional and never block sending: a failed upload
  * can be retried or removed.
  */
@@ -402,10 +402,6 @@ function ResidentForm({
     }
   };
 
-  const tips: MessageKey[] = form.level
-    ? [`publicForm.guidance.${form.level.kind}`, 'publicForm.guidance.general']
-    : ['publicForm.guidance.general'];
-
   return (
     <form
       className="pf__form"
@@ -424,19 +420,6 @@ function ResidentForm({
           <Icon name="eyeOff" className="icon icon--sm" />
           {t('publicForm.anonymous')}
         </p>
-      </section>
-
-      <section className="pf__card pf__guidance" data-testid="pf-guidance">
-        <h2 className="pf__h2">
-          <Icon name="info" className="icon icon--sm" />
-          {t('publicForm.guidanceTitle')}
-        </h2>
-        {form.guidance && <p className="pf__env-guidance">{form.guidance}</p>}
-        <ul>
-          {tips.map((k) => (
-            <li key={k}>{t(k)}</li>
-          ))}
-        </ul>
       </section>
 
       <fieldset
@@ -496,7 +479,6 @@ function ResidentForm({
           rows={4}
           value={observation}
           maxLength={limits.max_observation_chars}
-          placeholder={t(`publicForm.observationPlaceholder.${category ?? 'none'}`)}
           aria-describedby="pf-observation-help pf-observation-count"
           aria-invalid={tooLong || undefined}
           onChange={(e) => setObservation(e.target.value)}

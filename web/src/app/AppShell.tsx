@@ -7,6 +7,8 @@ import { LanguageSelector } from '../components/LanguageSelector';
 import { Logo } from '../components/Logo';
 import { AccountMenu } from './AccountMenu';
 import { navigationFor } from './navigation';
+import { NotificationBell } from '../notifications/NotificationBell';
+import { PushPrompt } from '../notifications/PushPrompt';
 
 /** Authenticated layout: top bar, role-aware sidebar (drawer below 1024px), content. */
 export function AppShell() {
@@ -47,17 +49,7 @@ export function AppShell() {
         </div>
         <div className="topbar__end">
           <LanguageSelector />
-          {/* Visual only in Phase 02: notifications are implemented in Phase 05. */}
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={`${t('topbar.notifications')} — ${t('topbar.notificationsSoon')}`}
-            title={t('topbar.notificationsSoon')}
-            aria-disabled="true"
-            data-testid="notification-bell"
-          >
-            <Icon name="bell" />
-          </button>
+          <NotificationBell />
           <AccountMenu />
         </div>
       </header>
@@ -78,7 +70,11 @@ export function AppShell() {
               {section.items.map((item) => (
                 <li key={item.label}>
                   {item.to ? (
-                    <NavLink to={item.to} end className="nav-item">
+                    <NavLink
+                      to={item.to}
+                      end={item.to === '/admin' || item.to === '/app'}
+                      className="nav-item"
+                    >
                       <Icon name={item.icon} />
                       <span>{t(item.label)}</span>
                     </NavLink>
@@ -97,6 +93,7 @@ export function AppShell() {
       </nav>
 
       <main className="content" id="content">
+        <PushPrompt />
         <Outlet />
       </main>
     </div>

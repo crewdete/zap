@@ -14,6 +14,10 @@ import { StaffInvitePage } from '../admin/StaffInvitePage';
 import { StaffDetailPage } from '../admin/StaffDetailPage';
 import { QrCodesPage } from '../admin/QrCodesPage';
 import { QrCodeDetailPage } from '../admin/QrCodeDetailPage';
+import { OccurrenceCondominiumsPage } from '../occurrences/OccurrenceCondominiumsPage';
+import { OccurrenceListPage } from '../occurrences/OccurrenceListPage';
+import { OccurrenceDetailPage } from '../occurrences/OccurrenceDetailPage';
+import { OccurrenceLinkRedirect } from '../occurrences/OccurrenceLinkRedirect';
 
 /** Administration pages (Phase 03). Each is wrapped in RequireArea('admin'). */
 const ADMIN_PAGES = [
@@ -24,6 +28,13 @@ const ADMIN_PAGES = [
   { path: 'team/:id', element: <StaffDetailPage /> },
   { path: 'qr-codes', element: <QrCodesPage /> },
   { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
+];
+
+/** Occurrence pages (Phase 05), the same in both areas; the database scopes the data. */
+const OCCURRENCE_PAGES = [
+  { path: 'occurrences', element: <OccurrenceCondominiumsPage /> },
+  { path: 'occurrences/c/:condominiumId', element: <OccurrenceListPage /> },
+  { path: 'occurrences/:id', element: <OccurrenceDetailPage /> },
 ];
 
 /**
@@ -52,6 +63,15 @@ export const router = createBrowserRouter([
         ),
       },
       { path: '/reset-password', element: <ResetPasswordPage /> },
+      // Notification deep links (push and shared links): routed to the user's own area after login.
+      {
+        path: '/occurrences/:id',
+        element: (
+          <RequireAuth>
+            <OccurrenceLinkRedirect />
+          </RequireAuth>
+        ),
+      },
       {
         path: '/admin',
         element: (
@@ -68,7 +88,7 @@ export const router = createBrowserRouter([
               </RequireArea>
             ),
           },
-          ...ADMIN_PAGES.map(({ path, element }) => ({
+          ...[...ADMIN_PAGES, ...OCCURRENCE_PAGES].map(({ path, element }) => ({
             path,
             element: <RequireArea area="admin">{element}</RequireArea>,
           })),
@@ -98,6 +118,10 @@ export const router = createBrowserRouter([
               </RequireArea>
             ),
           },
+          ...OCCURRENCE_PAGES.map(({ path, element }) => ({
+            path,
+            element: <RequireArea area="operations">{element}</RequireArea>,
+          })),
           { path: '*', element: <NotFoundInShell /> },
         ],
       },

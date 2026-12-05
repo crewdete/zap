@@ -191,9 +191,7 @@ test.describe('condominium management', () => {
 
 // ---------------------------------------------------------------------------------- environments
 test.describe('environments', () => {
-  test('custom names, guidance, building level, order, deactivation, isolation', async ({
-    page,
-  }) => {
+  test('custom names, building level, order, deactivation, isolation', async ({ page }) => {
     const { svc, condo } = await svcSetup('Ambientes');
     const token = await adminToken(page);
     // Building structure: 1º ANDAR, TÉRREO (created with the condominium), GARAGEM -1.
@@ -223,9 +221,6 @@ test.describe('environments', () => {
       await page.locator('#environment-name').fill(name!);
       await page.locator('#environment-location').fill(location!);
       if (name === 'Garagem G1') {
-        await page
-          .locator('#environment-guidance')
-          .fill('Informe a vaga ou a coluna mais próxima.');
         await page.locator('#environment-level').selectOption({ label: 'GARAGEM -1' });
       }
       if (name === 'Salão de festas') {

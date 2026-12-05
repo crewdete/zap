@@ -126,10 +126,17 @@ notifications: Phases 05/06).
 
 Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycle).
 
-**[RECOMMENDED]** (detailed in the phase that implements them)
-- An occurrence list per accessible condominium, filterable by status, category, environment and date.
-- An occurrence detail view with the manifestation, attachments, both status flows and the full event history.
-- Staff can attach photographs/videos (e.g. evidence of execution).
+**Implemented in Phase 05** (operational guide: [OCCURRENCE_WORKFLOW.md](OCCURRENCE_WORKFLOW.md)):
+- Every resident manifestation (all four categories) becomes an occurrence.
+- "Ocorrências": one card per accessible condominium with unread and open counts → list with
+  filters (open / closed / all, category) → detail with both flows, the resident's observation
+  and attachments, staff evidence and the full history across reopen cycles.
+- Encarregado: ASSUMIDO (no CIENTE needed); EXECUÇÃO only after CIENTE; evidence (photos/video)
+  during EXECUÇÃO and at completion; CONCLUÍDO. Only the encarregado who assumed continues.
+- Coordinator: CIENTE, MONITORAMENTO, interventions, evidence review, CONCLUSÃO VALIDADA
+  ("OCORRÊNCIA ENCERRADA!") and reopen with a mandatory reason (→ EXECUÇÃO / MONITORAMENTO).
+- ADM: sees everything, read-only on both flows, may add observations.
+- Screens update live (Realtime) without reloading.
 
 ## 5. ADMIN side
 
@@ -166,9 +173,9 @@ Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycl
 - "Abrir formulário" link on each QR Code.
 
 **Not yet implemented**: administrative configuration (`app_settings`), audit-log viewer (the
-log itself is recorded), and everything after a submission (Phases 05/06).
+log itself is recorded), dashboards/analytics (Phase 06). Occurrence handling: Phase 05 (§ 4).
 
-## 6. Notifications **[CONFIRMED — approved in Phase 01.1, not implemented]**
+## 6. Notifications **[CONFIRMED — implemented in Phase 05]**
 
 - The internal notification system is always available, independently of browser push permission.
 - Browser push notifications (Web Push API + Service Worker) are part of the product scope:
@@ -182,6 +189,10 @@ log itself is recorded), and everything after a submission (Phases 05/06).
   - Standard device/browser notification behaviour only: **no** custom sounds, custom audio or
     custom vibration.
 - **No** WhatsApp Business API integration. Ordinary sharing of occurrence links is allowed.
+- Phase 05: notification centre (bell, unread counter, mark all as read), per-event recipients
+  approved by the owner (BR-46), opt-in card after login, Web Push with a lock-screen-safe payload
+  (protocol only). Production push requires per-environment VAPID/dispatch configuration and the
+  production domain (D-01).
 - **Platform limitation:** Web Push requires an eligible browser/platform. On iOS/iPadOS it works
   only when the web app has been installed to the Home Screen (iOS/iPadOS 16.4 or later).
 
@@ -256,17 +267,17 @@ partly answered question stays open with its remaining scope narrowed.
 | Q-P18 | Suspension vs deactivation of staff. | Suspension = temporary block with reason, assignments kept; deactivation = left the company; both reversible and both revoke access immediately (owner decision, Phase 03, BR-53). |
 | Q-P19 | How staff accounts are created. | Invitation e-mail; the person sets their own password; ADM never sees a password (owner decision, Phase 03, BR-60). |
 | Q-P10 | Production domain for QR Code URLs. | **Deliberately deferred** to the final deployment phase (Phase 06), before production QR Codes are generated and distributed. No production QR Code, printed material or permanent URL may be assumed before then (Phase 01.1). Tracked as deployment decision **D-01** in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
+| Q-P5 | Is an assumed occurrence exclusive to that encarregado? | Yes: only the encarregado who assumed may continue; no transfer in this phase (owner decision, Phase 05, BR-73). |
+| Q-P7 | Which status changes notify which role? | Owner matrix (Phase 05, BR-46): new → ADM, coordinators, encarregados with access; ASSUMIDO/EXECUÇÃO/CONCLUÍDO → coordinators; CIENTE → assignee (or all encarregados if none); closed and reopened → assignee + coordinators; MONITORAMENTO/observations → nobody; never the actor. |
+| Q-P13 | Coordinator state on reopen; when may a coordinator reopen? | Coordinator flow → MONITORAMENTO, encarregado flow → EXECUÇÃO; reopen once the encarregado flow is CONCLUÍDO, reason mandatory (owner decision, Phase 05, BR-71). |
+| Q-P14 | Do all four categories follow the workflow? | Yes, the same workflow for all four (owner decision, Phase 05, BR-72). |
+| Q-P16 | Ordering constraints; may admins / coordinators act on other flows? | Strict order, validation only after CONCLUÍDO; ADM read-only on both flows (observations allowed); coordinators never change the encarregado flow (owner decision, Phase 05, BR-74, BR-75). |
 
 ### 10.2 Still open
 
 | ID | Question | Impact |
 |---|---|---|
-| Q-P5 | When a field supervisor registers ASSUMIDO, does the occurrence become exclusively theirs? Can other supervisors assigned to the condominium still act on it? | Occurrence ownership column, permissions, notification targeting. |
-| Q-P6 | Can several manifestations be merged into one occurrence (duplicates)? | `occurrences` ↔ `manifestations` cardinality (currently designed 1:1). |
-| Q-P7 | Push goes to admins and staff, for new manifestations and *relevant* status changes, respecting permissions (confirmed). Which status changes are relevant for which role? | Notification fan-out table in [NOTIFICATION_SYSTEM.md § 2](NOTIFICATION_SYSTEM.md#2-event--recipient-rules). |
-| Q-P8 | Can spam/invalid manifestations be discarded, and by whom? | Would add a cancellation outcome outside the two confirmed flows. |
-| Q-P11b | Retention period of attachments and manifestations. | Storage cost, LGPD (Phase 06). |
-| Q-P12 | Should staff see the names of other staff members (e.g. who registered CIENTE)? Actions are recorded with the responsible user; this concerns who can *read* those names. | `profiles` read policy; event name snapshots. |
-| Q-P13 | Coordinator flow on reopen: when the supervisor flow returns to EXECUÇÃO, which state does the coordinator flow return to (e.g. MONITORAMENTO)? Can a coordinator reopen before or only after closure? | Reopen transition definition. |
-| Q-P14 | Do all four categories, including REGISTRAR UM ELOGIO and SUGERIR UMA MELHORIA, create an operational occurrence that follows both status flows? | Occurrence creation rules, dashboards, notifications. |
-| Q-P16 | Ordering constraints not stated explicitly: (a) must the supervisor reach ASSUMIDO before EXECUÇÃO? (b) can CONCLUSÃO VALIDADA be registered only after CONCLUÍDO? (c) can admins perform coordinator/supervisor actions, and can coordinators act on the supervisor flow? | Transition table and permissions. Current design assumes (a) yes, (b) yes, (c) admins yes and coordinators no, all marked [RECOMMENDED]. |
+| Q-P6 | Can several manifestations be merged into one occurrence (duplicates)? | **Deferred** (owner, Phase 05: no duplicate handling in this phase, BR-79). `occurrences` ↔ `manifestations` cardinality (currently designed 1:1). |
+| Q-P8 | Can spam/invalid manifestations be discarded, and by whom? | **Deferred** (owner, Phase 05: no spam handling in this phase, BR-79). Would add a cancellation outcome outside the two confirmed flows. |
+| Q-P11b | Retention period of attachments and manifestations. | Phase 05: staff evidence is kept with no deletion (owner decision, BR-77); a retention policy for all media is still open. Storage cost, LGPD (Phase 06). |
+| Q-P12 | Should staff see the names of other staff members (e.g. who registered CIENTE)? Actions are recorded with the responsible user; this concerns who can *read* those names. | Phase 05 applied: staff with access to the condominium see the *names recorded on history events* (`actor_name` snapshot, assignee name) — needed to know who assumed and who acted; `profiles` stays unreadable for non-admins. Owner confirmation pending. `profiles` read policy; event name snapshots. |

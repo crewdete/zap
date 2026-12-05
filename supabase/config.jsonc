@@ -473,15 +473,26 @@
     // The Deno major version to use.
     "deno_version": 2,
 
-    // "secrets": {
-    //   "secret_key": "env(SECRET_VALUE)"
-    // },
+    // Web Push (Phase 05). Values come from the environment or supabase/.env (gitignored);
+    // generate a development pair with `node web/scripts/generate-vapid.mjs`. Never commit them.
+    "secrets": {
+      "VAPID_PUBLIC_KEY": "env(VAPID_PUBLIC_KEY)",
+      "VAPID_PRIVATE_KEY": "env(VAPID_PRIVATE_KEY)",
+      "VAPID_SUBJECT": "env(VAPID_SUBJECT)",
+      // Local tests only: extra push endpoint origins (e.g. a mock push service). Empty elsewhere.
+      "PUSH_TEST_ENDPOINT_ORIGINS": "env(PUSH_TEST_ENDPOINT_ORIGINS)"
+    },
   },
 
   // Public resident form (Phase 04): called without a user session, so the platform JWT check
-  // is off; the function validates every request itself. admin-users keeps the default check.
+  // is off; the function validates every request itself. admin-users and occurrence-media keep
+  // the default check.
   "functions": {
     "public-form": {
+      "verify_jwt": false
+    },
+    // Woken by the database (pg_net) with a shared secret it checks itself (Phase 05).
+    "dispatch-push": {
       "verify_jwt": false
     }
   },

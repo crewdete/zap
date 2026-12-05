@@ -18,5 +18,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Unit tests that need Node APIs are type-checked by tsconfig.node.json.
+  "exclude": ["src/**/*.node.test.ts"]
 }

@@ -60,7 +60,7 @@ Codes, printed material). The QR base URL is configuration.
 
 ```
 01 Foundation ─► 01.1 Approval & consolidation ─► 02 App shell & auth ─► 03 Condominiums, staff, templates & QR Codes
-   ─► 04 Resident QR form ─► 04b Occurrence workflow ─► 05 Notifications & push ─► 06 Admin, hardening, domain (D-01) & release
+   ─► 04 Resident QR form ─► 05 Occurrences, workflows, notifications & push ─► 06 Admin, hardening, domain (D-01) & release
 ```
 
 ---
@@ -165,7 +165,7 @@ Details: [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md),
 [STAFF_ADMINISTRATION.md](STAFF_ADMINISTRATION.md), [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md),
 [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md).
 
-## Phase 04 — Phase 03 corrections & public resident QR form — **current (awaiting owner approval)**
+## Phase 04 — Phase 03 corrections & public resident QR form — **done**
 
 **Depends on**: 03.
 
@@ -198,8 +198,8 @@ Details: [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md),
 - push notifications;
 - deployment, production domain and production QR Codes.
 
-The brief places workflows, dashboards and push in Phases 05/06. The numbering of the proposals
-below ("04b", 05, 06) is to be confirmed by the owner.
+The brief placed workflows, dashboards and push in Phases 05/06. The owner's Phase 05 brief
+merged the earlier "04b" (occurrences) and "05" (notifications) proposals into Phase 05.
 
 **Acceptance criteria**
 - [x] Template management removed from the UI and API; nothing deleted; QR identifiers and
@@ -219,7 +219,7 @@ below ("04b", 05, 06) is to be confirmed by the owner.
   table, RPC or storage access.
 - [x] Format, lint, typecheck, unit, build, bundle secret scan, pgTAP and E2E pass locally.
 - [x] Real screenshots in [`docs/screenshots/phase-04/`](screenshots/phase-04/).
-- [ ] Owner approval to start Phase 05.
+- [x] Owner approval to start Phase 05.
 
 Details: [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md),
 [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md),
@@ -248,42 +248,49 @@ optional photo/video upload via signed URL.
 
 </details>
 
-## Phase 04b — Operational occurrences & workflows (proposed; numbering to be confirmed by the owner)
+## Phase 05 — Occurrences, both workflows, evidence, notifications & Web Push — **current (awaiting owner approval)**
 
-**Depends on**: 03.
-**Scope**: status lookups and transitions seeded with the **confirmed** flows (supervisor:
-NOTIFICADO → ASSUMIDO → EXECUÇÃO → CONCLUÍDO; coordinator: NOTIFICADO → CIENTE → MONITORAMENTO →
-CONCLUSÃO VALIDADA); `occurrences`, `occurrence_events`, `attachments`; workflow RPCs (both flows,
-coordinator reopen returning the supervisor flow to EXECUÇÃO, comments); Storage buckets and
-policies; staff photo/video upload; occurrence lists and detail views for coordinators and
-supervisors; admin views. Requires answers to Q-P5, Q-P13, Q-P14 and Q-P16 before the affected
-transitions are implemented.
+**Depends on**: 04. Merges the earlier "04b" and "05" proposals (owner's Phase 05 brief).
+
+**Scope**
+- One occurrence per resident manifestation, created by the database.
+- Both status flows: encarregado NOTIFICADO → ASSUMIDO → EXECUÇÃO → CONCLUÍDO; coordinator
+  NOTIFICADO → CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA.
+- Append-only history, observations and interventions; staff photo/video evidence during EXECUÇÃO
+  and at completion; resident attachments through short-lived signed URLs.
+- Validation, closure ("OCORRÊNCIA ENCERRADA!") and reopen with a mandatory reason.
+- Internal notifications (bell, unread counts per condominium), Realtime live updates with
+  reconnection catch-up, Web Push (Service Worker, opt-in card, VAPID, `dispatch-push`), deep links.
+- Public form: contextual tips removed.
+
+**Owner decisions applied** (BR-71 – BR-80): reopen targets; same workflow for all four categories;
+no transfer of an assumed occurrence; ADM read-only with observations; notification matrix;
+no duplicate handling; staff media limits; strict order.
+
 **Acceptance criteria**
-- EXECUÇÃO is impossible before CIENTE (DB-level test). ASSUMIDO is possible before CIENTE.
-- Closure only with CONCLUÍDO + CONCLUSÃO VALIDADA. A coordinator reopen preserves all history and
-  returns the supervisor flow to EXECUÇÃO (DB tests).
-- Every action produces `occurrence_events` (user + timestamp) and `audit_log` rows.
-- Media are accessible only to staff with condominium access, via signed URLs.
-- **Visual review:** real screenshots (desktop + mobile) of occurrence lists (with filters, empty
-  state), occurrence detail in each relevant combination of statuses, the history timeline
-  including a reopened occurrence, action confirmations and errors, for coordinator and supervisor roles.
+- [x] EXECUÇÃO impossible before CIENTE; ASSUMIDO possible before CIENTE; strict order; validation
+  only after CONCLUÍDO; reopen only after CONCLUÍDO with a reason (pgTAP + E2E).
+- [x] Every action writes an append-only `occurrence_events` row and an `audit_log` row; history
+  survives reopen (pgTAP + E2E).
+- [x] Only the encarregado who assumed can continue; coordinators never change the encarregado
+  flow; ADM changes no status (pgTAP + API E2E).
+- [x] Evidence and resident media only via signed URLs (5 min) after a permission check; private
+  buckets; real-content checks; staff limits = resident limits (pgTAP + E2E).
+- [x] Notification recipients follow the approved matrix, never the actor, never users without
+  access; deduplicated (pgTAP + E2E).
+- [x] Web Push: encrypted (RFC 8291) and VAPID-signed (RFC 8292) delivery verified end to end
+  against a local mock push service; 404/410 revoke the subscription; retries with backoff;
+  SSRF allowlist; lock-screen-safe payload (protocol only).
+- [x] Denied permission keeps the app usable; the opt-in card is shown once.
+- [x] Live updates without reload (Realtime) and catch-up after reconnection.
+- [x] Format, lint, typecheck, unit, build, bundle secret scan, audit, pgTAP and E2E pass locally.
+- [x] Real screenshots in [`docs/screenshots/phase-05/`](screenshots/phase-05/).
+- [ ] Push on real devices (desktop Chrome/Firefox/Edge, Android Chrome, iOS Home Screen app):
+  not testable in this environment; to be verified on staging.
+- [ ] Owner approval to start Phase 06.
 
-## Phase 05 — Notifications: internal, Realtime & Web Push (proposed; push approved)
-
-**Depends on**: 04.
-**Scope**: `notifications`, `push_subscriptions`, `push_deliveries`; server-side fan-out; Realtime
-inbox; Service Worker; permission request on access (with a user-gesture prompt), enable-later
-setting; `dispatch-push` Edge Function with VAPID; notification click opens the occurrence;
-installable PWA polish. No custom sounds or vibration. No WhatsApp integration.
-**Acceptance criteria**
-- Recipients never include users without access to the condominium (DB tests).
-- Denied permission leaves the app fully usable; internal notifications still work.
-- Push works on desktop Chrome/Firefox/Edge and Android Chrome. An installed iOS/iPadOS Home Screen
-  app is verified on a real device if one is available, otherwise reported as not tested.
-  Expired subscriptions are pruned.
-- **Visual review:** real screenshots of the notification counter, inbox (empty, unread, read),
-  permission prompt states (default, granted, denied) and settings, on desktop + mobile. OS-level
-  push banners that automation cannot capture are reported as such.
+Details: [BUSINESS_RULES.md](BUSINESS_RULES.md) § 4,
+[NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md), [OCCURRENCE_WORKFLOW.md](OCCURRENCE_WORKFLOW.md).
 
 ## Phase 06 — Administration, audit views, hardening, domain selection & release readiness (proposed)
 

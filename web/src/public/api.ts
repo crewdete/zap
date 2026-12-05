@@ -22,7 +22,6 @@ export interface FormLimits {
 export interface PublicForm {
   condominium: string;
   environment: string;
-  guidance: string | null;
   level: { kind: LevelKind; number: number | null; name: string | null } | null;
   categories: { code: CategoryCode; label: string }[];
   limits: FormLimits;
