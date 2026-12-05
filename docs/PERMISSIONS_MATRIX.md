@@ -3,7 +3,7 @@
 > All rules here are enforced in the database (RLS, grants, triggers, SECURITY DEFINER functions)
 > or in Edge Functions that re-check the caller in the database. The frontend only hides what the
 > user cannot do. Legend: ✅ allowed · 🔸 allowed within condominium scope · ❌ denied ·
-> ❔ open decision (see [PRODUCT_SPECIFICATION.md § 10.2](PRODUCT_SPECIFICATION.md#102-still-open)). Status column: **I** implemented (Phase 01–03), **P** planned.
+> ❔ open decision (see [PRODUCT_SPECIFICATION.md § 10.2](PRODUCT_SPECIFICATION.md#102-still-open)). Status column: **I** implemented (Phase 01–04), **P** planned.
 
 ## 1. Actors
 
@@ -12,15 +12,15 @@
 | ADM | `profiles.role = 'admin'` (scope always `all`) |
 | General coordinator | `role = 'coordinator' and condominium_scope = 'all'` |
 | Assigned coordinator | `role = 'coordinator' and condominium_scope = 'assigned'` |
-| Field supervisor (encarregado) | `role = 'supervisor'` (scope always `assigned`) |
+| Field supervisor (encarregado) | `role = 'supervisor'`, scope `assigned` **or `all` (TODOS)** since Phase 04 (BR-02). An encarregado with TODOS has the 🔸 rights of the supervisor column on every condominium, including future ones. |
 | Resident | No account. Postgres role `anon` is **never** used to reach tables; only public Edge Functions. |
 | Suspended staff (Phase 03, BR-53) | `is_active = true and suspended_at is not null` — denied everything; existing sessions deleted, Auth sign-in banned. |
 | Deactivated staff | `is_active = false` — denied everything; existing sessions deleted, Auth sign-in banned (Phase 03, BR-54). |
 | Session no longer valid (Phase 03, BR-54) | JWT whose `session_id` is not in `auth.sessions` (signed out, revoked, suspended, deactivated) — every helper returns "no user", so RLS denies all rows even while the token has not expired. |
 
 "Within condominium scope" (🔸) = `private.can_access_condominium(condominium_id)`:
-scope `all` ⇒ every condominium, including ones created later; scope `assigned` ⇒ only rows in
-`user_condominiums`.
+scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `assigned` ⇒ only rows in
+`user_condominiums`. The two are mutually exclusive (BR-62).
 
 ## 2. Matrix
 
@@ -44,17 +44,21 @@ scope `all` ⇒ every condominium, including ones created later; scope `assigned
 | Condominium assignments — read all / manage | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | **Environments** — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
 | Environments — create / edit / order / archive | ✅ | ❌ | ❌ | ❌ | ❌ | I |
-| Towers / floors | — | — | — | — | — | not modelled (BR-57) |
-| **QR templates, versions & environment links** — read | ✅ | ❌ | ❌ | ❌ | ❌ | I (admin-only until a later phase needs otherwise) |
-| QR templates — create / new version (choose apply mode) / link environments / archive | ✅ | ❌ | ❌ | ❌ | ❌ | I |
+| **Building structure** (levels, `condominium_level_labels`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 04) |
+| Building structure — create / reorder / remove (archive) | ✅ (`admin_create_condominium`, `admin_save_condominium_structure`) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
+| Towers | — | — | — | — | — | not modelled (BR-57) |
+| **QR templates (retired, Phase 04)** — read history | ✅ | ❌ | ❌ | ❌ | ❌ | I (read-only history) |
+| QR templates — create / new version / link environments / change a QR Code's template | ❌ (nobody: RPCs and writes revoked) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
 | **QR Codes** — read / download / share | ✅ | ❌ | ❌ | ❌ | ❌ | I (admin-only; staff access is an open question) |
-| QR Codes — create / change template or version / edit label / deactivate | ✅ | ❌ | ❌ | ❌ | ❌ | I |
+| QR Codes — create / edit label / deactivate / reactivate | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | QR Codes — delete, or change token / condominium / environment | ❌ (nobody) | ❌ | ❌ | ❌ | ❌ | I (BR-08, BR-59) |
-| **Fixed categories** (`manifestation_categories()`) — read | ✅ | ✅ | ✅ | ✅ | ❌ (public form in Phase 04) | I |
+| **Fixed categories** (`manifestation_categories()`) — read | ✅ | ✅ | ✅ | ✅ | ✅ through the public form only | I |
 | Fixed categories — create / rename / remove | ❌ (nobody) | ❌ | ❌ | ❌ | ❌ | I (BR-35) |
-| **Public form** — load by token | — | — | — | — | ✅ (rate-limited, active QR only) | P |
-| **Manifestation** — submit (one of 4 categories, optional observation; receives a protocol) | — | — | — | — | ✅ anonymous, via Edge Function | P |
-| Manifestations — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
+| **Public form** — load by token | — | — | — | — | ✅ (`public-form` Edge Function; rate-limited; active QR, environment and condominium only) | I (Phase 04) |
+| **Manifestation** — submit (one of 4 categories, optional observation and photos/video; receives a protocol) | — | — | — | — | ✅ anonymous, via the Edge Function only (no table, RPC or storage access) | I (Phase 04) |
+| Manifestations & attachment rows — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (RLS, Phase 04; UI in Phase 05) |
+| Manifestations — update / delete | ❌ (nobody: immutable, triggers) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
+| Attachment files (private bucket) — download | ❌ in Phase 04 (no storage policy; staff viewing comes with Phase 05) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
 | **Occurrences** — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | P |
 | Occurrence — coordinator flow (CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA) | ❔ (Q-P16) | ✅ | 🔸 | ❌ | ❌ | P (BR-31) |
 | Occurrence — supervisor ASSUMIDO (no CIENTE needed, BR-41) | ❔ (Q-P16) | ❔ (Q-P16) | ❔ (Q-P16) | 🔸 | ❌ | P |
@@ -86,10 +90,16 @@ scope `all` ⇒ every condominium, including ones created later; scope `assigned
 | `private.current_session_is_valid()`, `private.effective_user_id()` (session + suspension check inside every helper above); `profiles_revoke_sessions`; BR-56 constraint triggers; self-change refusal in `profiles_guard_update`; RPCs `admin_create_staff_profile`, `admin_set_staff_access`, `admin_set_staff_status`, `admin_revoke_staff_sessions`, `admin_staff_auth_status` | `20261205100000_staff_status_and_session_revocation.sql` |
 | `environments` RLS + column grants + `environments_guard`; unique condominium name+address | `20261205100100_environments.sql` |
 | Admin-only RLS on `qr_templates`, `qr_template_versions`, `qr_template_environments`, `qr_codes`; insert-only versions; `qr_codes_guard`; composite FKs; RPCs `admin_create_template`, `admin_save_template_version`, `admin_set_qr_code_template` | `20261205100200_qr_templates_and_codes.sql` |
+| Phase 04: TODOS for supervisors + `check_staff_assignments` (BR-62); template RPCs/writes revoked, `qr_codes_guard` freezes historical template references | `20261206100000_fixed_form_and_staff_scope.sql` |
+| Phase 04: `condominium_levels` RLS (read in scope, no client writes), guard and deferred validation triggers, `admin_create_condominium`, `admin_save_condominium_structure`, `environments.level_id` checks | `20261206100100_condominium_structure.sql` |
+| Phase 04: `manifestations` / `manifestation_attachments` RLS (read in scope), immutability triggers, private bucket, `public_form_*` functions executable by `service_role` only, rate-limit ledger | `20261206100200_public_form.sql` |
+| `public-form` Edge Function (no session; token-only resolution; signature checks; safe errors) | `supabase/functions/public-form/index.ts` |
 | `admin-users` Edge Function (service role kept server-side; caller re-checked with `is_admin` through the caller's own JWT; Auth ban/unban, invite, e-mail change) | `supabase/functions/admin-users/index.ts` |
 
 Verified in Phase 01 with behavioural SQL tests. Since Phase 02 they are permanent regression tests:
 `supabase/tests/database/01_access_control.test.sql` (pgTAP, every role including anon and
 deactivated users), plus end-to-end tests that call PostgREST directly with each user's JWT
 (`web/e2e/auth.spec.ts`). Phase 03 added `supabase/tests/database/02_management.test.sql` and
-`web/e2e/admin.spec.ts` (revocation with a still-valid JWT, self-change refusal, isolation). See [AUTHENTICATION.md](AUTHENTICATION.md).
+`web/e2e/admin.spec.ts` (revocation with a still-valid JWT, self-change refusal, isolation). Phase 04
+added `supabase/tests/database/03_phase04.test.sql` and `web/e2e/phase04.spec.ts` (TODOS, structure
+rules, anonymous submission, no public read, RLS on manifestations). See [AUTHENTICATION.md](AUTHENTICATION.md).

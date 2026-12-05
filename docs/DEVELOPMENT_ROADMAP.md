@@ -51,6 +51,7 @@ interface (Phase 02) to every later phase that creates or substantially changes 
 | **D-01** | **Definitive production domain** (also fixes the QR Code base URL and the Web Push origin) | **Deliberately deferred** by the owner (Phase 01.1). | During the final deployment phase (Phase 06), **before** production QR Codes are generated and distributed. | Production QR Code generation and printing; production Auth redirect URLs; production push subscriptions. |
 | D-02 | Frontend hosting provider | Open | Phase 06 | Deployment. |
 | D-03 | Hosted Supabase projects (staging / production), region, plan | Open | Before the first hosted deployment (Phase 06, or earlier with owner approval) | Hosted testing, deployment. |
+| D-04 | Client-address source for the public form's rate limits on the hosted platform (`PUBLIC_FORM_CLIENT_IP`; default: last `X-Forwarded-For` entry) | Open (added in Phase 04) | Before production (with D-03) | Reliable per-sender rate limits in production. |
 
 Until D-01 is decided, no production URL may be assumed anywhere (code, docs, generated QR
 Codes, printed material). The QR base URL is configuration.
@@ -131,7 +132,7 @@ condominiums, assignments, towers, floors and environments (migrations for `towe
   and navigation, and the admin management screens in their empty, filled and error states.
   Conformance to DESIGN_SYSTEM.md is assessed and differences reported.
 
-## Phase 03 — Condominium management, environments, staff, permissions & QR Code administration — **current (awaiting owner approval)**
+## Phase 03 — Condominium management, environments, staff, permissions & QR Code administration — **done** (corrected in Phase 04)
 
 **Scope as defined by the owner's Phase 03 brief**: condominium CRUD with activation and
 duplicate prevention; Condominium → Environment hierarchy (owner decision: no towers/floors) with
@@ -154,28 +155,75 @@ production QR Codes.
 - [x] Append-only audit for every new table; no destructive migration.
 - [x] Build, lint, typecheck, format, unit, database and E2E tests pass locally.
 - [x] Real screenshots in [`docs/screenshots/phase-03/`](screenshots/phase-03/).
-- [ ] Owner approval to start Phase 04.
+- [x] Owner approval to start Phase 04.
+
+> Phase 04 corrected Phase 03: QR form templates were retired in favour of one fixed form (A1;
+> history kept read-only), a building-structure editor was added (A2), and TODOS became available
+> to encarregados as well (A3).
 
 Details: [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md),
 [STAFF_ADMINISTRATION.md](STAFF_ADMINISTRATION.md), [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md),
 [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md).
 
-## Phase 04 — Resident QR form (proposed; remaining part of the earlier Phase 03 proposal)
+## Phase 04 — Phase 03 corrections & public resident QR form — **current (awaiting owner approval)**
 
 **Depends on**: 03.
-**Scope** (from the earlier proposal, minus what Phase 03 delivered): `manifestations` (four fixed
-categories, optional observation, protocol), `public_submission_attempts`; the mobile-first public
-`/q/:token` route; `public-form` and `submit-manifestation` Edge Functions with validation and
-anti-abuse controls; optional photo/video upload via signed URL. Still **development/staging QR
-Codes only** (D-01 deferred).
+
+**Scope as defined by the owner's Phase 04 brief**
+
+*Part A — Phase 03 corrections:*
+- A1: one fixed resident form; template management removed, history kept.
+- A2: building-structure editor in the condominium creation flow and on its own tab:
+  - exactly one locked TÉRREO;
+  - floors above TÉRREO;
+  - garages ±N, never above a floor;
+  - named leisure areas;
+  - mouse and touch drag with an insertion indicator.
+- A3: TODOS (persistent, includes future condominiums) for encarregados and coordinators,
+  mutually exclusive with individual assignments.
+
+*Part B — public form at `/q/<token>`:*
+- anonymous, mobile-first, pt-BR / en / es;
+- the four fixed categories (required), optional observation, optional photos and video;
+- environment-aware guidance;
+- protocol `ZP-YYMM-XXXXXX`;
+- private attachments with content checks;
+- rate limits and duplicate protection;
+- safe errors;
+- no QR expiration.
+
+**Explicitly not in this phase:**
+- protocol lookup;
+- occurrences, workflows and dashboards;
+- push notifications;
+- deployment, production domain and production QR Codes.
+
+The brief places workflows, dashboards and push in Phases 05/06. The numbering of the proposals
+below ("04b", 05, 06) is to be confirmed by the owner.
+
 **Acceptance criteria**
-- Unknown/inactive tokens return a generic response; ids never leak.
-- Rate limits demonstrably reject floods; anon has no table access.
-- Each submission returns a protocol. No personal data is requested.
-- The form shows the version the QR Code points to, plus the environment's guidance.
-- **Visual review:** real screenshots of the resident form on mobile (initial, category selected,
-  observation filled, attachment chosen, validation error, submitting, success with protocol,
-  unavailable QR Code) plus desktop.
+- [x] Template management removed from the UI and API; nothing deleted; QR identifiers and
+  history preserved (pgTAP + E2E).
+- [x] Structure rules enforced in the editor and in the database. The structure persists across
+  edits of other information and across tabs. A level in use cannot be removed (unit + pgTAP +
+  E2E, including touch drag).
+- [x] TODOS for both operational roles, including future condominiums; contradictory states
+  refused by the database (pgTAP + E2E).
+- [x] Unknown, malformed and inactive tokens get the same `unavailable` answer; no ids leak;
+  browser-sent ids are ignored.
+- [x] Each submission returns a unique protocol; retries are idempotent; no personal data is
+  requested.
+- [x] Attachments: type, extension, size and real content validated; private storage; the form
+  stays usable when an upload fails.
+- [x] Rate limits reject floods; a forged `X-Forwarded-For` does not bypass them; anon has no
+  table, RPC or storage access.
+- [x] Format, lint, typecheck, unit, build, bundle secret scan, pgTAP and E2E pass locally.
+- [x] Real screenshots in [`docs/screenshots/phase-04/`](screenshots/phase-04/).
+- [ ] Owner approval to start Phase 05.
+
+Details: [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md),
+[CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md),
+[STAFF_ADMINISTRATION.md](STAFF_ADMINISTRATION.md).
 
 <details><summary>Earlier Phase 03 proposal (kept for reference)</summary>
 
@@ -243,7 +291,7 @@ installable PWA polish. No custom sounds or vibration. No WhatsApp integration.
 **Scope**: `app_settings` and admin configuration UI; audit-log and history viewers; operational
 reports (scope to be defined); security review (RLS review of every table, dependency audit,
 headers/CSP); performance (indexes, pagination); accessibility; data retention jobs (submission
-attempts, media); **deployment decisions D-01 (production domain), D-02 and D-03**; staging and
+attempts, media); **deployment decisions D-01 (production domain), D-02, D-03 and D-04**; staging and
 production setup; production QR Code generation **only after D-01**; backup/restore and
 deployment runbooks. Deployment only with explicit owner approval.
 **Acceptance criteria**

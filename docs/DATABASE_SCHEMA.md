@@ -1,6 +1,6 @@
 # Zap Pro Connect — Database Schema
 
-> **Implemented** = exists in `supabase/migrations/` (Phases 01–03).
+> **Implemented** = exists in `supabase/migrations/` (Phases 01–04).
 > **Planned (Phase N)** = designed here, *not* migrated yet. Planned designs may change when the
 > open questions in [PRODUCT_SPECIFICATION.md § 10](PRODUCT_SPECIFICATION.md#10-open-and-resolved-questions)
 > are answered; update this document in the same change as the migration.
@@ -17,30 +17,33 @@
 | 3 | `user_condominiums` | Explicit condominium assignments | **Implemented** |
 | 4 | `audit_log` | Append-only technical change journal | **Implemented** |
 | 5 | `towers` | — | **Not modelled** (owner decision, Phase 03, BR-57) |
-| 6 | `floors` | — | **Not modelled** (owner decision, Phase 03, BR-57) |
-| 7 | `environments` | Concrete place identified by QR Codes | **Implemented** (03) |
-| 8 | `qr_templates` | Reusable form template | **Implemented** (03) |
-| 9 | `qr_template_versions` | Immutable template snapshots | **Implemented** (03) |
-| 9a | `qr_template_environments` | Which templates may be used in which environment | **Implemented** (03) |
-| 10 | `qr_codes` | Permanent QR Code instances | **Implemented** (03) |
-| 11 | `manifestations` | Anonymous resident submissions | Planned (04) |
-| 12 | `public_submission_attempts` | Rate-limit / abuse ledger (service-role only) | Planned (04) |
-| 13 | `coordinator_statuses` | Lookup: coordinator flow states | Planned (04) |
-| 14 | `supervisor_statuses` | Lookup: supervisor (encarregado) flow states | Planned (04) |
-| 15 | `occurrence_status_transitions` | Allowed transitions per flow and role | Planned (04) |
-| 16 | `occurrences` | Operational occurrence with two status flows | Planned (04) |
-| 17 | `occurrence_events` | Append-only domain history (incl. across reopen cycles) | Planned (04) |
-| 18 | `attachments` | Metadata of photos/videos in Storage | Planned (04) |
+| 6 | `condominium_levels` (+ view `condominium_level_labels`) | Building structure: TÉRREO, floors, garages, leisure areas | **Implemented** (04) |
+| 7 | `environments` | Concrete place identified by QR Codes (optional `level_id`) | **Implemented** (03; level in 04) |
+| 8 | `qr_templates` | Reusable form template | **Retired** (04) — read-only history |
+| 9 | `qr_template_versions` | Immutable template snapshots | **Retired** (04) — read-only history |
+| 9a | `qr_template_environments` | Which templates may be used in which environment | **Retired** (04) — read-only history |
+| 10 | `qr_codes` | Permanent QR Code instances | **Implemented** (03; template columns frozen in 04) |
+| 11 | `manifestations` | Anonymous resident submissions | **Implemented** (04) |
+| 11a | `manifestation_attachments` | Resident photos/videos (private bucket) | **Implemented** (04) |
+| 12 | `private.public_submission_attempts` | Rate-limit ledger (service-role only) | **Implemented** (04) |
+| 12a | `private.public_upload_slots`, `private.public_form_settings`, `private.public_form_secret` | Upload slots, configurable limits, hashing pepper | **Implemented** (04) |
+| 13 | `coordinator_statuses` | Lookup: coordinator flow states | Planned (05) |
+| 14 | `supervisor_statuses` | Lookup: supervisor (encarregado) flow states | Planned (05) |
+| 15 | `occurrence_status_transitions` | Allowed transitions per flow and role | Planned (05) |
+| 16 | `occurrences` | Operational occurrence with two status flows | Planned (05) |
+| 17 | `occurrence_events` | Append-only domain history (incl. across reopen cycles) | Planned (05) |
+| 18 | `attachments` | Metadata of staff photos/videos in Storage | Planned (05) |
 | 19 | `notifications` | Internal per-user notifications | Planned (05) |
 | 20 | `push_subscriptions` | Web Push endpoints per user/device | Planned (05) |
 | 21 | `push_deliveries` | Outbox for push sending | Planned (05) |
 | 22 | `app_settings` | Administrative configuration (key/value) | Planned (06; earlier if needed) |
 
-Enums (implemented): `app_role ('admin','coordinator','supervisor')`, `condominium_scope ('all','assigned')`.
+Enums (implemented): `app_role ('admin','coordinator','supervisor')`, `condominium_scope ('all','assigned')`,
+`level_kind ('ground','floor','garage','leisure')` (Phase 04).
 Enum (**implemented** in Phase 03, values confirmed in Phase 01.1): `manifestation_category ('cleaning_reinforcement',
 'caretaking_attention', 'improvement_suggestion', 'compliment')`, labelled respectively SOLICITAR REFORÇO NA
 LIMPEZA, SOLICITAR ATENÇÃO NA ZELADORIA, SUGERIR UMA MELHORIA, REGISTRAR UM ELOGIO (BR-35). An enum is
-appropriate here because the four categories are fixed by the owner and are not editable by templates.
+appropriate here because the four categories are fixed by the owner and are not editable.
 `public.manifestation_categories()` returns code, fixed label and order (readable by staff).
 
 ```mermaid
@@ -49,14 +52,13 @@ erDiagram
     profiles ||--o{ user_condominiums : assigned
     condominiums ||--o{ user_condominiums : ""
     condominiums ||--o{ environments : ""
-    qr_templates ||--o{ qr_template_versions : ""
-    qr_templates ||--o{ qr_template_environments : "linked to"
-    environments ||--o{ qr_template_environments : ""
-    qr_template_environments ||--o{ qr_codes : "template must be linked"
+    condominiums ||--o{ condominium_levels : "structure"
+    condominium_levels |o--o{ environments : "optional level"
     environments ||--o{ qr_codes : identifies
-    qr_template_versions ||--o{ qr_codes : "pinned version"
+    qr_templates |o--o{ qr_codes : "historical only (retired)"
     qr_codes ||--o{ manifestations : ""
-    manifestations ||--|| occurrences : creates
+    manifestations ||--o{ manifestation_attachments : ""
+    manifestations ||--|| occurrences : "creates (Phase 05)"
     occurrences ||--o{ occurrence_events : history
     occurrences ||--o{ attachments : ""
     occurrences ||--o{ notifications : ""
@@ -161,11 +163,47 @@ BEFORE UPDATE/DELETE/TRUNCATE triggers raise for everyone; rows written only by
 
 ---
 
-## 5–6. `towers`, `floors` — Not modelled
+## 5. `towers` — Not modelled
 
-The owner chose a two-level hierarchy, **Condominium → Environment** (Phase 03, BR-57). Where a
-place is inside a tower or on a floor, that is written in `environments.location` (free text).
-Adding towers/floors later would be an additive migration (nullable FKs on `environments`).
+Towers are not modelled (Phase 03, BR-57). A tower can be written in `environments.location`.
+
+## 6. `condominium_levels` — **Implemented** (`20261206100100`)
+
+**Purpose**: the building structure (A2; BR-67..BR-70). See
+[CONDOMINIUM_MANAGEMENT.md § 2](CONDOMINIUM_MANAGEMENT.md#2-building-structure).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid **PK** | Kept across reorders, so environments stay linked. |
+| `condominium_id` | uuid not null FK → `condominiums` `on delete restrict` | Immutable (guard trigger). |
+| `kind` | `level_kind` not null | Immutable. |
+| `name` | text null | Leisure areas only (1–60 characters, check `(kind = 'leisure') = (name is not null)`). |
+| `position` | integer null | 0 = TÉRREO (check), > 0 above, < 0 below. NULL once archived. Unique per condominium (deferrable). |
+| `is_active`, `archived_at` | | Removed levels are archived, never deleted. |
+| `created_at`, `updated_at`, `created_by` | | |
+
+**Constraints and indexes**
+- unique `(condominium_id) where kind = 'ground'` (exactly one TÉRREO);
+- unique `(condominium_id, id)` (target of the environment composite FK).
+
+**Triggers**
+- `condominiums_create_ground`: inserts TÉRREO for every new condominium;
+- the guard trigger (kind and condominium immutable; TÉRREO cannot be archived);
+- a deferred structure validation at commit (floors above TÉRREO, no garage above a floor);
+- audit.
+
+**Writes** only through `admin_create_condominium(name, address, levels)` and
+`admin_save_condominium_structure(condominium_id, levels)`. Both are admin-only, take the levels
+top → bottom, rewrite every position atomically and re-validate every rule. A level with active
+environments cannot be archived (`23503`).
+
+**View** `condominium_level_labels` (`security_invoker`): active levels with `number` computed
+from the position:
+- floors 1, 2… upward;
+- garages 1, 2… above TÉRREO and -1, -2… below;
+- NULL for TÉRREO and leisure areas.
+
+**Access**: SELECT with condominium access; no client writes.
 
 ## 7. `environments` — **Implemented** (`20261205100100`)
 
@@ -177,7 +215,8 @@ Adding towers/floors later would be an additive migration (nullable FKs on `envi
 | `condominium_id` | uuid not null FK → `condominiums` `on delete restrict` | Immutable (`environments_guard`). |
 | `name` | text not null | 1–120 chars; free text; unique per condominium on `lower(btrim(name))`. |
 | `location` | text null | ≤ 200 chars, e.g. "Torre B, térreo". |
-| `resident_guidance` | text null | ≤ 2,000 chars; environment-specific guidance shown with the template texts (Phase 04 form). Not versioned. |
+| `resident_guidance` | text null | ≤ 2,000 chars; environment-specific guidance shown on the public form. |
+| `level_id` | uuid null | Phase 04: optional level, composite FK `(condominium_id, level_id)` → `condominium_levels`; must be active (trigger). NULL = "Todo o condomínio". |
 | `sort_order` | integer not null default 0 | Manual order in the admin list. |
 | `is_active`, `archived_at` | | Check `is_active = (archived_at is null)`. |
 | `created_at`, `updated_at`, `created_by` | | |
@@ -188,7 +227,12 @@ condominium; `(condominium_id, sort_order, name)`.
 condominium), `environments_set_updated_at`, `environments_audit`.
 **Access**: SELECT with condominium access; INSERT/UPDATE admin (column grants). No DELETE.
 
-## 8. `qr_templates` — **Implemented** (`20261205100200`)
+## 8. `qr_templates` — **Retired in Phase 04** (`20261205100200`; read-only since `20261206100000`)
+
+> Phase 04 removed template management: `admin_create_template`, `admin_save_template_version`
+> and `admin_set_qr_code_template` are revoked from `authenticated`; UPDATE on `qr_templates` and
+> INSERT/DELETE on `qr_template_environments` are revoked and their policies dropped. Rows are
+> kept as history (admin SELECT). Sections 8–9a describe the Phase 03 design.
 
 `id` uuid PK · `name` text 1–120 (unique on `lower(btrim(name))`) · `description` ≤ 500 ·
 `current_version_id` (composite FK `(id, current_version_id)` → `qr_template_versions(template_id, id)`,
@@ -197,7 +241,7 @@ Templates are global (not per condominium) so they can be reused everywhere (BR-
 **Access**: SELECT/UPDATE (name, description, archive) admin only. Created only through
 `admin_create_template(name, description, definition)`, which also writes version 1.
 
-## 9. `qr_template_versions` — **Implemented** (`20261205100200`)
+## 9. `qr_template_versions` — **Retired in Phase 04** (history)
 
 `id` uuid PK · `template_id` FK · `version_number` int > 0 (unique per template) · `definition`
 jsonb (checked by `private.validate_template_definition`: `schema_version` 1 and only the fixed
@@ -209,7 +253,7 @@ Unique `(template_id, id)`. **Insert-only**: `qr_template_versions_immutable` re
 apply_mode)` — refuses identical content, and refuses a missing `apply_mode` when QR Codes use the
 template (BR-10).
 
-## 9a. `qr_template_environments` — **Implemented** (`20261205100200`)
+## 9a. `qr_template_environments` — **Retired in Phase 04** (history)
 
 `template_id` · `environment_id` · `condominium_id` (copied from the environment by trigger) ·
 `created_at`, `created_by`. PK `(template_id, environment_id)`; composite FK
@@ -225,7 +269,7 @@ uses the link. Audited.
 | `id` uuid PK | Internal. |
 | `public_token` text unique | 22 URL-safe characters (122 random bits, UUIDv4-based) from `private.new_qr_token()`; immutable; never reused. |
 | `condominium_id`, `environment_id` | Copied from the environment by trigger; immutable (BR-08, BR-59). |
-| `template_id`, `template_version_id` | Changeable by admin via `admin_set_qr_code_template` or the apply-to-all mode. |
+| `template_id`, `template_version_id` | **Historical only** (nullable since Phase 04). New QR Codes get NULL (guard trigger); existing values can no longer change. |
 | `label` | ≤ 120 chars, optional (e.g. "Porta norte"). |
 | `is_active`, `deactivated_at`, `deactivation_reason` (≤ 500) | Check `is_active = (deactivated_at is null)`. |
 | `created_at`, `updated_at`, `created_by` | |
@@ -233,41 +277,68 @@ uses the link. Audited.
 **FKs**: `(condominium_id, environment_id)` → `environments`; `(template_id, environment_id)` →
 `qr_template_environments` (a QR Code may only use a template linked to its environment, BR-58);
 `(template_id, template_version_id)` → `qr_template_versions`. All `on delete restrict`.
-**Triggers**: `qr_codes_guard` (identity immutable; new codes only in active
-condominium/environment with active template; defaults to the template's current version),
+**Triggers**: `qr_codes_guard` (identity immutable; historical template reference frozen; new codes only in an active
+condominium/environment, with no template),
 `qr_codes_set_updated_at`, `qr_codes_audit`.
 **Indexes**: unique `public_token`; `(condominium_id, created_at desc)`; `(environment_id)`; `(template_id)`.
-**Access**: SELECT/INSERT/UPDATE (label, deactivation) admin only; no DELETE; never readable by
-`anon` (the Phase 04 public form will resolve tokens in an Edge Function).
+**Access**: SELECT admin; INSERT (environment_id, label, created_by) and UPDATE (label, deactivation) admin only;
+no DELETE; never readable by `anon` (the public form resolves tokens in the `public-form` Edge Function).
 
-## 11. `manifestations` — Planned (Phase 04)
+## 11. `manifestations` — **Implemented** (`20261206100200`)
 
 **Purpose**: what the resident submitted, kept verbatim (anonymous, BR-07).
-`id` uuid PK · `protocol` text **unique** not null (generated server-side per submission, BR-38;
-format OPEN, Q-P3; never derived from internal ids) · `condominium_id` · `environment_id` ·
-`qr_code_id` (all three derived from the QR token, BR-34) · `template_version_id` (version shown to
-the resident, BR-24) · `category` `manifestation_category` not null (BR-35) · `observation` text
-null (optional, BR-36; server-side length limit, proposed 2,000 characters) · `submitted_at` timestamptz.
-**No** name, telephone, apartment, IP address, user agent or other identity columns (BR-07).
-Inserted only by a SECURITY DEFINER function called from `submit-manifestation`. Immutable after insert.
-Composite FKs to `environments` and `qr_codes` on `condominium_id`.
-Indexes: unique `protocol`; `(condominium_id, submitted_at desc)`; `(condominium_id, category)`; `(qr_code_id)`.
-Access: SELECT staff with condominium access; no client writes. Any resident status lookup by
-protocol (Q-P3) would go through an Edge Function, never through table access.
-Optional photo/video (BR-37): stored as an `attachments` row with `source = 'resident'`.
 
-## 12. `public_submission_attempts` — Planned (Phase 04)
+| Column | Notes |
+|---|---|
+| `id` uuid PK | |
+| `protocol` text unique | `ZP-YYMM-XXXXXX` (check `^ZP-[0-9]{4}-[2-9A-HJ-NP-Z]{6}$`), random, generated by `private.new_protocol()` (BR-38). |
+| `condominium_id`, `environment_id`, `qr_code_id`, `level_id` | Derived from the QR token by the server (BR-34). Composite FKs to `environments` and `condominium_levels`; FK to `qr_codes`. All `on delete restrict`. |
+| `environment_name`, `level_kind`, `level_number`, `level_name` | Snapshot of what the resident saw (BR-24). |
+| `category` | `manifestation_category` (BR-35). |
+| `observation` | text null, 1–5000 characters (the configurable limit, default 2000, is applied by the submit function). |
+| `submission_key` uuid unique | Random per form instance; makes retries idempotent. |
+| `submitted_at` | timestamptz. |
 
-**Purpose**: rate limiting and abuse detection without identifying residents.
-`id` bigint identity PK · `qr_code_id` null · `fingerprint_hash` text (HMAC-SHA256 of IP with
-`IP_HASH_SECRET`) · `outcome` (`accepted` | `rate_limited` | `invalid` | `captcha_failed`) ·
-`created_at`.
-Indexes: `(fingerprint_hash, created_at)`, `(qr_code_id, created_at)`.
-Retention: purge after a short window (proposed 30 days, OPEN) via scheduled job.
-Access: **service role only** (RLS enabled with no policies; no grants to `anon`/`authenticated`).
-Admin aggregate views may be added later.
+There are **no** name, telephone, apartment, IP address, user agent or other identity columns
+(BR-07).
 
-## 13–15. Status lookups and transitions — Planned (Phase 04)
+- **Writes:** inserted only by `public_form_submit` (security definer, `service_role` only), called
+  by the `public-form` Edge Function.
+- **Immutable:** a trigger rejects UPDATE and DELETE.
+- **Audited.**
+- **Indexes:** `(condominium_id, submitted_at desc)`, `(condominium_id, category)`,
+  `(qr_code_id, submitted_at desc)`.
+- **Access:** SELECT staff with condominium access (RLS). No client writes. No protocol lookup.
+
+## 11a. `manifestation_attachments` — **Implemented** (`20261206100200`)
+
+| Column | Notes |
+|---|---|
+| `id` | uuid PK |
+| `manifestation_id`, `condominium_id` | Composite FK → `manifestations (condominium_id, id)` |
+| `kind` | `photo` or `video` |
+| `mime_type` | |
+| `size_bytes` | The real size, measured by the server |
+| `storage_path` | Unique; in the private bucket `manifestation-attachments` |
+| `created_at` | |
+
+Immutable (trigger) and audited. SELECT staff with condominium access. File downloads are not
+available yet: the bucket has no `storage.objects` policy; staff viewing comes in Phase 05.
+
+## 12. Private technical tables — **Implemented** (`20261206100200`)
+
+All tables live in schema `private`. Grants are revoked from `public`, `anon` and
+`authenticated`. They are reached only through `public.public_form_*` functions, which only
+`service_role` can execute.
+
+| Table | Purpose |
+|---|---|
+| `public_form_settings` | One row of configurable limits:<br>• `max_photos` 5, `max_photo_bytes` 10 MB<br>• `max_videos` 1, `max_video_bytes` 100 MB, `max_video_seconds` 120<br>• `max_observation_chars` 2000<br>• `upload_slot_hours` 24<br>• rate limits: `resolve_per_ip_per_minute` 60, `upload_per_ip_per_10min` 30, `submit_per_ip_per_10min` 5, `submit_per_ip_per_day` 30, `submit_per_qr_per_10min` 30<br>Change with SQL until an admin screen exists. |
+| `public_form_secret` | Random pepper for hashing client addresses (never leaves the database). |
+| `public_upload_slots` | One signed-upload slot per file: QR Code, kind, MIME type, declared size, storage path, `used_at`. Unused slots older than `upload_slot_hours` are removed with their files by the Edge Function. |
+| `public_submission_attempts` | Rate-limit ledger: `fingerprint` (HMAC-SHA256 of the address with the pepper), `action` (`resolve` / `upload` / `submit`), `created_at`. No QR Code or manifestation link. Purged after 2 days. |
+
+## 13–15. Status lookups and transitions — Planned (Phase 05)
 
 `coordinator_statuses` / `supervisor_statuses`: `code` text PK · `label` text (pt-BR, displayed
 exactly) · `sort_order` · `is_initial` bool · `is_final` bool · plus
@@ -286,7 +357,7 @@ confirmed transitions, plus the reopen transition supervisor `completed → in_e
 only, BR-30/BR-32). Rows that depend on Q-P13/Q-P16 are added once those questions are answered.
 Access: SELECT staff; changed by migration only (statuses are confirmed product rules, not admin configuration).
 
-## 16. `occurrences` — Planned (Phase 04)
+## 16. `occurrences` — Planned (Phase 05)
 
 `id` uuid PK · `number` bigint identity (display "ZP-000123"; per-condominium numbering is OPEN) ·
 `condominium_id` · `environment_id` · `qr_code_id` · `manifestation_id` **unique** (1:1 unless
@@ -308,7 +379,7 @@ Access: SELECT staff with condominium access. **No direct UPDATE grant**: change
 `reopen_occurrence(occurrence_id, reason)` (coordinator, BR-32) (SECURITY DEFINER; check role, scope, transition table,
 expected current status for optimistic concurrency; write `occurrence_events`).
 
-## 17. `occurrence_events` — Planned (Phase 04)
+## 17. `occurrence_events` — Planned (Phase 05)
 
 **Purpose**: append-only domain history visible to staff (BR-14, BR-15). Every action records the
 responsible user and timestamp (BR-42).
@@ -320,7 +391,7 @@ snapshot · `note` text null · `created_at`.
 Immutable (same trigger pattern as `audit_log`). Indexes: `(occurrence_id, id)`, `(condominium_id, created_at desc)`.
 Access: SELECT staff with condominium access; inserted only by workflow functions.
 
-## 18. `attachments` — Planned (Phase 04)
+## 18. `attachments` — Planned (Phase 05; resident attachments are `manifestation_attachments`, § 11a)
 
 `id` uuid PK · `condominium_id` · `occurrence_id` · `manifestation_id` null · `occurrence_event_id` null ·
 `source` (`resident` | `staff`) · `uploaded_by` uuid null · `bucket` · `object_path` unique ·

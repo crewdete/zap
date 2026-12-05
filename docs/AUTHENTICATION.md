@@ -94,7 +94,7 @@ are listed in [STAFF_ADMINISTRATION.md § 3](STAFF_ADMINISTRATION.md#3-effective
 | Use a suspended account's, or a revoked session's, still-valid JWT | `private.effective_user_id()` (status + `auth.sessions` check) | pgTAP, E2E (REST + refresh + sign-in) |
 | Change own role / scope / status / assignments — **admins included** | `profiles_guard_update` (BR-55) | pgTAP, E2E (UI + REST) |
 | Call `admin-users` or staff RPCs | `is_admin()` re-checked in the database | pgTAP, E2E |
-| Create environments, templates, QR Codes; read QR Codes | RLS (admin only) | pgTAP, E2E (REST) |
+| Create environments, building levels, QR Codes; read QR Codes (templates retired in Phase 04) | RLS and admin RPCs (admin only) | pgTAP, E2E (REST) |
 | Forge `role` in JWT `user_metadata` | roles are read from `profiles`, never from claims | E2E |
 
 ## 6. First administrator provisioning

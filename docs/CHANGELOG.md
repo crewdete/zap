@@ -3,9 +3,99 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 04] — 2026-12-05 — Phase 03 corrections & public resident QR form
+
+Awaiting owner approval. Phase 05 not started. No deployment, no production domain and no
+production QR Codes.
+
+### Added
+
+**Migrations** (additive and non-destructive: no table, column or row dropped):
+- `20261206100000_fixed_form_and_staff_scope.sql`:
+  - templates retired: RPCs and writes revoked, `qr_codes.template_*` made nullable, then frozen,
+    and set to NULL for new QR Codes;
+  - TODOS scope for supervisors;
+  - `check_staff_assignments` makes TODOS and individual assignments mutually exclusive.
+- `20261206100100_condominium_structure.sql`:
+  - `level_kind` enum, `condominium_levels` (TÉRREO created automatically), the
+    `condominium_level_labels` view;
+  - `admin_create_condominium` and `admin_save_condominium_structure`;
+  - `environments.level_id`.
+- `20261206100200_public_form.sql`:
+  - `manifestations` and `manifestation_attachments` (immutable, audited, read with
+    condominium access);
+  - private bucket `manifestation-attachments`;
+  - private settings, pepper, upload slots and rate-limit ledger;
+  - `public_form_*` functions (`service_role` only);
+  - protocol generator `ZP-YYMM-XXXXXX`.
+
+**Edge Function** `public-form` (resolve / upload / submit), with `_shared/fileSignature.ts` for
+content checks. `verify_jwt = false` in `supabase/config.jsonc`.
+
+**Public form** (`web/src/public/`): the `/q/<token>` route is lazy-loaded without supabase-js.
+- Header with place and anonymity note; environment-aware guidance.
+- Four fixed categories, observation, photos and video with progress, retry and remove.
+- Confirmation screen with protocol.
+- pt-BR, en and es.
+
+**Admin UI:**
+- `StructureEditor` (mouse, touch and keyboard drag; insertion indicator; refused invalid drops).
+- Two-step "Novo condomínio" wizard and an "Estrutura" tab.
+- Level select and chip for environments.
+- TODOS option for both operational roles.
+- "Abrir formulário" link on QR Codes.
+
+**Tests:**
+- pgTAP `03_phase04.test.sql` (74 assertions);
+- unit tests `structure.test.ts` and `public.test.ts`;
+- E2E `phase04.spec.ts` (10 tests);
+- screenshot spec `screenshots-phase04.spec.ts`;
+- real media fixtures in `web/e2e/assets/` (generated with ffmpeg).
+
+**Screenshots:** `docs/screenshots/phase-04/` (29 images).
+
+### Changed
+
+**Templates removed from the interface:**
+- `TemplatesPage`, `TemplateEditorPage`, `templateDefinition.ts`, the navigation item and the
+  per-QR template and version controls;
+- template i18n keys.
+
+The fixed categories now live in `web/src/lib/categories.ts`.
+
+**`web/e2e/admin.spec.ts`:**
+- the template tests were replaced by fixed-form and template-retirement tests;
+- the environments test uses levels;
+- the condominium test uses the wizard.
+
+**pgTAP:** `02_management.test.sql` template-versioning assertions were replaced by
+template-retirement assertions.
+
+**`web/e2e/seed-local.mjs`:** profiles with individual assignments are written inactive, then
+activated (required by BR-62).
+
+**Structure editor fix found by the E2E tests:** the "invalid placement" message moved below the
+list (sticky). Shown above the list, it shifted the cards under the pointer during a drag.
+
+**CI:** Storage is no longer excluded; `phase04.spec.ts` runs.
+
+**Docs:**
+- `QR_CODE_SYSTEM.md` and `CONDOMINIUM_MANAGEMENT.md` rewritten;
+- `BUSINESS_RULES.md`: BR-02/05/06/07/19/21/23/24/25/34..38/57/59 updated; BR-09/10/26/58
+  retired; BR-62..BR-70 added;
+- `PERMISSIONS_MATRIX.md`, `DATABASE_SCHEMA.md`, `PRODUCT_SPECIFICATION.md` (Q-P3, Q-P9, Q-P11,
+  Q-P17 and Q-P20 resolved), `STAFF_ADMINISTRATION.md`, `TECHNICAL_ARCHITECTURE.md`,
+  `DEVELOPMENT_ROADMAP.md` (Phase 04 scope; new deployment decision D-04);
+- `TEMPLATE_VERSIONING.md` marked historical.
+
+### Removed
+
+`web/e2e/screenshots-phase03.spec.ts`: it captured the retired template screens. The Phase 03
+images stay in `docs/screenshots/phase-03/` as history.
+
 ## [Phase 03] — 2026-12-04 — Condominium management, environments, staff, permissions & QR Code administration
 
-Awaiting owner approval; Phase 04 not started.
+Approved; corrected in Phase 04.
 
 ### Added
 

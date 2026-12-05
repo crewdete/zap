@@ -29,7 +29,7 @@ occurrence, with a full audit trail.
 
 | Side | Who | Access | Status |
 |---|---|---|---|
-| **ADMIN** | Zap Pro administrators (ADM) | Authenticated; complete administrative control over every condominium, user, QR Code, template and configuration. | [CONFIRMED] |
+| **ADMIN** | Zap Pro administrators (ADM) | Authenticated; complete administrative control over every condominium, user, QR Code and configuration. | [CONFIRMED] |
 | **USERS** | Field supervisors (*encarregados*) and coordinators (*coordenadores*) | Authenticated; operational work restricted by condominium permissions. | [CONFIRMED] |
 | **CLIENT** | Condominium residents | **Anonymous**, through public QR Code forms. No account, no login. | [CONFIRMED] |
 
@@ -43,9 +43,10 @@ occurrence, with a full audit trail.
 | Field supervisor / `supervisor` | Encarregado | Assumes and executes the work on site. |
 | Resident | Morador / cliente | Anonymous person submitting a manifestation. |
 | Condominium | Condomínio | Tenant boundary: every operational record belongs to exactly one. |
-| Tower / Floor | Torre / Andar | Optional location hierarchy inside a condominium. |
+| Building level | Nível (TÉRREO, andar, garagem, área de lazer) | A card of the condominium's building structure (Phase 04). An environment may sit on one level. A level is not an environment. |
+| Tower | Torre | Not modelled; free-text environment location instead. |
 | Environment | Ambiente | A concrete place (e.g. "Lobby", "Pool", "Garage B2") identified by a permanent QR Code. |
-| QR Code template | Modelo de QR Code | Reusable definition of the public form shown when a QR Code is scanned. |
+| Fixed form | Formulário fixo | The single public form every QR Code opens (Phase 04). QR Code templates existed in Phase 03 and are retired; their history is kept read-only. |
 | Manifestation | Manifestação | What a resident submits through the public form. |
 | Protocol | Protocolo | Identifier generated for each submission and shown to the resident. |
 | Occurrence | Ocorrência | The internal operational record created from a manifestation, worked on by staff. |
@@ -73,6 +74,20 @@ occurrence, with a full audit trail.
 - A **protocol** is generated for each submission.
 - The form is **mobile-first**.
 - Residents never receive access to internal application data.
+- **Every QR Code opens the same fixed form** (Phase 04, A1). It identifies the condominium,
+  environment and building level, says it is a public form for suggestions, compliments and
+  requests, and tells residents that the team cannot know who sent the message (owner decision:
+  the note does not mention that the place of submission is known).
+
+**Implemented in Phase 04** ([QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md)):
+- `/q/<token>` public form: anonymous, mobile-first, available in pt-BR, en and es.
+- Attachments: up to 5 photos (≤ 10 MB) and 1 video (≤ 100 MB, ≤ 120 s), configurable, stored
+  privately, with content checks.
+- Protocol `ZP-YYMM-XXXXXX` on a confirmation screen. There is **no protocol lookup**.
+- Rate limits and duplicate protection.
+
+Not yet implemented: what happens after a submission (occurrences, workflows, dashboards and
+notifications: Phases 05/06).
 
 ### 3.2 Recommendations **[RECOMMENDED]**
 
@@ -87,7 +102,8 @@ occurrence, with a full audit trail.
 ## 4. USERS side — field supervisors and coordinators
 
 **[CONFIRMED]**
-- Field supervisors see only condominiums assigned to them.
+- Field supervisors see the condominiums assigned to them, or all condominiums when given
+  **TODOS** (owner decision, Phase 04), exactly like a general coordinator.
 - Coordinators see all condominiums by default; a coordinator may instead be restricted to
   specific condominiums. A coordinator with "All condominiums" is a *general coordinator* and
   automatically gains access to condominiums created later.
@@ -119,10 +135,9 @@ Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycl
 
 **[CONFIRMED]** Complete administrative control, which includes at least:
 - Users: create, edit, deactivate, and assign role and condominium permissions.
-- Condominiums and their towers, floors and environments.
-- QR Code templates, template versions and QR Code instances. When a template changes, the admin
-  chooses whether the change applies to **all existing linked QR Codes** or **only to newly created
-  QR Codes**.
+- Condominiums, their building structure (TÉRREO, floors, garages, leisure areas) and environments.
+- QR Code instances. *(Phase 03 also had QR Code templates with versioning; Phase 04 replaced
+  them with one fixed form. The template history is kept read-only.)*
 - Administrative configuration.
 - Access to all condominiums and to the audit history.
 
@@ -137,13 +152,21 @@ Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycl
 - Staff: invitation by e-mail (the person sets their own password), edit, role, scope ("Todos"
   for coordinators), assignments, suspension (temporary, with reason), deactivation, reactivation,
   end sessions, resend access e-mail. Immediate revocation. Nobody changes their own access.
-- QR templates: fixed set of texts, the four fixed categories shown read-only, linked to
-  environments, versioned, explicit "apply to all existing / only new QR Codes" choice.
-- QR Codes: permanent tokens per environment, template + version shown in the list, PNG/SVG
-  label (marked TESTE), native sharing with fallbacks, deactivation with reason.
+- QR templates (retired in Phase 04): fixed set of texts, versioned, with an explicit "apply to
+  all existing / only new QR Codes" choice.
+- QR Codes: permanent tokens per environment, PNG/SVG label (marked TESTE), native sharing with
+  fallbacks, deactivation with reason.
+
+**Corrected or added in Phase 04:**
+- Templates removed from the interface (one fixed form).
+- Building-structure editor in the creation wizard and in a new "Estrutura" tab.
+- Optional level per environment.
+- TODOS for encarregados as well as coordinators, mutually exclusive with individual
+  assignments.
+- "Abrir formulário" link on each QR Code.
 
 **Not yet implemented**: administrative configuration (`app_settings`), audit-log viewer (the
-log itself is recorded), the public form and everything after it.
+log itself is recorded), and everything after a submission (Phases 05/06).
 
 ## 6. Notifications **[CONFIRMED — approved in Phase 01.1, not implemented]**
 
@@ -224,8 +247,12 @@ partly answered question stays open with its remaining scope narrowed.
 | Q-P1 | Interface language(s). | Three languages: Português (pt-BR, default for first-time users), English and Español, selectable as "Português / English / Español"; preference persisted per user and independent between users; dates and numbers formatted per language; product name not translated (Phase 02). See [I18N.md](I18N.md), BR-51, BR-52. |
 | Q-P2 | Form fields; attachments from residents? | Four fixed categories, optional observation text, optional photo or video, anonymous, no mandatory name/telephone/apartment, automatic condominium/environment identification, protocol per submission, mobile-first (§ 3.1; Phase 01.1). |
 | Q-P4 | Status names and transitions; who may reopen. | Supervisor flow NOTIFICADO → ASSUMIDO → EXECUÇÃO → CONCLUÍDO; coordinator flow NOTIFICADO → CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA. CIENTE required before EXECUÇÃO; closure requires CONCLUÍDO + CONCLUSÃO VALIDADA; the coordinator reopens, returning the supervisor flow to EXECUÇÃO (§ 4; Phase 01.1). Residual details are Q-P13 and Q-P16. |
-| Q-P15 | What may a QR Code template customize? | Texts only: title, introduction, instructions, guidance and examples, observation label and help, attachment instructions, confirmation message. The four categories, the optional observation and the optional photo/video are fixed (Phase 03, [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md)). Environment-specific guidance lives on the environment (owner decision, Phase 03). |
-| Q-P17 | Location hierarchy depth. | Condominium → Environment only; towers/floors not modelled (owner decision, Phase 03, BR-57). |
+| Q-P15 | What may a QR Code template customize? | **Superseded in Phase 04:** templates retired, every QR Code opens one fixed form (BR-63); environment guidance remains. Phase 03 answer, kept for history: texts only: title, introduction, instructions, guidance and examples, observation label and help, attachment instructions, confirmation message. The four categories, the optional observation and the optional photo/video are fixed (Phase 03, [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md)). Environment-specific guidance lives on the environment (owner decision, Phase 03). |
+| Q-P17 | Location hierarchy depth. | Condominium → Environment, towers not modelled (Phase 03, BR-57). Since Phase 04 there is a building structure (TÉRREO, floors, garages "Garagem ±N", named leisure areas), and an environment may sit on one level (owner decisions, BR-67..BR-70). |
+| Q-P3 | Protocol format; status lookup. | Format `ZP-YYMM-XXXXXX`, random (owner decision, Phase 04). No protocol lookup (Phase 04 requirement). |
+| Q-P9 | Show the condominium name on the public form? | Yes: condominium + environment (+ level) in the header (owner decision, Phase 04). |
+| Q-P11 | Attachment limits. | Owner: "Up to 5 photos - larger videos." Applied: 5 photos ≤ 10 MB, 1 video ≤ 100 MB / ≤ 120 s (browser-checked duration), all configurable (Phase 04, BR-64). **Retention** remains open (Phase 06). |
+| Q-P20 | May an encarregado have TODOS? | Yes, exactly like a coordinator, including future condominiums (owner decision, Phase 04, BR-02, BR-62). |
 | Q-P18 | Suspension vs deactivation of staff. | Suspension = temporary block with reason, assignments kept; deactivation = left the company; both reversible and both revoke access immediately (owner decision, Phase 03, BR-53). |
 | Q-P19 | How staff accounts are created. | Invitation e-mail; the person sets their own password; ADM never sees a password (owner decision, Phase 03, BR-60). |
 | Q-P10 | Production domain for QR Code URLs. | **Deliberately deferred** to the final deployment phase (Phase 06), before production QR Codes are generated and distributed. No production QR Code, printed material or permanent URL may be assumed before then (Phase 01.1). Tracked as deployment decision **D-01** in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
@@ -234,13 +261,11 @@ partly answered question stays open with its remaining scope narrowed.
 
 | ID | Question | Impact |
 |---|---|---|
-| Q-P3 | A protocol is generated and shown (confirmed). Can the resident use it later to check the status of their manifestation? | If yes: a public lookup endpoint and an unguessable protocol format. Protocol display format is also open. |
 | Q-P5 | When a field supervisor registers ASSUMIDO, does the occurrence become exclusively theirs? Can other supervisors assigned to the condominium still act on it? | Occurrence ownership column, permissions, notification targeting. |
 | Q-P6 | Can several manifestations be merged into one occurrence (duplicates)? | `occurrences` ↔ `manifestations` cardinality (currently designed 1:1). |
 | Q-P7 | Push goes to admins and staff, for new manifestations and *relevant* status changes, respecting permissions (confirmed). Which status changes are relevant for which role? | Notification fan-out table in [NOTIFICATION_SYSTEM.md § 2](NOTIFICATION_SYSTEM.md#2-event--recipient-rules). |
 | Q-P8 | Can spam/invalid manifestations be discarded, and by whom? | Would add a cancellation outcome outside the two confirmed flows. |
-| Q-P9 | May the public form show the condominium name, or only the environment name? | Public data exposure. |
-| Q-P11 | Maximum photo/video size and duration; number of attachments per submission (requirement wording is singular: "a photo or video"); media retention period. | Storage limits and cost. |
+| Q-P11b | Retention period of attachments and manifestations. | Storage cost, LGPD (Phase 06). |
 | Q-P12 | Should staff see the names of other staff members (e.g. who registered CIENTE)? Actions are recorded with the responsible user; this concerns who can *read* those names. | `profiles` read policy; event name snapshots. |
 | Q-P13 | Coordinator flow on reopen: when the supervisor flow returns to EXECUÇÃO, which state does the coordinator flow return to (e.g. MONITORAMENTO)? Can a coordinator reopen before or only after closure? | Reopen transition definition. |
 | Q-P14 | Do all four categories, including REGISTRAR UM ELOGIO and SUGERIR UMA MELHORIA, create an operational occurrence that follows both status flows? | Occurrence creation rules, dashboards, notifications. |

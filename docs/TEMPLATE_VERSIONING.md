@@ -1,4 +1,16 @@
-# Zap Pro Connect — QR Form Templates & Versioning
+# Zap Pro Connect — QR Form Templates & Versioning (RETIRED in Phase 04)
+
+> **Historical document.** Phase 04 (correction A1) replaced templates with **one fixed resident
+> form** for every QR Code ([QR_CODE_SYSTEM.md § 3](QR_CODE_SYSTEM.md)).
+>
+> What was removed: the template screens, navigation and per-QR template selection. The template
+> RPCs and writes are revoked for every API role (`20261206100000_fixed_form_and_staff_scope.sql`).
+>
+> What was kept: nothing was deleted. The tables `qr_templates`, `qr_template_versions` and
+> `qr_template_environments` remain as read-only history. QR Codes created in Phase 03 keep their
+> frozen `template_id` / `template_version_id`; new QR Codes have none.
+>
+> The text below describes the Phase 03 behaviour and no longer applies.
 
 > Status: **implemented in Phase 03** (administration). Rules: BR-09, BR-10, BR-26, BR-35, BR-58.
 > Migration: `20261205100200_qr_templates_and_codes.sql`. UI: `/admin/templates`,

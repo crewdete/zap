@@ -165,8 +165,7 @@ Route areas: `/q/:token` (public, no auth, no Supabase session), `/login`, `/adm
 | Function | Caller | Purpose | Phase |
 |---|---|---|---|
 | `admin-users` | Admin (JWT verified + `is_admin` re-checked in DB through the caller's own JWT, so the session check of BR-54 applies) | **Implemented in Phase 03**: `invite` (Auth invitation + `admin_create_staff_profile`, rolled back if the profile fails), `update_email`, `set_status` (DB status first, then Auth ban/unban), `resend_access_email`. Explicit input validation; redirect URL restricted to the configured site. | 03 |
-| `public-form` | Anonymous | Resolve QR token → minimal form payload (template version definition, environment display name and guidance). Rate-limited. | 04 (planned) |
-| `submit-manifestation` | Anonymous | Validate token, QR/environment/condominium active, payload against template version schema, rate limits, CAPTCHA; insert manifestation + occurrence + initial events atomically via a DB function; issue signed upload URLs for attachments if allowed. | 04 (planned) |
+| `public-form` | Anonymous (`verify_jwt = false`; public key only) | **Implemented in Phase 04**. One function for the whole flow: `GET ?token` resolves the form payload (condominium, environment, level, guidance, fixed categories, limits; no ids); `upload` validates and issues a single-use signed URL to the private bucket; `submit` checks idempotency, rate limits and the real file signature of every attachment, then stores the manifestation through `public_form_submit`. Safe error codes only. The planned `submit-manifestation` function was merged into it. Occurrence creation is Phase 05. CAPTCHA not added (not requested; rate limits instead). | 04 |
 | `dispatch-push` | Database (outbox) / scheduled | Send Web Push messages with VAPID, prune expired subscriptions. | 05 |
 
 Edge Functions that use the service-role/secret key must:
@@ -225,13 +224,13 @@ environment only, and refuses non-localhost URLs.
 | Concern | Control | Status |
 |---|---|---|
 | RLS everywhere | Every table in `public` has RLS enabled and explicit grants; `anon` gets nothing. Convention enforced by review and pgTAP tests. | Implemented for Phase 01 tables |
-| Condominium isolation | `private.can_access_condominium()`; composite FKs `(condominium_id, id)` on child tables so a child can never point at a parent of another condominium. | Implemented (composite FKs on environments, template links and QR Codes since Phase 03) |
+| Condominium isolation | `private.can_access_condominium()`; composite FKs `(condominium_id, id)` on child tables so a child can never point at a parent of another condominium. | Implemented (composite FKs on environments, template links and QR Codes since Phase 03; levels, manifestations and attachments since Phase 04) |
 | Admin privileges | `private.is_admin()` from DB, not JWT; privileged profile columns guarded by trigger; last-admin protection. | Implemented |
 | Coordinator / supervisor permissions | `condominium_scope` + `user_condominiums`; workflow RPCs check role per flow (BR-31). | Scope implemented; RPCs planned |
-| Anonymous submissions | Only via Edge Functions; DB function called with service role; strict payload schema & size limits. | Planned (Phase 04) |
-| Spam / abuse | Per-token and per-IP-fingerprint rate limits (HMAC-hashed IP, short retention), honeypot field, optional CAPTCHA (Cloudflare Turnstile recommended, OPEN), max attachment count/size, admin can deactivate a QR Code. | QR deactivation implemented (Phase 03); the rest planned (Phase 04) |
-| QR identifier security | Random 122-bit token, not derived from IDs; QR tables admin-only, never readable by `anon`; uniform error for unknown/inactive tokens in the public endpoint. See [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md). | Token + access implemented (Phase 03); public endpoint Phase 04 |
-| Secure file storage | Private buckets, path-scoped RLS, signed URLs, MIME/size limits. | Planned (Phase 04) |
+| Anonymous submissions | Only via the `public-form` Edge Function; DB functions executable by `service_role` only; strict payload validation and 16 KiB body limit. | Implemented (Phase 04) |
+| Spam / abuse | Per-token and per-IP-fingerprint rate limits (HMAC-hashed IP, short retention), honeypot field, optional CAPTCHA (Cloudflare Turnstile recommended, OPEN), max attachment count/size, admin can deactivate a QR Code. | Implemented in Phase 04: per-sender (HMAC-hashed address, 2-day retention) and per-QR rate limits, idempotent retries, attachment count/size limits, QR deactivation. Honeypot and CAPTCHA not implemented. |
+| QR identifier security | Random 122-bit token, not derived from IDs; QR tables admin-only, never readable by `anon`; uniform error for unknown/inactive tokens in the public endpoint. See [QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md). | Implemented (Phase 03 token and access; Phase 04 public endpoint) |
+| Secure file storage | Private bucket `manifestation-attachments` without storage policies, single-use signed upload URLs, MIME/size limits at bucket and server, file-signature checks. | Implemented for resident uploads (Phase 04); staff viewing via signed URLs in Phase 05 |
 | Audit integrity | Append-only `audit_log` (no UPDATE/DELETE/TRUNCATE for any API role incl. `service_role`; triggers block even the owner unless triggers are disabled by a superuser). Writes only via SECURITY DEFINER trigger. | Implemented & tested |
 | Session revocation | (1) inactive or suspended profile ⇒ all RLS helpers fail on the next request; (2) every helper also requires the JWT's `session_id` to exist in `auth.sessions`, and suspension/deactivation/"end sessions" delete the sessions — so a still-unexpired access token is useless (Phase 03, BR-54); (3) `admin-users` bans the Auth user (no new sign-in); (4) the app re-checks the profile on focus/visibility and every 60 s and signs the user out. | All implemented and tested (pgTAP + E2E) |
 | Secrets | Service-role/secret key only in Edge Functions; `.env*` ignored by git. | Implemented (`.gitignore`) |
@@ -305,8 +304,8 @@ exactly one of admin / coordinator / supervisor. If a user ever needs several ro
 `user_roles` table (migration path: copy `profiles.role`).
 
 **ADR-006 — Public traffic only through Edge Functions.** [RECOMMENDED] Instead of granting
-`anon` INSERT on tables with RLS, which cannot rate-limit, verify CAPTCHA or validate payloads
-against a template schema.
+`anon` INSERT on tables with RLS, which cannot rate-limit, verify CAPTCHA or validate payloads.
+*(Phase 04: implemented as the `public-form` function.)*
 
 **ADR-007 — Status lookup tables + transition table.** [RECOMMENDED] The status names of both
 flows are now **confirmed** (Phase 01.1, [BUSINESS_RULES.md § 4.2](BUSINESS_RULES.md#42-confirmed-status-model)).

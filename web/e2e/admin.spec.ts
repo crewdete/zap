@@ -15,7 +15,7 @@ import {
 } from './helpers';
 
 /**
- * Phase 03 validation: condominium / environment / staff / template / QR Code administration.
+ * Phase 03/04 validation: condominium / environment / staff / QR Code administration.
  * Runs against the real local Supabase stack (database, Auth, Edge Function, Mailpit).
  * Every permission is checked twice: through the UI and directly against PostgREST with the
  * user's own JWT. Records created here carry a per-run suffix and are clearly test data.
@@ -24,7 +24,7 @@ import {
 const RUN = Date.now().toString(36).slice(-5).toUpperCase();
 const MAILPIT = 'http://127.0.0.1:54324';
 
-/** One isolated test condominium (+ environment + template + QR) per describe block. */
+/** One isolated test condominium per test (TÉRREO is created with it). */
 async function svcSetup(suffix: string) {
   const svc = serviceClient();
   const adminId = await profileId(user('admin').email);
@@ -98,25 +98,30 @@ test.describe('condominium management', () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Condomínios' }).click();
     await expect(page).toHaveURL('/admin/condominiums');
 
-    // Required field validation.
+    // Required field validation (step 1 of the creation wizard).
+    const dialog = page.getByTestId('condominium-dialog');
     await page.getByRole('button', { name: 'Novo condomínio' }).click();
-    await page.getByTestId('condominium-dialog').getByRole('button', { name: 'Salvar' }).click();
-    await expect(page.getByTestId('condominium-dialog')).toContainText('Preencha este campo.');
+    await dialog.getByRole('button', { name: 'Continuar' }).click();
+    await expect(dialog).toContainText('Preencha este campo.');
 
     await page.locator('#condominium-name').fill(name);
     await page.locator('#condominium-address').fill('Av. de Teste, 10');
-    await page.getByTestId('condominium-dialog').getByRole('button', { name: 'Salvar' }).click();
+    await dialog.getByRole('button', { name: 'Continuar' }).click();
+    // Step 2: the building structure starts with TÉRREO only.
+    await expect(dialog.getByTestId('structure-card')).toHaveCount(1);
+    await dialog.getByRole('button', { name: 'Cadastrar condomínio' }).click();
     await expect(page.getByText(`Condomínio ${name} cadastrado.`)).toBeVisible();
     await expect(page.getByTestId('condominium-table')).toContainText(name);
 
-    // Duplicate (same name + address, different case/spacing) is refused by the database.
+    // Duplicate (same name + address, different case/spacing) is refused by the database;
+    // the wizard returns to step 1 with the message.
     await page.getByRole('button', { name: 'Novo condomínio' }).click();
     await page.locator('#condominium-name').fill(`  ${name.toUpperCase()} `);
     await page.locator('#condominium-address').fill('av. de teste, 10');
-    await page.getByTestId('condominium-dialog').getByRole('button', { name: 'Salvar' }).click();
-    await expect(page.getByTestId('condominium-dialog')).toContainText(
-      'Já existe um condomínio com este nome e endereço.',
-    );
+    await dialog.getByRole('button', { name: 'Continuar' }).click();
+    await dialog.getByRole('button', { name: 'Cadastrar condomínio' }).click();
+    await expect(dialog).toContainText('Já existe um condomínio com este nome e endereço.');
+    await expect(page.locator('#condominium-name')).toBeVisible();
     await page.getByTestId('condominium-dialog').getByRole('button', { name: 'Cancelar' }).click();
 
     // Edit keeps the same internal id.
@@ -186,24 +191,27 @@ test.describe('condominium management', () => {
 
 // ---------------------------------------------------------------------------------- environments
 test.describe('environments', () => {
-  test('custom names, guidance, order, linked templates, deactivation, isolation', async ({
+  test('custom names, guidance, building level, order, deactivation, isolation', async ({
     page,
   }) => {
     const { svc, condo } = await svcSetup('Ambientes');
     const token = await adminToken(page);
-    // A template to link (created through the admin RPC with the admin's own JWT).
-    const tplRes = await rpcAs(token, 'admin_create_template', {
-      p_name: `Template Ambientes ${RUN}`,
-      p_description: null,
-      p_definition: {
-        schema_version: 1,
-        title: 'Fale com a equipe',
-        observation_label: 'Observação',
-        confirmation_message: 'Obrigado!',
-      },
+    // Building structure: 1º ANDAR, TÉRREO (created with the condominium), GARAGEM -1.
+    const { data: ground } = await svc
+      .from('condominium_levels')
+      .select('id')
+      .eq('condominium_id', condo.id)
+      .eq('kind', 'ground')
+      .single();
+    const saved = await rpcAs(token, 'admin_save_condominium_structure', {
+      p_condominium_id: condo.id,
+      p_levels: [
+        { id: null, kind: 'floor' },
+        { id: ground!.id, kind: 'ground' },
+        { id: null, kind: 'garage' },
+      ],
     });
-    expect(tplRes.status).toBe(200);
-    const templateName = `Template Ambientes ${RUN}`;
+    expect(saved.status).toBe(204); // void function
 
     await page.goto(`/admin/condominiums/${condo.id}`);
     for (const [name, location] of [
@@ -218,14 +226,27 @@ test.describe('environments', () => {
         await page
           .locator('#environment-guidance')
           .fill('Informe a vaga ou a coluna mais próxima.');
-        await page.getByTestId('environment-dialog').getByText(templateName).click();
+        await page.locator('#environment-level').selectOption({ label: 'GARAGEM -1' });
+      }
+      if (name === 'Salão de festas') {
+        await page.locator('#environment-level').selectOption({ label: 'TÉRREO' });
       }
       await page.getByTestId('environment-dialog').getByRole('button', { name: 'Salvar' }).click();
       await expect(page.getByTestId('environment-dialog')).toHaveCount(0);
     }
     const items = page.getByTestId('environment-item');
     await expect(items).toHaveCount(3);
-    await expect(items.first()).toContainText(templateName);
+    await expect(items.getByTestId('environment-level')).toHaveText([
+      'GARAGEM -1',
+      'TÉRREO',
+      'Todo o condomínio',
+    ]);
+    const { data: stored } = await svc
+      .from('environments')
+      .select('name, level_id')
+      .eq('condominium_id', condo.id);
+    expect(stored!.find((e) => e.name === 'Academia')!.level_id).toBeNull();
+    expect(stored!.find((e) => e.name === 'Salão de festas')!.level_id).toBe(ground!.id);
 
     // Duplicate name in the same condominium is refused.
     await page.getByRole('button', { name: 'Novo ambiente' }).click();
@@ -556,9 +577,11 @@ test.describe('staff administration', () => {
   });
 });
 
-// ------------------------------------------------------------------------- templates and QR Codes
-test.describe('templates and QR Codes', () => {
-  test('fixed categories cannot be configured', async ({ page }) => {
+// -------------------------------------------------------------------- fixed form and QR Codes
+test.describe('fixed form and QR Codes', () => {
+  test('one fixed form: categories are fixed and template management is retired', async ({
+    page,
+  }) => {
     const token = await adminToken(page);
     const cats = await rpcAs(token, 'manifestation_categories', {});
     expect((await cats.json()).map((c: { label: string }) => c.label)).toEqual([
@@ -567,62 +590,42 @@ test.describe('templates and QR Codes', () => {
       'SUGERIR UMA MELHORIA',
       'REGISTRAR UM ELOGIO',
     ]);
-    const withCategories = await rpcAs(token, 'admin_create_template', {
-      p_name: `Template categorias ${RUN}`,
-      p_description: null,
-      p_definition: {
-        schema_version: 1,
-        title: 'T',
-        observation_label: 'O',
-        confirmation_message: 'C',
-        categories: ['NOVA CATEGORIA'],
-      },
-    });
-    expect(withCategories.status).toBe(400);
-    expect((await withCategories.json()).message).toContain(
-      'Categories and fixed form fields cannot be configured',
-    );
-
-    await page.goto('/admin/templates/new');
-    const fixed = page.getByTestId('fixed-categories');
-    await expect(fixed.locator('li')).toHaveCount(4);
-    await expect(fixed.locator('input, textarea, button')).toHaveCount(0);
+    // The template RPCs are no longer callable by anyone through the API (history kept).
+    for (const [fn, args] of [
+      ['admin_create_template', { p_name: `T ${RUN}`, p_description: null, p_definition: {} }],
+      [
+        'admin_save_template_version',
+        { p_template_id: crypto.randomUUID(), p_definition: {}, p_apply_mode: 'new_only' },
+      ],
+      [
+        'admin_set_qr_code_template',
+        { p_qr_code_id: crypto.randomUUID(), p_template_id: crypto.randomUUID() },
+      ],
+    ] as const) {
+      const res = await rpcAs(token, fn, args);
+      expect([401, 403, 404]).toContain(res.status);
+    }
+    // No template screens or navigation remain.
+    await expect(page.getByRole('navigation').getByText('Templates')).toHaveCount(0);
+    await page.goto('/admin/templates');
+    await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible();
   });
 
-  test('template versioning, explicit apply decision, QR identity, download and share', async ({
-    page,
-  }) => {
+  test('QR identity, level, fixed form link, download and share', async ({ page }) => {
     const { svc, condo } = await svcSetup('QR');
-    const templateName = `Template Áreas comuns ${RUN}`;
     await loginAndWait(page, 'admin');
 
-    // Template v1 through the editor.
-    await page.goto('/admin/templates');
-    await page.getByRole('link', { name: 'Novo template' }).first().click();
-    await page.getByRole('button', { name: 'Criar template' }).click();
-    await expect(page.getByText('Preencha este campo.').first()).toBeVisible();
-    await page.locator('#template-name').fill(templateName);
-    await page.locator('#template-title').fill('Fale com a equipe de limpeza e zeladoria');
-    await page
-      .locator('#template-contextual_guidance')
-      .fill('Ex.: lixeira cheia, lâmpada queimada.');
-    await page.locator('#template-observation_label').fill('Observação');
-    await page.locator('#template-confirmation_message').fill('Obrigado! A equipe foi avisada.');
-    await page.getByRole('button', { name: 'Criar template' }).click();
-    await expect(page.getByText('Template criado (v1).')).toBeVisible();
-    const templateId = page.url().split('/').pop()!;
-
-    // Environment linked to the template, then a QR Code from the condominium page.
+    // Environment on the TÉRREO level, then a QR Code from the condominium page.
     await page.goto(`/admin/condominiums/${condo.id}`);
     await page.getByRole('button', { name: 'Novo ambiente' }).click();
     await page.locator('#environment-name').fill('Hall de entrada');
-    await page.getByTestId('environment-dialog').getByText(templateName).click();
+    await page.locator('#environment-level').selectOption({ label: 'TÉRREO' });
     await page.getByTestId('environment-dialog').getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByTestId('environment-item')).toHaveCount(1);
     await page.getByRole('tab', { name: 'QR Codes' }).click();
     await page.getByRole('button', { name: 'Gerar QR Code' }).click();
     await page.locator('#qr-environment').selectOption({ label: 'Hall de entrada' });
-    await page.locator('#qr-template').selectOption({ label: templateName });
+    await expect(page.locator('#qr-template')).toHaveCount(0);
     await page.locator('#qr-label').fill('Porta principal');
     await page.getByRole('button', { name: 'Gerar', exact: true }).click();
     await expect(page.getByText('QR Code gerado.')).toBeVisible();
@@ -631,8 +634,17 @@ test.describe('templates and QR Codes', () => {
     expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/);
     const url = `http://127.0.0.1:3000/q/${token}`;
     await expect(page.getByTestId('qr-url')).toHaveText(url);
-    await expect(page.getByTestId('qr-version')).toHaveText('v1');
+    await expect(page.getByTestId('qr-open-form')).toHaveAttribute('href', url);
     await expect(page.getByTestId('qr-label')).toContainText('TESTE');
+    await expect(page.getByTestId('qr-version')).toHaveCount(0);
+
+    // New QR Codes carry no template: every QR Code opens the same fixed form.
+    const { data: row } = await svc
+      .from('qr_codes')
+      .select('template_id, template_version_id, condominium_id')
+      .eq('id', qrId)
+      .single();
+    expect(row).toEqual({ template_id: null, template_version_id: null, condominium_id: condo.id });
 
     // PNG download decodes to exactly the public URL; SVG carries the same URL.
     const [png] = await Promise.all([
@@ -659,112 +671,35 @@ test.describe('templates and QR Codes', () => {
     await expect(page.getByText('O endereço foi copiado.')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 
-    // Second QR Code in the same environment (allowed), so the decision covers 2 codes.
+    // Renaming the environment never changes the QR identity.
     const { data: env } = await svc
       .from('environments')
       .select('id')
       .eq('condominium_id', condo.id)
       .single();
-    const adminToken2 = (await storedSession(page)).access_token;
-    const second = await restAs(adminToken2, 'qr_codes', {
-      method: 'POST',
-      body: JSON.stringify({
-        environment_id: env!.id,
-        template_id: templateId,
-        label: 'Porta lateral',
-      }),
-    });
-    expect(second.status).toBe(201);
-    const secondRow = (await second.json())[0];
-
-    // New version → explicit decision required (no default) → "only new QR Codes".
-    await page.goto(`/admin/templates/${templateId}`);
-    await page.locator('#template-intro').fill('Use este canal para falar com a equipe.');
-    await page.getByRole('button', { name: 'Salvar nova versão' }).click();
-    const decision = page.getByTestId('confirm-dialog');
-    await expect(decision).toContainText('2 QR Code(s) usam este template');
-    await expect(decision.getByRole('button', { name: 'Salvar nova versão' })).toBeDisabled();
-    await decision.getByText('Aplicar somente a novos QR Codes').click();
-    await decision.getByRole('button', { name: 'Salvar nova versão' }).click();
-    await expect(page.getByText('Versão v2 salva. Os QR Codes existentes continuam')).toBeVisible();
-    await expect(page.getByTestId('current-version')).toHaveText('v2');
-
-    let { data: codes } = await svc
-      .from('qr_codes')
-      .select(
-        'id, public_token, environment_id, template_version_id, qr_template_versions!qr_codes_template_version_fkey(version_number)',
-      )
-      .eq('template_id', templateId)
-      .order('created_at');
-    expect(
-      codes!.map(
-        (c) => (c.qr_template_versions as unknown as { version_number: number }).version_number,
-      ),
-    ).toEqual([1, 1]);
-
-    // Without a decision the database refuses the version (no silent change).
-    const silent = await rpcAs(adminToken2, 'admin_save_template_version', {
-      p_template_id: templateId,
-      p_definition: {
-        schema_version: 1,
-        title: 'X',
-        observation_label: 'O',
-        confirmation_message: 'C',
-      },
-      p_apply_mode: null,
-    });
-    expect(silent.status).toBe(400);
-
-    // v3 → "apply to all linked QR Codes".
-    await page
-      .locator('#template-instructions')
-      .fill('Escolha uma categoria e, se quiser, descreva.');
-    await page.getByRole('button', { name: 'Salvar nova versão' }).click();
-    await decision.getByText('Aplicar a todos os QR Codes vinculados').click();
-    await decision.getByRole('button', { name: 'Salvar nova versão' }).click();
-    await expect(page.getByText('Versão v3 salva e aplicada a 2 QR Code(s).')).toBeVisible();
-    const history = page.getByTestId('version-history').locator(':scope > li');
-    await expect(history).toHaveCount(3);
-    await expect(page.getByTestId('apply-mode')).toHaveText([
-      'Aplicada a 2 QR Code(s) existentes',
-      'Somente para novos QR Codes',
-      'Versão inicial',
-    ]);
-
-    ({ data: codes } = await svc
-      .from('qr_codes')
-      .select(
-        'id, public_token, environment_id, template_version_id, qr_template_versions!qr_codes_template_version_fkey(version_number)',
-      )
-      .eq('template_id', templateId)
-      .order('created_at'));
-    expect(
-      codes!.map(
-        (c) => (c.qr_template_versions as unknown as { version_number: number }).version_number,
-      ),
-    ).toEqual([3, 3]);
-
-    // Renaming the environment and editing the template never change the QR identity.
     await svc.from('environments').update({ name: 'Hall social' }).eq('id', env!.id);
-    expect(codes![0]!.public_token).toBe(token);
-    expect(codes![1]!.public_token).toBe(secondRow.public_token);
-    await page.goto(`/admin/qr-codes/${qrId}`);
+    await page.reload();
     await expect(page.getByTestId('qr-token')).toHaveText(token);
     await expect(page.getByTestId('qr-url')).toHaveText(url);
-    await expect(page.getByTestId('qr-version')).toHaveText('v3');
-    // Re-download: same identifier, same decoded URL.
     const [again] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Baixar PNG' }).click(),
     ]);
     expect(decodePng(await readFile((await again.path())!))).toBe(url);
 
-    // Identity is immutable even for an administrator calling the API directly.
-    const moveEnv = await restAs(adminToken2, `qr_codes?id=eq.${qrId}`, {
+    // Identity is immutable even for an administrator calling the API directly, and a
+    // template can no longer be attached.
+    const adminJwt = (await storedSession(page)).access_token;
+    const moveToken = await restAs(adminJwt, `qr_codes?id=eq.${qrId}`, {
       method: 'PATCH',
       body: JSON.stringify({ public_token: 'AAAAAAAAAAAAAAAAAAAAAA' }),
     });
-    expect([400, 401, 403]).toContain(moveEnv.status);
+    expect([400, 401, 403]).toContain(moveToken.status);
+    const withTemplate = await restAs(adminJwt, 'qr_codes', {
+      method: 'POST',
+      body: JSON.stringify({ environment_id: env!.id, template_id: crypto.randomUUID() }),
+    });
+    expect([401, 403]).toContain(withTemplate.status);
 
     // Deactivation keeps the record and the token.
     await page.getByRole('button', { name: 'Desativar' }).click();
@@ -778,60 +713,26 @@ test.describe('templates and QR Codes', () => {
       .single();
     expect(kept).toEqual({ public_token: token, is_active: false });
 
-    // QR Codes and templates are not readable by staff or anonymous visitors.
+    // QR Codes are not readable by staff or anonymous visitors.
     await page.evaluate(() => localStorage.removeItem('zpc.auth'));
     await loginAndWait(page, 'generalCoordinator');
     const gc = (await storedSession(page)).access_token;
     expect(await (await restAs(gc, 'qr_codes?select=id')).json()).toEqual([]);
-    expect(await (await restAs(gc, 'qr_templates?select=id')).json()).toEqual([]);
     const { url: api, publishable } = assertLocalEnv();
     const anon = await fetch(`${api}/rest/v1/qr_codes?select=public_token`, {
       headers: { apikey: publishable!, Authorization: `Bearer ${publishable}` },
     });
     expect(anon.ok ? await anon.json() : []).toEqual([]);
 
-    // Audit: version decisions and QR changes are recorded with before/after data.
+    // Audit: QR changes are recorded with before/after data.
     const adminId = await profileId(user('admin').email);
     const { data: audit } = await svc
       .from('audit_log')
       .select('table_name, action, actor_id')
-      .in('table_name', ['qr_template_versions', 'qr_codes'])
+      .eq('table_name', 'qr_codes')
       .eq('actor_id', adminId)
       .gte('occurred_at', new Date(Date.now() - 10 * 60_000).toISOString());
-    expect(
-      audit!.filter((a) => a.table_name === 'qr_template_versions' && a.action === 'insert').length,
-    ).toBeGreaterThanOrEqual(3);
-    expect(audit!.some((a) => a.table_name === 'qr_codes' && a.action === 'update')).toBe(true);
-  });
-
-  test('a QR Code can only use a template linked to its environment', async ({ page }) => {
-    const { svc, condo } = await svcSetup('Vinculo');
-    const token = await adminToken(page);
-    const res = await rpcAs(token, 'admin_create_template', {
-      p_name: `Template não vinculado ${RUN}`,
-      p_description: null,
-      p_definition: {
-        schema_version: 1,
-        title: 'T',
-        observation_label: 'O',
-        confirmation_message: 'C',
-      },
-    });
-    const templateId = (await res.json()) as string;
-    const envRes = await restAs(token, 'environments', {
-      method: 'POST',
-      body: JSON.stringify({ condominium_id: condo.id, name: 'Piscina' }),
-    });
-    const env = (await envRes.json())[0];
-    const qr = await restAs(token, 'qr_codes', {
-      method: 'POST',
-      body: JSON.stringify({ environment_id: env.id, template_id: templateId }),
-    });
-    expect(qr.status).toBe(409); // foreign key to the template ↔ environment link
-    const { count } = await svc
-      .from('qr_codes')
-      .select('*', { count: 'exact', head: true })
-      .eq('environment_id', env.id);
-    expect(count).toBe(0);
+    expect(audit!.some((a) => a.action === 'insert')).toBe(true);
+    expect(audit!.some((a) => a.action === 'update')).toBe(true);
   });
 });

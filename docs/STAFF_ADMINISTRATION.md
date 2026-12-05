@@ -10,10 +10,21 @@
 | Role | Scope | Condominium assignments |
 |---|---|---|
 | ADM (`admin`) | always `all` | none (refused, BR-20) |
-| Coordinator (`coordinator`) | `assigned` or `all` ("Todos" = **general coordinator**, a scope, not a role) | required when `assigned` |
-| Field supervisor (`supervisor`, encarregado) | always `assigned` | at least one required |
+| Coordinator (`coordinator`) | `assigned` or `all` (TODOS = **general coordinator**, a scope, not a role) | required when `assigned`; **none** when `all` |
+| Field supervisor (`supervisor`, encarregado) | `assigned` or `all` (TODOS, since Phase 04, owner decision) | required when `assigned`; **none** when `all` |
 
-A general coordinator automatically gains every condominium created later (scope is evaluated at
+**TODOS (Phase 04, A3, BR-02, BR-62).**
+- In the invitation and staff screens, a "TODOS" option sits above the list of condominiums.
+- While it is checked, the individual choices are shown checked and locked, so the screen can
+  never show a mixed state.
+- Saving TODOS removes any individual assignment rows.
+- The database refuses a person with scope `all` who also holds `user_condominiums` rows
+  (`private.check_staff_assignments`, SQLSTATE `23514`), so no contradictory state can be
+  stored.
+- Unchecking TODOS requires choosing condominiums again.
+
+Anyone with TODOS (general coordinator or encarregado with TODOS) automatically gains every
+condominium created later (scope is evaluated at
 query time, BR-06). Changing role or scope takes effect **on the next query**, for open sessions
 too, because every policy reads `profiles` / `user_condominiums`, never JWT claims.
 

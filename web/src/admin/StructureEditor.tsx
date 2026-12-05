@@ -245,14 +245,6 @@ export function StructureEditor({
         </span>
       </div>
 
-      <p
-        className={`structure__problem${shownProblem ? ' is-visible' : ''}`}
-        role="alert"
-        data-testid="structure-problem"
-      >
-        {shownProblem ? t(shownProblem) : ''}
-      </p>
-
       <ol className="structure__list" ref={listRef} aria-label={t('admin.structure.list')}>
         {indicator && (
           <li
@@ -369,6 +361,16 @@ export function StructureEditor({
           );
         })}
       </ol>
+
+      {/* Below the list (sticky to the viewport bottom), so showing or hiding the message
+          never shifts the cards under the pointer while dragging. */}
+      <p
+        className={`structure__problem${shownProblem ? ' is-visible' : ''}`}
+        role="alert"
+        data-testid="structure-problem"
+      >
+        {shownProblem ? t(shownProblem) : ''}
+      </p>
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>

@@ -43,18 +43,19 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Start local Supabase
-        run: npx -y supabase@3.5.0 start -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor,postgres-meta
-      - name: Database tests (RLS, roles, scope, locale, revocation, management)
+        # Storage and Edge Functions are required (public form uploads, public-form and admin-users functions).
+        run: npx -y supabase@3.5.0 start -x realtime,imgproxy,studio,logflare,vector,supavisor,postgres-meta
+      - name: Database tests (RLS, roles, scope, locale, revocation, management, structure, public form)
         run: npx -y supabase@3.5.0 test db
       - name: Install web dependencies and browser
         working-directory: web
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: End-to-end tests
+      - name: End-to-end tests (psql, preinstalled on the runner, resets the local rate-limit ledger)
         working-directory: web
         run: |
           eval "$(cd .. && npx -y supabase@3.5.0 status -o env | grep -E '^(API_URL|SECRET_KEY|PUBLISHABLE_KEY)=')"
           printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$API_URL" "$PUBLISHABLE_KEY" > .env.local
           SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
-            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts --trace off
+            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts --trace off

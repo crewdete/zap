@@ -37,7 +37,7 @@ const CATEGORIES = [
   'improvement_suggestion',
   'compliment',
 ] as const;
-// How the sender's address is read (verify on the hosted project before production, D-02):
+// How the sender's address is read (verify on the hosted project before production, D-04):
 //   "xff-right" (default) = last X-Forwarded-For entry, appended by the trusted gateway;
 //   "xff-left" = first entry; any other value = the name of a header set by the gateway.
 const IP_SOURCE = Deno.env.get('PUBLIC_FORM_CLIENT_IP') ?? 'xff-right';

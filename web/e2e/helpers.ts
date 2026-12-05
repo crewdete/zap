@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, type Page } from '@playwright/test';
 import { E2E_PASSWORD, userByKey } from './fixtures.mjs';
@@ -79,4 +80,23 @@ export async function restAs(accessToken: string, path: string, init: RequestIni
       ...(init.headers ?? {}),
     },
   });
+}
+
+/**
+ * Runs SQL on the LOCAL database (test setup only), e.g. to clear the public form's
+ * rate-limit ledger between tests. Uses psql with DB_URL (default: the local stack).
+ */
+export function localSql(query: string): string {
+  const dbUrl = process.env.DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+  if (!['127.0.0.1', 'localhost'].includes(new URL(dbUrl).hostname)) {
+    throw new Error('localSql only runs against the local database');
+  }
+  return execFileSync('psql', [dbUrl, '-qAtX', '-v', 'ON_ERROR_STOP=1', '-c', query], {
+    encoding: 'utf8',
+  }).trim();
+}
+
+/** Clears the public form's rate-limit ledger so tests start from a clean state. */
+export function resetPublicFormLimits() {
+  localSql('delete from private.public_submission_attempts');
 }
