@@ -96,7 +96,7 @@ Every QR Code opens the same form. Only the place differs:
 | Part | Content | Source |
 |---|---|---|
 | Header | Kicker "Formulário público", title "Sugestões, elogios e solicitações", condominium name, environment name and its level (e.g. "Garagem — bloco A · GARAGEM -1"). | Owner decision, Phase 04. Place resolved server-side. |
-| Anonymity note | "Você não precisa se identificar: não sabemos quem enviou a mensagem." | Owner decision. The note deliberately does not mention that the place of submission is known. |
+| Anonymity box | **Phase 06:** one orange box — "Você não precisa se identificar" + three short lines (no name/phone/apartment asked; describe what you saw, a photo helps; avoid personal data in the text). | Owner decision 2.2 (BR-82). It encourages anonymity without promising that no technical data is processed. |
 | Guidance | **Removed in Phase 05** (owner brief: no contextual tips). The form shows no generic tips, level tips or environment guidance; the stored `resident_guidance` values are kept but not shown. Each category keeps its short explanatory hint. | — |
 | Category (**required**) | The four fixed categories (BR-35). They cannot be modified. | `manifestation_category` enum and `public.manifestation_categories()`. |
 | Observation (optional) | Free text, up to `max_observation_chars` (default 2000). Placeholder adapted to the chosen category. | — |
@@ -106,7 +106,7 @@ The form has no identification fields, no login and no protocol lookup.
 
 Interface text is available in **pt-BR (default), en and es** through the typed i18n
 dictionaries (language selector in the header). The four category labels are the official
-Portuguese labels, shown with a translated hint.
+Portuguese labels, shown without hints (Phase 06, BR-63).
 
 ## 4. Building levels (A2)
 

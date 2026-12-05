@@ -8,6 +8,7 @@ import { NotificationsProvider } from './notifications/NotificationsProvider';
 import './styles/layout.css';
 import './styles/admin.css';
 import './styles/occurrences.css';
+import './styles/dashboard.css';
 
 function ConfigErrorScreen() {
   const { t } = useI18n();

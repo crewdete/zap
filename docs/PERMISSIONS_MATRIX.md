@@ -72,6 +72,9 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | **Staff evidence files** — open (signed URL, 5 min) | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
 | **Notifications** — receive (owner matrix BR-46; only accessible condominiums, BR-47) / read / mark read own | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
 | **Push subscriptions** — enable / disable own (opt-in card after login, BR-49) | ✅ | ✅ | ✅ | ✅ | ❌ (never asked) | I |
+| **Supervision dashboard** (`/admin/dashboard`, `/app/dashboard`; `dashboard_*` functions) | ✅ | ✅ | ❌ (refused, `42501`) | ❌ | ❌ | I (Phase 06, BR-84) |
+| Environment guidance (`resident_guidance`, retired) — read / write | ❌ | ❌ | ❌ | ❌ | ❌ | I (Phase 06, BR-83) |
+| Staff names in history / dashboard (BR-81) | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (names only) |
 | **Audit log** — read | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | Audit log — modify / delete | ❌ (nobody, incl. `service_role`) | ❌ | ❌ | ❌ | ❌ | I |
 | **Admin configuration** — read | ✅ | ❔ | ❔ | ❔ | ❌ | P |

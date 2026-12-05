@@ -39,6 +39,8 @@ const PATHS = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   video: 'M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5h.01',
+  message: 'M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5',
+  chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
   layers: 'M12 3l9 5-9 5-9-5 9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5',
 } as const;
 

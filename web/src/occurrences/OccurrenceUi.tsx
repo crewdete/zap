@@ -16,10 +16,13 @@ import {
 import { classify, videoDuration } from '../public/attachments';
 import { attachmentUrl, uploadEvidence, MediaError } from './media';
 
-export function CategoryTag({ code }: { code: CategoryCode }) {
+export function CategoryTag({ code, size }: { code: CategoryCode; size?: 'lg' }) {
   const label = MANIFESTATION_CATEGORIES.find((c) => c.code === code)?.label ?? code;
   return (
-    <span className={`category-tag category-tag--${code}`} data-testid="occ-category">
+    <span
+      className={`category-tag category-tag--${code}${size === 'lg' ? ' category-tag--lg' : ''}`}
+      data-testid="occ-category"
+    >
       <span className="category-tag__dot" aria-hidden="true" />
       {label}
     </span>

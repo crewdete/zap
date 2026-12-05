@@ -1,4 +1,5 @@
-import type { AppRole } from '../auth/types';
+import type { Profile } from '../auth/types';
+import { canViewDashboard } from '../dashboard/api';
 import type { IconName } from '../components/Icon';
 import type { MessageKey } from '../i18n/translate';
 
@@ -17,8 +18,8 @@ export interface NavSection {
   items: NavItem[];
 }
 
-export function navigationFor(role: AppRole): NavSection[] {
-  if (role === 'admin') {
+export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope'>): NavSection[] {
+  if (profile.role === 'admin') {
     return [
       {
         title: 'nav.sectionAdmin',
@@ -33,7 +34,10 @@ export function navigationFor(role: AppRole): NavSection[] {
       },
       {
         title: 'nav.sectionOperations',
-        items: [{ label: 'nav.occurrences', icon: 'clipboard', to: '/admin/occurrences' }],
+        items: [
+          { label: 'nav.occurrences', icon: 'clipboard', to: '/admin/occurrences' },
+          { label: 'nav.dashboard', icon: 'chart', to: '/admin/dashboard' },
+        ],
       },
     ];
   }
@@ -43,6 +47,9 @@ export function navigationFor(role: AppRole): NavSection[] {
       items: [
         { label: 'nav.home', icon: 'home', to: '/app' },
         { label: 'nav.occurrences', icon: 'clipboard', to: '/app/occurrences' },
+        ...(canViewDashboard(profile)
+          ? [{ label: 'nav.dashboard', icon: 'chart', to: '/app/dashboard' } as const]
+          : []),
       ],
     },
   ];

@@ -14,7 +14,6 @@ export interface EnvironmentRow {
   condominium_id: string;
   name: string;
   location: string | null;
-  resident_guidance: string | null;
   level_id: string | null;
   sort_order: number;
   is_active: boolean;

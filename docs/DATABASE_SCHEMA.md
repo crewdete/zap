@@ -216,7 +216,7 @@ from the position:
 | `condominium_id` | uuid not null FK → `condominiums` `on delete restrict` | Immutable (`environments_guard`). |
 | `name` | text not null | 1–120 chars; free text; unique per condominium on `lower(btrim(name))`. |
 | `location` | text null | ≤ 200 chars, e.g. "Torre B, térreo". |
-| `resident_guidance` | text null | ≤ 2,000 chars; environment-specific guidance shown on the public form. |
+| `resident_guidance` | text null | **Retired (Phase 06, BR-83).** ≤ 2,000 chars; values kept, never shown; no `select`/`insert`/`update` privilege for `authenticated` (explicit column grant on the other columns). |
 | `level_id` | uuid null | Phase 04: optional level, composite FK `(condominium_id, level_id)` → `condominium_levels`; must be active (trigger). NULL = "Todo o condomínio". |
 | `sort_order` | integer not null default 0 | Manual order in the admin list. |
 | `is_active`, `archived_at` | | Check `is_active = (archived_at is null)`. |
@@ -449,3 +449,17 @@ failures retried with exponential backoff up to `max_attempts` (5).
 `key` text PK · `value` jsonb not null · `description` · `updated_at` · `updated_by`.
 Example keys (OPEN): submission rate limits, max attachment size, notification defaults.
 Access: SELECT staff (non-sensitive keys only) / admin; write admin. Audited.
+
+## 23. Phase 06 additions — **Implemented** (`20261208100000`)
+
+Additive only; nothing dropped or deleted.
+
+- Indexes `occurrences_opened_idx (opened_at)` and `occurrence_events_type_idx (occurrence_id,
+  event_type, created_at)` for the dashboard.
+- Functions (all `SECURITY INVOKER`, `EXECUTE` for `authenticated` only):
+  `dashboard_can_view()`, `dashboard_filter_options()`, `dashboard_summary(...)`; helper
+  `private.dashboard_require()` (raises `42501`). See [DASHBOARD.md](DASHBOARD.md).
+- `private.push_retry_wake()` + `pg_cron` job `zap-push-retry` (every minute; posts to the
+  dispatcher only when deliveries are due). Extension `pg_cron` enabled.
+- `occurrence_expired_uploads(p_limit)` / `occurrence_forget_uploads(p_ids)` — service role only.
+- `environments.resident_guidance`: privileges revoked from `authenticated` (retired).

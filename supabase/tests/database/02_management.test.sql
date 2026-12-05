@@ -260,9 +260,10 @@ insert into public.environments (id, condominium_id, name, location, sort_order)
   ('44444444-0000-4000-8000-0000000000e3', '33333333-0000-4000-8000-00000000000b', 'Garagem', null, 1);
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
-select lives_ok($$insert into public.environments (condominium_id, name, location, resident_guidance, sort_order)
-  values ('33333333-0000-4000-8000-00000000000b', 'Academia', '2º andar', 'Ex.: equipamento quebrado', 5)$$,
-  'admin creates an environment with location and resident guidance');
+-- (resident guidance retired in Phase 06: no longer writable, see 05_phase06.test.sql)
+select lives_ok($$insert into public.environments (condominium_id, name, location, sort_order)
+  values ('33333333-0000-4000-8000-00000000000b', 'Academia', '2º andar', 5)$$,
+  'admin creates an environment with location');
 select throws_ok($$insert into public.environments (condominium_id, name) values ('33333333-0000-4000-8000-00000000000a', ' GARAGEM ')$$,
   '23505', null, 'duplicate environment name inside a condominium is rejected');
 select throws_ok($$update public.environments set condominium_id = '33333333-0000-4000-8000-00000000000b' where id = '44444444-0000-4000-8000-0000000000e1'$$,

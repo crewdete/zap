@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { PublicOnly, RequireArea, RequireAuth, RootRedirect } from '../auth/guards';
 import { AppShell } from './AppShell';
@@ -18,6 +19,18 @@ import { OccurrenceCondominiumsPage } from '../occurrences/OccurrenceCondominium
 import { OccurrenceListPage } from '../occurrences/OccurrenceListPage';
 import { OccurrenceDetailPage } from '../occurrences/OccurrenceDetailPage';
 import { OccurrenceLinkRedirect } from '../occurrences/OccurrenceLinkRedirect';
+import { LoadingBlock } from '../components/AdminUi';
+
+// The supervision dashboard is used by few people (ADM, coordinators with TODOS): loaded on
+// demand so encarregados never download it.
+const LazyDashboard = lazy(() =>
+  import('../dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const dashboard = (
+  <Suspense fallback={<LoadingBlock />}>
+    <LazyDashboard />
+  </Suspense>
+);
 
 /** Administration pages (Phase 03). Each is wrapped in RequireArea('admin'). */
 const ADMIN_PAGES = [
@@ -28,6 +41,7 @@ const ADMIN_PAGES = [
   { path: 'team/:id', element: <StaffDetailPage /> },
   { path: 'qr-codes', element: <QrCodesPage /> },
   { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
+  { path: 'dashboard', element: dashboard },
 ];
 
 /** Occurrence pages (Phase 05), the same in both areas; the database scopes the data. */
@@ -118,10 +132,14 @@ export const router = createBrowserRouter([
               </RequireArea>
             ),
           },
-          ...OCCURRENCE_PAGES.map(({ path, element }) => ({
-            path,
-            element: <RequireArea area="operations">{element}</RequireArea>,
-          })),
+          // Supervision dashboard (Phase 06): the page and the database admit only coordinators
+          // with TODOS here; restricted coordinators and encarregados see a refusal.
+          ...[...OCCURRENCE_PAGES, { path: 'dashboard', element: dashboard }].map(
+            ({ path, element }) => ({
+              path,
+              element: <RequireArea area="operations">{element}</RequireArea>,
+            }),
+          ),
           { path: '*', element: <NotFoundInShell /> },
         ],
       },

@@ -624,8 +624,12 @@ test.describe('public QR form', () => {
     await expect(page.getByTestId('pf-place')).toContainText(condo.name);
     await expect(page.getByTestId('pf-place')).toContainText('Hall de entrada');
     await expect(page.getByTestId('pf-place')).toContainText('TÉRREO');
-    await expect(page.getByTestId('pf-anonymous')).toHaveText(
-      'Você não precisa se identificar: não sabemos quem enviou a mensagem.',
+    // Phase 06 (owner decision 2.2): one orange informational box encouraging anonymous
+    // reports, without promising that no technical data is processed.
+    await expect(page.getByTestId('pf-anonymous')).toHaveCount(1);
+    await expect(page.getByTestId('pf-anonymous')).toContainText('Você não precisa se identificar');
+    await expect(page.getByTestId('pf-anonymous')).toContainText(
+      'Não pedimos nome, telefone nem número do apartamento.',
     );
     // Phase 05: no contextual tips, even when the environment has stored guidance text.
     await expect(page.getByTestId('pf-guidance')).toHaveCount(0);

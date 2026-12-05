@@ -239,6 +239,11 @@ environment only, and refuses non-localhost URLs.
 
 ### 7.3 Known limitations
 
+- Phase 06 audit results, findings and untested areas: [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+- Video duration is enforced in the browser only (no `ffprobe` in the Edge Runtime); see
+  [PRODUCTION_READINESS.md §3](PRODUCTION_READINESS.md).
+- HTTP security headers / CSP depend on the hosting choice (D-02) and are not configured yet.
+
 - A Postgres superuser (Supabase dashboard SQL editor runs as `postgres`) can disable triggers and
   therefore alter `audit_log`. Mitigation: restrict dashboard access; optionally export audit logs to
   external WORM storage (OPEN).
@@ -345,3 +350,13 @@ Tooling **[RECOMMENDED]**:
   automation. These are verified manually on devices or listed as not tested.
 - Screenshots are delivered with the phase report. Whether they are also committed to the
   repository is decided in Phase 02 (default: not committed, to keep the repository small).
+
+## 12. Phase 06 additions
+
+- **Dashboard**: `web/src/dashboard/` (lazy-loaded route, separate bundle), server-side
+  aggregation in `dashboard_summary` (SECURITY INVOKER — RLS remains the boundary). Details:
+  [DASHBOARD.md](DASHBOARD.md).
+- **Reliability**: `pg_cron` re-triggers push retries; `occurrence-media` cleans abandoned staff
+  upload slots.
+- **Deployment preparation** (domain, hosting, auth redirects, email links, push, CORS, Service
+  Worker, checklist): [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md). Nothing deployed.

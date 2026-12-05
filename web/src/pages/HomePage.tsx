@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { isGeneralCoordinator } from '../auth/access';
 import { useI18n } from '../i18n/I18nProvider';
 import { getSupabase } from '../lib/supabase';
 import { Alert } from '../components/Alert';
 import { useScopeLabel } from '../app/AccountMenu';
+import { Icon } from '../components/Icon';
+import { canViewDashboard } from '../dashboard/api';
 
 interface CondominiumRow {
   id: string;
@@ -110,12 +113,25 @@ export function HomePage({ area }: { area: 'admin' | 'operations' }) {
           {globalScope && <p className="card__note">{t('home.condominiumsAllNote')}</p>}
         </section>
 
-        <section className="card card--quiet grid__wide" aria-labelledby="next-title">
-          <h2 id="next-title" className="card__title">
-            {t('home.nextTitle')}
-          </h2>
-          <p className="text-secondary">{t('home.nextBody')}</p>
-        </section>
+        {canViewDashboard(profile) && (
+          <section
+            className="card card--quiet grid__wide"
+            aria-labelledby="dash-card-title"
+            data-testid="home-dashboard-card"
+          >
+            <h2 id="dash-card-title" className="card__title">
+              {t('dashboard.homeCard.title')}
+            </h2>
+            <p className="text-secondary">{t('dashboard.homeCard.body')}</p>
+            <Link
+              className="btn btn--secondary"
+              to={area === 'admin' ? '/admin/dashboard' : '/app/dashboard'}
+            >
+              <Icon name="chart" className="icon icon--sm" />
+              {t('dashboard.homeCard.open')}
+            </Link>
+          </section>
+        )}
       </div>
     </div>
   );

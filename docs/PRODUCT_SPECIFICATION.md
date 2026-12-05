@@ -154,8 +154,8 @@ Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycl
 - Condominiums: create, edit, activate/deactivate (history kept), duplicate prevention, detail page
   with environments, team and QR Codes.
 - Hierarchy **Condominium → Environment** (owner decision; towers and floors are not modelled, a
-  free-text location is used instead). Environment names are free; manual order; per-environment
-  resident guidance.
+  free-text location is used instead). Environment names are free; manual order. (Per-environment
+  resident guidance existed until Phase 05 and is permanently retired in Phase 06, BR-83.)
 - Staff: invitation by e-mail (the person sets their own password), edit, role, scope ("Todos"
   for coordinators), assignments, suspension (temporary, with reason), deactivation, reactivation,
   end sessions, resend access e-mail. Immediate revocation. Nobody changes their own access.
@@ -174,6 +174,23 @@ Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycl
 
 **Not yet implemented**: administrative configuration (`app_settings`), audit-log viewer (the
 log itself is recorded), dashboards/analytics (Phase 06). Occurrence handling: Phase 05 (§ 4).
+
+## 5a. Supervision dashboard **[CONFIRMED — implemented in Phase 06]**
+
+- For ADM and coordinators with TODOS only (BR-84); restricted coordinators are refused.
+- Indicators from real records only: totals (received, open, closed, awaiting CIENTE, awaiting
+  the encarregado, awaiting validation, reopened), average/median times with sample size, age of
+  open occurrences (no "overdue" until a deadline rule is approved), volume over time, the 4
+  categories, environments (recurring = 2+), workload and times per encarregado and coordinator
+  without rankings.
+- Filters: period, condominium, environment, category, encarregado, coordinator, status —
+  combinable, kept in the URL, usable on phones. Definitions: [DASHBOARD.md](DASHBOARD.md).
+
+## 5b. Occurrence detail hierarchy **[CONFIRMED — Phase 06]**
+
+1. Protocol and the category (large, with its colour dot — blue for ZELADORIA); 2. the resident's
+observation as the primary card, marked "Envio original do morador", full text, no truncation;
+3. status and actions; 4. attachments and evidence; 5. history (staff names, BR-81).
 
 ## 6. Notifications **[CONFIRMED — implemented in Phase 05]**
 

@@ -29,7 +29,7 @@ export function AppShell() {
   }, [drawerOpen]);
 
   if (!profile) return null;
-  const sections = navigationFor(profile.role);
+  const sections = navigationFor(profile);
 
   return (
     <div className="shell" data-role={profile.role}>

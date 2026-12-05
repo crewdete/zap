@@ -292,7 +292,22 @@ no duplicate handling; staff media limits; strict order.
 Details: [BUSINESS_RULES.md](BUSINESS_RULES.md) § 4,
 [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md), [OCCURRENCE_WORKFLOW.md](OCCURRENCE_WORKFLOW.md).
 
-## Phase 06 — Administration, audit views, hardening, domain selection & release readiness (proposed)
+## Phase 06 — Supervision dashboard, final UX refinement, security hardening & production readiness — **done, awaiting approval**
+
+**Delivered**: supervision dashboard for ADM and coordinators with TODOS ([DASHBOARD.md](DASHBOARD.md));
+occurrence detail hierarchy (large category with dot, observation as primary card); public form
+with one orange information box and no category hints; environment guidance permanently retired;
+security/privacy audit with fixes ([SECURITY_AUDIT.md](SECURITY_AUDIT.md)); push retry scheduler;
+staff upload cleanup; dashboard lazy-loaded; production-readiness and deployment preparation
+([PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)); real screenshots in `screenshots/phase-06/`.
+**Not done (needs owner approval)**: domain D-01, hosting D-02, Supabase project D-03, email D-04,
+VAPID subject D-05, staging, real-device push verification, production QR Codes, deployment.
+**Still deferred**: `app_settings` / admin configuration UI and the audit-log viewer (sidebar items
+"Auditoria" and "Configurações" remain "Em breve"); overdue rule (owner decision).
+
+### Earlier Phase 06 proposal (kept for reference)
+
+#### Phase 06 — Administration, audit views, hardening, domain selection & release readiness (proposed)
 
 **Depends on**: 05.
 **Scope**: `app_settings` and admin configuration UI; audit-log and history viewers; operational

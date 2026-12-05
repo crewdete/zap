@@ -151,5 +151,15 @@ Per-user or per-event opt-outs are not specified (OPEN). The design allows addin
   service; the test decrypts the payload, verifies the VAPID signature (`aud`, `exp`, `sub`),
   TTL, Topic and Urgency, and the absence of sensitive text. The real Service Worker displays a
   push delivered through the Chrome DevTools Protocol.
+- **Phase 06:** retries are now re-triggered automatically by the `pg_cron` job `zap-push-retry`
+  (every minute, only when deliveries are due); before, a rescheduled delivery waited for the next
+  new notification.
 - **Not verified here:** delivery through real push services (FCM, Mozilla, Apple) and OS banners;
   headless browsers cannot subscribe to them. To be verified on staging with real devices.
+
+## 12. Staging validation procedure (Phase 06)
+
+Real-device delivery is **not verified**. The step-by-step procedure for staging (keys, sender
+contact, HTTPS, Service Worker, subscription, granted/denied, expired subscription, deep links,
+Chrome/Edge/Firefox, Android, iOS Home Screen) is in
+[PRODUCTION_READINESS.md §4](PRODUCTION_READINESS.md#4-web-push--staging-validation-procedure).

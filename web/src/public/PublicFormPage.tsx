@@ -416,10 +416,19 @@ function ResidentForm({
         <p className="pf__kicker">{t('publicForm.kicker')}</p>
         <h1 className="pf__title">{t('publicForm.title')}</h1>
         <Place form={form} />
-        <p className="pf__anon" data-testid="pf-anonymous">
-          <Icon name="eyeOff" className="icon icon--sm" />
-          {t('publicForm.anonymous')}
-        </p>
+        <aside className="pf__info" aria-labelledby="pf-info-title" data-testid="pf-anonymous">
+          <Icon name="eyeOff" className="icon icon--sm pf__info-icon" />
+          <div>
+            <p className="pf__info-title" id="pf-info-title">
+              {t('publicForm.anonymous.title')}
+            </p>
+            <ul className="pf__info-tips">
+              <li>{t('publicForm.anonymous.tip1')}</li>
+              <li>{t('publicForm.anonymous.tip2')}</li>
+              <li>{t('publicForm.anonymous.tip3')}</li>
+            </ul>
+          </div>
+        </aside>
       </section>
 
       <fieldset
@@ -453,7 +462,6 @@ function ResidentForm({
               />
               <span className="pf__category-text">
                 <span className="pf__category-label">{c.label}</span>
-                <span className="pf__category-hint">{t(`publicForm.categoryHint.${c.code}`)}</span>
               </span>
               <Icon name="check" className="icon pf__category-check" />
             </label>

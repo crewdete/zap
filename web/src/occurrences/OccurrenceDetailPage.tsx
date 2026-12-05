@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/translate';
-import { EmptyState, LoadError, LoadingBlock, PageHeader, TextField } from '../components/AdminUi';
+import { EmptyState, LoadError, LoadingBlock, TextField } from '../components/AdminUi';
 import { Alert } from '../components/Alert';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
@@ -151,15 +151,24 @@ export function OccurrenceDetailPage() {
 
   return (
     <div className="page occ-detail" data-testid="occ-detail">
-      <PageHeader
-        title={o.protocol}
-        subtitle={[condo?.name, m?.environment_name, level].filter(Boolean).join(' · ')}
-        back={{
-          to: `${base}/occurrences/c/${o.condominium_id}`,
-          label: t('occurrences.backToList', { name: condo?.name ?? '' }),
-        }}
-        badge={<CategoryTag code={o.category} />}
-      />
+      <header className="page__header occ-head" data-testid="occ-head">
+        <Link className="back-link" to={`${base}/occurrences/c/${o.condominium_id}`}>
+          <Icon name="chevronLeft" className="icon icon--sm" />
+          {t('occurrences.backToList', { name: condo?.name ?? '' })}
+        </Link>
+        <h1 className="occ-head__protocol">
+          <span className="visually-hidden">{t('occurrences.protocol')} </span>
+          {o.protocol}
+        </h1>
+        <p className="occ-head__cause">
+          <span className="visually-hidden">{t('occurrences.cause')}: </span>
+          <CategoryTag code={o.category} size="lg" />
+        </p>
+        <p className="occ-head__place" data-testid="occ-place">
+          <Icon name="building" className="icon icon--sm" />
+          {[condo?.name, m?.environment_name, level].filter(Boolean).join(' · ')}
+        </p>
+      </header>
 
       {closed && (
         <div className="closed-banner" role="status" data-testid="occ-closed-banner">
@@ -173,84 +182,28 @@ export function OccurrenceDetailPage() {
         </Alert>
       )}
 
-      <div className="occ-detail__grid">
-        <section className="card" aria-labelledby="occ-status-title">
-          <h2 id="occ-status-title" className="card__title">
-            {t('occurrences.cycle', { n: o.cycle })}
-          </h2>
-          <FlowSteps
-            label={t('occurrences.supervisorFlow')}
-            steps={SUPERVISOR_STEPS.map((s) => SUPERVISOR_LABEL[s])}
-            current={SUPERVISOR_STEPS.indexOf(o.supervisor_status)}
-            tone={statusTone(o.supervisor_status)}
-            testId="occ-flow-supervisor"
-          />
-          <p className="text-sm text-secondary" data-testid="occ-assignee">
-            {assignee?.actor_name
-              ? t('occurrences.assignedTo', { name: assignee.actor_name })
-              : t('occurrences.notAssigned')}
+      <div className="occ-layout">
+        <section
+          className="card occ-primary"
+          aria-labelledby="occ-resident-title"
+          data-testid="occ-primary"
+        >
+          <div className="occ-primary__head">
+            <h2 id="occ-resident-title" className="card__title">
+              <Icon name="message" className="icon icon--sm" />
+              {t('occurrences.observation')}
+            </h2>
+            <span className="occ-primary__tag">{t('occurrences.originalSubmission')}</span>
+          </div>
+          <p
+            className={
+              m?.observation ? 'occ-observation' : 'occ-observation occ-observation--empty'
+            }
+            data-testid="occ-observation"
+          >
+            {m?.observation ?? t('occurrences.noObservation')}
           </p>
-          <FlowSteps
-            label={t('occurrences.coordinatorFlow')}
-            steps={COORDINATOR_STEPS.map((s) => COORDINATOR_LABEL[s])}
-            current={COORDINATOR_STEPS.indexOf(o.coordinator_status)}
-            tone={statusTone(o.coordinator_status)}
-            testId="occ-flow-coordinator"
-          />
-        </section>
-
-        <section className="card" aria-labelledby="occ-actions-title" data-testid="occ-actions">
-          <h2 id="occ-actions-title" className="card__title">
-            {t('occurrences.actions')}
-          </h2>
-          {profile.role === 'admin' && (
-            <p className="text-sm text-secondary">{t('occurrences.adminReadOnly')}</p>
-          )}
-          {profile.role === 'supervisor' && o.assigned_to && !mine && assignee?.actor_name && (
-            <p className="text-sm text-secondary" data-testid="occ-assigned-other">
-              {t('occurrences.assignedOther', { name: assignee.actor_name })}
-            </p>
-          )}
-          {actions.includes('start_execution') && executionBlocked(o) && (
-            <p className="hint-box" data-testid="occ-waiting-ack">
-              <Icon name="lock" className="icon icon--sm" />
-              {t('occurrences.waitingAck')}
-            </p>
-          )}
-          {actions.length === 0 ? (
-            <p className="text-sm text-secondary">{t('occurrences.noActions')}</p>
-          ) : (
-            <div className="occ-actions">
-              {actions.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  className={
-                    a === 'observe' || a === 'add_evidence'
-                      ? 'btn btn--secondary'
-                      : a === 'reopen'
-                        ? 'btn btn--danger-outline'
-                        : 'btn btn--primary'
-                  }
-                  disabled={a === 'start_execution' && executionBlocked(o)}
-                  onClick={() => {
-                    setNotice(null);
-                    setAction(a);
-                  }}
-                  data-testid={`occ-action-${a}`}
-                >
-                  {t(`occurrences.action.${a}`)}
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="card" aria-labelledby="occ-resident-title">
-          <h2 id="occ-resident-title" className="card__title">
-            {t('occurrences.observation')}
-          </h2>
-          <dl className="details details--compact">
+          <dl className="occ-primary__meta">
             <div>
               <dt>{t('occurrences.submittedAt')}</dt>
               <dd>{formatDateTime(m?.submitted_at ?? o.opened_at)}</dd>
@@ -266,47 +219,126 @@ export function OccurrenceDetailPage() {
               </div>
             )}
           </dl>
-          <p
-            className={m?.observation ? 'occ-observation' : 'occ-observation text-tertiary'}
-            data-testid="occ-observation"
-          >
-            {m?.observation ?? t('occurrences.noObservation')}
-          </p>
-          <h3 className="card__subtitle">{t('occurrences.residentAttachments')}</h3>
-          {resident.length === 0 ? (
-            <p className="text-sm text-secondary">{t('occurrences.noAttachments')}</p>
-          ) : (
-            <MediaList items={resident} source="resident" testId="occ-resident-media" />
-          )}
         </section>
 
-        <section className="card" aria-labelledby="occ-evidence-title">
-          <h2 id="occ-evidence-title" className="card__title">
-            {t('occurrences.evidence')}
+        <div className="occ-side">
+          <section className="card" aria-labelledby="occ-status-title" data-testid="occ-status">
+            <h2 id="occ-status-title" className="card__title">
+              {t('occurrences.cycle', { n: o.cycle })}
+            </h2>
+            <FlowSteps
+              label={t('occurrences.supervisorFlow')}
+              steps={SUPERVISOR_STEPS.map((s) => SUPERVISOR_LABEL[s])}
+              current={SUPERVISOR_STEPS.indexOf(o.supervisor_status)}
+              tone={statusTone(o.supervisor_status)}
+              testId="occ-flow-supervisor"
+            />
+            <p className="text-sm text-secondary occ-assignee" data-testid="occ-assignee">
+              {assignee?.actor_name
+                ? t('occurrences.assignedTo', { name: assignee.actor_name })
+                : t('occurrences.notAssigned')}
+            </p>
+            <FlowSteps
+              label={t('occurrences.coordinatorFlow')}
+              steps={COORDINATOR_STEPS.map((s) => COORDINATOR_LABEL[s])}
+              current={COORDINATOR_STEPS.indexOf(o.coordinator_status)}
+              tone={statusTone(o.coordinator_status)}
+              testId="occ-flow-coordinator"
+            />
+          </section>
+
+          <section className="card" aria-labelledby="occ-actions-title" data-testid="occ-actions">
+            <h2 id="occ-actions-title" className="card__title">
+              {t('occurrences.actions')}
+            </h2>
+            {profile.role === 'admin' && (
+              <p className="text-sm text-secondary">{t('occurrences.adminReadOnly')}</p>
+            )}
+            {profile.role === 'supervisor' && o.assigned_to && !mine && assignee?.actor_name && (
+              <p className="text-sm text-secondary" data-testid="occ-assigned-other">
+                {t('occurrences.assignedOther', { name: assignee.actor_name })}
+              </p>
+            )}
+            {actions.includes('start_execution') && executionBlocked(o) && (
+              <p className="hint-box" data-testid="occ-waiting-ack">
+                <Icon name="lock" className="icon icon--sm" />
+                {t('occurrences.waitingAck')}
+              </p>
+            )}
+            {actions.length === 0 ? (
+              <p className="text-sm text-secondary">{t('occurrences.noActions')}</p>
+            ) : (
+              <div className="occ-actions">
+                {actions.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    className={
+                      a === 'observe' || a === 'add_evidence'
+                        ? 'btn btn--secondary'
+                        : a === 'reopen'
+                          ? 'btn btn--danger-outline'
+                          : 'btn btn--primary'
+                    }
+                    disabled={a === 'start_execution' && executionBlocked(o)}
+                    onClick={() => {
+                      setNotice(null);
+                      setAction(a);
+                    }}
+                    data-testid={`occ-action-${a}`}
+                  >
+                    {t(`occurrences.action.${a}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <section
+          className="card occ-media"
+          aria-labelledby="occ-media-title"
+          data-testid="occ-media"
+        >
+          <h2 id="occ-media-title" className="card__title">
+            {t('occurrences.mediaTitle')}
           </h2>
-          {staff.length === 0 ? (
-            <p className="text-sm text-secondary">{t('occurrences.noEvidence')}</p>
-          ) : (
-            (['execution', 'completion'] as const).map((stage) => {
-              const items = staff.filter((s) => s.stage === stage);
-              if (items.length === 0) return null;
-              return (
-                <div key={stage} className="evidence-group">
-                  <h3 className="card__subtitle">{t(`occurrences.stage.${stage}`)}</h3>
-                  <MediaList items={items} source="staff" testId={`occ-evidence-${stage}`} />
-                  <p className="text-sm text-tertiary">
-                    {t('occurrences.uploadedBy', {
-                      name: items[0]!.uploaded_by_name,
-                      date: formatDateTime(items[items.length - 1]!.created_at),
-                    })}
-                  </p>
-                </div>
-              );
-            })
-          )}
+          <div className="occ-media__groups">
+            <div className="evidence-group">
+              <h3 className="card__subtitle">{t('occurrences.residentAttachments')}</h3>
+              {resident.length === 0 ? (
+                <p className="text-sm text-secondary">{t('occurrences.noAttachments')}</p>
+              ) : (
+                <MediaList items={resident} source="resident" testId="occ-resident-media" />
+              )}
+            </div>
+            <div className="evidence-group">
+              <h3 className="card__subtitle">{t('occurrences.evidence')}</h3>
+              {staff.length === 0 ? (
+                <p className="text-sm text-secondary">{t('occurrences.noEvidence')}</p>
+              ) : (
+                (['execution', 'completion'] as const).map((stage) => {
+                  const items = staff.filter((s) => s.stage === stage);
+                  if (items.length === 0) return null;
+                  return (
+                    <div key={stage} className="evidence-stage">
+                      <p className="evidence-stage__title">{t(`occurrences.stage.${stage}`)}</p>
+                      <MediaList items={items} source="staff" testId={`occ-evidence-${stage}`} />
+                      <p className="text-sm text-tertiary">
+                        {t('occurrences.uploadedBy', {
+                          name: items[0]!.uploaded_by_name,
+                          date: formatDateTime(items[items.length - 1]!.created_at),
+                        })}
+                      </p>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
         </section>
 
-        <section className="card grid__wide" aria-labelledby="occ-history-title">
+        <section className="card occ-history" aria-labelledby="occ-history-title">
           <h2 id="occ-history-title" className="card__title">
             <Icon name="history" className="icon icon--sm" />
             {t('occurrences.history')}

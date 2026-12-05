@@ -3,9 +3,47 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 06] — 2026-12-05 — Supervision dashboard, UX refinement, security hardening, production readiness
+
+Awaiting owner approval of the production configuration. No deployment, no production domain, no
+production QR Codes, no paid services or accounts created.
+
+### Added
+- **Migration** `20261208100000_dashboard_and_guidance_retirement.sql` (additive): dashboard
+  functions `dashboard_can_view`, `dashboard_filter_options`, `dashboard_summary` (SECURITY
+  INVOKER, ADM + coordinators with TODOS); two indexes; `pg_cron` job `zap-push-retry` with
+  `private.push_retry_wake()`; `occurrence_expired_uploads` / `occurrence_forget_uploads`.
+- **Web**: supervision dashboard (`/admin/dashboard`, `/app/dashboard`; filters in the URL;
+  totals, times with median and *n*, open-age bands, volume with table view, 4 categories,
+  environments, workload per encarregado/coordinator, definitions); menu item and home card for
+  allowed profiles only; lazy-loaded bundle. All texts in pt-BR, en, es.
+- **Docs**: DASHBOARD.md, SECURITY_AUDIT.md, PRODUCTION_READINESS.md.
+- **Tests**: pgTAP `05_phase06.test.sql`; Playwright `phase06.spec.ts` (12 tests, added to CI) and
+  `screenshots-phase06.spec.ts` (opt-in).
+
+### Changed
+- Occurrence detail: protocol + large category with its colour dot at the top; the resident's
+  observation is the primary card ("Envio original do morador", full text, line breaks kept, long
+  words wrap); then status/actions, attachments/evidence, history. Status steps in the narrow side
+  column use two rows instead of overlapping.
+- Public form: the category hints are removed; one orange information box replaces the green
+  anonymity note (owner decision 2.2). `phase04.spec.ts` updated to the approved text.
+- `occurrence-media` removes abandoned staff upload slots before issuing new ones.
+- Avatar initials ignore words that do not start with a letter.
+- The "Em desenvolvimento" home card is replaced by the dashboard card (shown only when allowed).
+
+### Retired
+- Environment guidance (`resident_guidance`): column privileges revoked from `authenticated`;
+  removed from the admin types/queries; data kept (owner decision 2.3). Earlier pgTAP fixtures no
+  longer write the column.
+
+### Fixed
+- Push deliveries rescheduled after a failure were never retried (F-2).
+- Abandoned staff uploads were never cleaned (F-3).
+
 ## [Phase 05] — 2026-12-05 — Occurrences, both workflows, evidence, notifications & Web Push
 
-Awaiting owner approval. Phase 06 not started. No deployment, no production domain, no production
+Followed by Phase 06. No deployment, no production domain, no production
 QR Codes, and no production push configuration.
 
 ### Added

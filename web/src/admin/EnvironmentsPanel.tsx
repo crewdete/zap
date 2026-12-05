@@ -27,7 +27,7 @@ interface PanelData {
 }
 
 const ENV_COLUMNS =
-  'id, condominium_id, name, location, resident_guidance, sort_order, is_active, archived_at, level_id';
+  'id, condominium_id, name, location, sort_order, is_active, archived_at, level_id';
 
 async function loadPanel(condominiumId: string): Promise<PanelData> {
   const sb = getSupabase();

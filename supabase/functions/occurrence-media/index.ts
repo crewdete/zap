@@ -236,6 +236,29 @@ async function verifyUpload(user: { id: string }, body: Json): Promise<Response>
   return reply(200, { upload_id: id, bytes });
 }
 
+/**
+ * Removes a few staff uploads abandoned for longer than the slot lifetime (files, then rows);
+ * runs after the response is decided so it never delays or fails a request.
+ */
+async function cleanupExpiredUploads() {
+  try {
+    const rows = await rest<{ id: string; storage_path: string }[]>('rpc/occurrence_expired_uploads', {
+      body: { p_limit: 20 },
+    });
+    if (!rows?.length) return;
+    const del = await fetch(`${SUPABASE_URL}/storage/v1/object/${EVIDENCE_BUCKET}`, {
+      method: 'DELETE',
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: rows.map((r) => r.storage_path) }),
+    });
+    await del.body?.cancel();
+    if (!del.ok) return; // keep the rows so the files are retried later
+    await rest('rpc/occurrence_forget_uploads', { body: { p_ids: rows.map((r) => r.id) } });
+  } catch (e) {
+    console.error('cleanup failed', e instanceof Error ? e.message : e);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
@@ -244,7 +267,10 @@ Deno.serve(async (req) => {
     const user = await currentUser(req);
     const body = await readBody(req);
     if (body.action === 'url') return await signedUrl(user, body);
-    if (body.action === 'upload') return await createUpload(user, body);
+    if (body.action === 'upload') {
+      await cleanupExpiredUploads();
+      return await createUpload(user, body);
+    }
     if (body.action === 'verify') return await verifyUpload(user, body);
     throw new HttpError(400, 'malformed');
   } catch (e) {

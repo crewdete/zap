@@ -227,9 +227,8 @@ select set_config('p4.ground_b', (select id::text from public.condominium_levels
   where condominium_id = '44440000-0000-4000-8000-00000000000b' and kind = 'ground'), true);
 select pg_temp.login_as('00000000-0000-4000-8000-0000000004a1');
 set local role authenticated;
-select lives_ok($$insert into public.environments (condominium_id, name, level_id, resident_guidance) values
-  ('44440000-0000-4000-8000-00000000000a', 'Piscina', current_setting('p4.piscina')::uuid,
-   'Limpeza da borda, toalhas esquecidas, iluminação.')$$,
+select lives_ok($$insert into public.environments (condominium_id, name, level_id) values
+  ('44440000-0000-4000-8000-00000000000a', 'Piscina', current_setting('p4.piscina')::uuid)$$,
   'an environment is placed on a level');
 select lives_ok($$insert into public.environments (condominium_id, name) values
   ('44440000-0000-4000-8000-00000000000a', 'Elevador social')$$,

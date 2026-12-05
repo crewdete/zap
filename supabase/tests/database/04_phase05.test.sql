@@ -460,7 +460,8 @@ select set_config('p5.delivery', (select d.id::text from private.push_deliveries
   on s.id = d.subscription_id where s.endpoint = 'https://push.example.test/ep-c1' order by d.id desc limit 1), true);
 set local role service_role;
 select ok((select type = 'completed' and protocol ~ '^ZP-' and locale = 'pt-BR' and endpoint = 'https://push.example.test/ep-c1'
-           from public.push_claim_deliveries(10) limit 1), 'the dispatcher claims due deliveries with a minimal payload');
+           from public.push_claim_deliveries(100) where endpoint = 'https://push.example.test/ep-c1' limit 1),
+  'the dispatcher claims due deliveries with a minimal payload');
 select is((select count(*)::int from public.push_claim_deliveries(10)), 0, 'claimed deliveries are not handed out twice');
 select lives_ok($$select public.push_report_delivery(current_setting('p5.delivery')::bigint, false, 410, 'Gone')$$,
   'a 410 from the push service is reported');

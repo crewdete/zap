@@ -327,6 +327,32 @@
   flex: none;
 }
 
+/* Detail page: the cause is the main heading content (Phase 06). */
+.category-tag--lg {
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--text-2xl);
+  line-height: 1.25;
+  color: var(--color-text);
+  letter-spacing: 0.01em;
+}
+
+.category-tag--lg .category-tag__dot {
+  width: 18px;
+  height: 18px;
+  margin-top: 0.3em;
+}
+
+@media (max-width: 520px) {
+  .category-tag--lg {
+    font-size: var(--text-xl);
+  }
+  .category-tag--lg .category-tag__dot {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 .category-tag--cleaning_reinforcement .category-tag__dot {
   background: var(--color-orange-500);
 }
@@ -361,20 +387,143 @@
 }
 
 /* ------------------------------------------------------------------ detail */
-.occ-detail__grid {
+/* Occurrence detail (Phase 06 hierarchy): 1 protocol + cause · 2 resident observation ·
+   3 status and actions · 4 attachments and evidence · 5 history. */
+.occ-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.occ-head__protocol {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--color-text-secondary);
+}
+
+.occ-head__cause {
+  margin: 0;
+}
+
+.occ-head__place {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.occ-head__place .icon {
+  flex: none;
+  margin-top: 3px;
+}
+
+.occ-layout {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-areas: 'primary' 'side' 'media' 'history';
+}
+
+.occ-primary {
+  grid-area: primary;
+}
+
+.occ-side {
+  grid-area: side;
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.occ-media {
+  grid-area: media;
+}
+
+.occ-history {
+  grid-area: history;
+}
+
+@media (min-width: 1024px) {
+  .occ-layout {
+    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+    grid-template-areas:
+      'primary side'
+      'media side'
+      'history history';
+    /* Extra height from a tall side column goes below the media card, not between cards. */
+    grid-template-rows: auto 1fr auto;
+    gap: var(--space-6);
+    align-items: start;
+  }
+}
+
+.occ-primary {
+  border-color: var(--color-border-strong);
+}
+
+.occ-primary__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.occ-primary__head .card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+}
+
+.occ-primary__tag {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.occ-primary__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+}
+
+.occ-primary__meta dt {
+  color: var(--color-text-tertiary);
+}
+
+.occ-primary__meta dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.occ-media__groups {
   display: grid;
   gap: var(--space-4);
 }
 
-@media (min-width: 900px) {
-  .occ-detail__grid {
+@media (min-width: 700px) {
+  .occ-media__groups {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-6);
   }
 }
 
-.occ-detail__grid .grid__wide {
-  grid-column: 1 / -1;
+.evidence-stage + .evidence-stage {
+  margin-top: var(--space-3);
+}
+
+.evidence-stage__title {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.occ-assignee {
+  margin: var(--space-2) 0 var(--space-4);
 }
 
 .closed-banner {
@@ -402,10 +551,28 @@
 }
 
 .occ-observation {
-  white-space: pre-line;
-  padding: var(--space-3);
+  max-width: 72ch;
+  margin: 0;
+  padding: var(--space-4);
+  border-left: 3px solid var(--color-border-strong);
   border-radius: var(--radius-control);
   background: var(--color-surface-muted);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.occ-observation--empty {
+  font-size: var(--text-md);
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 520px) {
+  .occ-observation {
+    padding: var(--space-3);
+    font-size: var(--text-md);
+  }
 }
 
 .flow + .flow,
@@ -643,4 +810,50 @@
 
 .timeline .media-list {
   margin-top: var(--space-2);
+}
+
+/* Phase 06 detail refinements: side-by-side media groups start on the same line, the
+   history title keeps its icon apart, and the narrow side column gives long status labels
+   (MONITORAMENTO, CONCLUSÃO VALIDADA) the room they need instead of overlapping. */
+.occ-media__groups .evidence-group + .evidence-group {
+  margin-top: 0;
+}
+
+.occ-media__groups .card__subtitle {
+  margin-top: 0;
+}
+
+.occ-history .card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.occ-side {
+  min-width: 0;
+}
+
+.occ-side .card {
+  container-type: inline-size;
+}
+
+/* Narrow side card: two steps per row; never wider than the column, never overlapping. */
+.occ-side .flow__steps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: var(--space-2);
+}
+
+.occ-side .flow__step {
+  overflow-wrap: anywhere;
+}
+
+/* Room for the whole word "MONITORAMENTO": one row of four, sized by content. */
+@container (min-width: 360px) {
+  .occ-side .flow__steps {
+    grid-template-columns: repeat(4, auto);
+  }
+
+  .occ-side .flow__step {
+    overflow-wrap: break-word;
+  }
 }
