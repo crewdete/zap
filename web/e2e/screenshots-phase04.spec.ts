@@ -9,7 +9,10 @@ import { loginAndWait, profileId, resetPublicFormLimits, serviceClient, user } f
  * @zap.test e-mails, QR label "TESTE"). Opt-in:
  *   CAPTURE_SCREENSHOTS=1 npx playwright test e2e/screenshots-phase04.spec.ts
  */
-test.skip(!process.env.CAPTURE_SCREENSHOTS, 'set CAPTURE_SCREENSHOTS=1 to capture');
+// Historical: these images document the Phase 04 editor (garages could sit above TÉRREO).
+// Phase 08 replaced that model; current captures live in screenshots-phase08.spec.ts and the
+// Phase 04 images are kept as they were taken.
+test.skip(true, 'superseded by e2e/screenshots-phase08.spec.ts (Phase 08 structure model)');
 
 const OUT = path.resolve(process.cwd(), '..', 'docs', 'screenshots', 'phase-04');
 const ASSETS = path.resolve(process.cwd(), 'e2e', 'assets');

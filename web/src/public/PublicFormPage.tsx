@@ -4,7 +4,7 @@ import type { MessageKey } from '../i18n/translate';
 import { LOCALE_NAMES, SUPPORTED_LOCALES, isLocale } from '../i18n/locales';
 import { Icon } from '../components/Icon';
 import { MANIFESTATION_CATEGORIES, type CategoryCode } from '../lib/categories';
-import { levelLabel } from '../lib/structure';
+import { locationLabel } from '../lib/location';
 import {
   ApiError,
   createUpload,
@@ -178,15 +178,12 @@ function PublicHeader() {
 
 function Place({ form }: { form: PublicForm }) {
   const { t } = useI18n();
-  const level = form.level
-    ? levelLabel(t, form.level.kind, form.level.number, form.level.name)
-    : null;
   return (
     <p className="pf__place" data-testid="pf-place">
       <span className="pf__place-condo">{form.condominium}</span>
       <span className="pf__place-env">
         <Icon name="building" className="icon icon--sm" />
-        {[form.environment, level].filter(Boolean).join(' · ')}
+        {locationLabel(t, form.level, form.environment)}
       </span>
     </p>
   );

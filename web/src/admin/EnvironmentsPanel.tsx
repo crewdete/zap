@@ -8,7 +8,8 @@ import { Alert } from '../components/Alert';
 import { EmptyState, LoadError, LoadingBlock, StatusBadge, TextField } from '../components/AdminUi';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
-import { levelLabel, type LevelKind } from '../lib/structure';
+import { levelDisplayRank, levelLabel, type LevelKind } from '../lib/structure';
+import { locationLabel } from '../lib/location';
 import type { CondominiumRow, EnvironmentRow } from './types';
 
 export interface LevelOption {
@@ -16,12 +17,18 @@ export interface LevelOption {
   kind: LevelKind;
   number: number | null;
   name: string | null;
-  position: number;
+  position: number | null;
+  sort_order: number | null;
+}
+
+/** Active levels in the editor's display order (garages, TÉRREO, floors, leisure areas). */
+export function toLevelOptions(rows: readonly LevelOption[]): LevelOption[] {
+  return [...rows].sort((a, b) => levelDisplayRank(a) - levelDisplayRank(b));
 }
 
 interface PanelData {
   environments: EnvironmentRow[];
-  /** Active levels of the building structure, top → bottom. */
+  /** Active levels of the building structure, in display order. */
   levels: LevelOption[];
   qrCounts: Map<string, number>;
 }
@@ -40,24 +47,24 @@ async function loadPanel(condominiumId: string): Promise<PanelData> {
       .order('name'),
     sb
       .from('condominium_level_labels')
-      .select('id, kind, number, name, position')
-      .eq('condominium_id', condominiumId)
-      .order('position', { ascending: false }),
+      .select('id, kind, number, name, position, sort_order')
+      .eq('condominium_id', condominiumId),
     sb.from('qr_codes').select('environment_id').eq('condominium_id', condominiumId),
   ]);
   const qrCounts = new Map<string, number>();
   for (const r of unwrap(q))
     qrCounts.set(r.environment_id, (qrCounts.get(r.environment_id) ?? 0) + 1);
   return {
-    environments: unwrap(e),
-    levels: unwrap(l) as LevelOption[],
+    environments: unwrap(e) as EnvironmentRow[],
+    levels: toLevelOptions(unwrap(l) as LevelOption[]),
     qrCounts,
   };
 }
 
 /**
- * Environments of one condominium (Condominium → Environment). Names are free text; the
- * manual order is the order residents and staff will see them.
+ * Environments of one condominium, grouped under their parent structural level (level →
+ * environment, docs/CONDOMINIUM_MANAGEMENT.md § 4). Every environment has exactly one parent;
+ * levels without environments are valid. The manual order applies among siblings.
  */
 export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow }) {
   const { t, formatNumber } = useI18n();
@@ -76,11 +83,20 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
   if (state.status === 'error') return <LoadError onRetry={reload} />;
   const { environments, levels, qrCounts } = state.data;
   const levelById = new Map(levels.map((l) => [l.id, l]));
+  // Groups in structure order; children of a removed level (archived only) come last.
+  const groups = levels
+    .map((level) => ({ level, items: environments.filter((e) => e.level_id === level.id) }))
+    .filter((g) => g.items.length > 0);
+  const orphans = environments.filter((e) => !levelById.has(e.level_id));
+  const flat = [...groups.flatMap((g) => g.items), ...orphans];
 
-  const move = async (index: number, delta: -1 | 1) => {
-    const order = [...environments];
-    const [item] = order.splice(index, 1);
-    order.splice(index + delta, 0, item!);
+  const move = async (siblings: EnvironmentRow[], index: number, delta: -1 | 1) => {
+    const group = [...siblings];
+    const [item] = group.splice(index, 1);
+    group.splice(index + delta, 0, item!);
+    const order = flat.flatMap((env) =>
+      env.level_id === siblings[0]!.level_id ? (env === siblings[0] ? group : []) : [env],
+    );
     setReorderedFrom(state);
     setError(null);
     const sb = getSupabase();
@@ -114,12 +130,86 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
       .eq('id', env.id);
     setBusy(false);
     if (e) {
-      setError(dbErrorKey(e));
+      setError(e.code === '23505' ? 'admin.environments.duplicate' : dbErrorKey(e));
       return;
     }
     setToggling(null);
     setNotice(env.is_active ? 'admin.environments.deactivated' : 'admin.environments.activated');
     reload();
+  };
+
+  const item = (env: EnvironmentRow, siblings: EnvironmentRow[], i: number) => {
+    const level = levelById.get(env.level_id);
+    const place = locationLabel(t, level ?? null, env.name);
+    return (
+      <li
+        key={env.id}
+        data-testid="environment-item"
+        data-inactive={!env.is_active}
+        data-location={place}
+      >
+        <span className="order-btns">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('admin.common.moveUp', { name: place })}
+            disabled={i === 0 || reordering}
+            onClick={() => void move(siblings, i, -1)}
+          >
+            <Icon name="arrowUp" className="icon icon--sm" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('admin.common.moveDown', { name: place })}
+            disabled={i === siblings.length - 1 || reordering}
+            onClick={() => void move(siblings, i, 1)}
+          >
+            <Icon name="arrowDown" className="icon icon--sm" />
+          </button>
+        </span>
+        <div className="item-list__main">
+          <div className="row">
+            <span className="item-list__title">{env.name}</span>
+            {!env.is_active && <StatusBadge kind="inactive" />}
+          </div>
+          <div className="item-list__meta">
+            {[
+              env.location,
+              t('admin.environments.qrCount', {
+                count: formatNumber(qrCounts.get(env.id) ?? 0),
+              }),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+          <div className="chips chips--spaced">
+            <span
+              className={`badge level-badge level-badge--${level?.kind ?? 'all'}`}
+              data-testid="environment-level"
+            >
+              {place}
+            </span>
+          </div>
+        </div>
+        <div className="item-list__actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(env)}>
+            {t('admin.common.edit')}
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            disabled={!env.is_active && !condominium.is_active}
+            onClick={() => {
+              setError(null);
+              setToggling(env);
+            }}
+          >
+            {t(env.is_active ? 'admin.common.deactivate' : 'admin.common.activate')}
+          </button>
+        </div>
+      </li>
+    );
   };
 
   return (
@@ -152,81 +242,22 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
           body={t('admin.environments.emptyBody')}
         />
       ) : (
-        <ul className="item-list" data-testid="environment-list">
-          {environments.map((env, i) => {
-            const level = env.level_id ? levelById.get(env.level_id) : undefined;
-            return (
-              <li key={env.id} data-testid="environment-item" data-inactive={!env.is_active}>
-                <span className="order-btns">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={t('admin.common.moveUp', { name: env.name })}
-                    disabled={i === 0 || reordering}
-                    onClick={() => void move(i, -1)}
-                  >
-                    <Icon name="arrowUp" className="icon icon--sm" />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={t('admin.common.moveDown', { name: env.name })}
-                    disabled={i === environments.length - 1 || reordering}
-                    onClick={() => void move(i, 1)}
-                  >
-                    <Icon name="arrowDown" className="icon icon--sm" />
-                  </button>
-                </span>
-                <div className="item-list__main">
-                  <div className="row">
-                    <span className="item-list__title">{env.name}</span>
-                    {!env.is_active && <StatusBadge kind="inactive" />}
-                  </div>
-                  <div className="item-list__meta">
-                    {[
-                      env.location,
-                      t('admin.environments.qrCount', {
-                        count: formatNumber(qrCounts.get(env.id) ?? 0),
-                      }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </div>
-                  <div className="chips chips--spaced">
-                    <span
-                      className={`badge level-badge level-badge--${level?.kind ?? 'all'}`}
-                      data-testid="environment-level"
-                    >
-                      {level
-                        ? levelLabel(t, level.kind, level.number, level.name)
-                        : t('admin.environments.wholeCondominium')}
-                    </span>
-                  </div>
-                </div>
-                <div className="item-list__actions">
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    onClick={() => setEditing(env)}
-                  >
-                    {t('admin.common.edit')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    disabled={!env.is_active && !condominium.is_active}
-                    onClick={() => {
-                      setError(null);
-                      setToggling(env);
-                    }}
-                  >
-                    {t(env.is_active ? 'admin.common.deactivate' : 'admin.common.activate')}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="stack" data-testid="environment-list">
+          {groups.map(({ level, items }) => (
+            <div key={level.id} className="env-group" data-testid="environment-group">
+              <h3 className="env-group__title">
+                {levelLabel(t, level.kind, level.number, level.name)}
+              </h3>
+              <ul className="item-list">{items.map((env, i) => item(env, items, i))}</ul>
+            </div>
+          ))}
+          {orphans.length > 0 && (
+            <div className="env-group" data-testid="environment-group">
+              <h3 className="env-group__title">{t('location.levelRemoved')}</h3>
+              <ul className="item-list">{orphans.map((env, i) => item(env, orphans, i))}</ul>
+            </div>
+          )}
+        </div>
       )}
 
       {editing && (
@@ -249,7 +280,7 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
             toggling.is_active
               ? 'admin.environments.deactivateTitle'
               : 'admin.environments.activateTitle',
-            { name: toggling.name },
+            { name: locationLabel(t, levelById.get(toggling.level_id) ?? null, toggling.name) },
           )}
           description={t(
             toggling.is_active
@@ -268,9 +299,14 @@ export function EnvironmentsPanel({ condominium }: { condominium: CondominiumRow
   );
 }
 
-function EnvironmentDialog({
+/**
+ * Create or edit a child environment. The parent level is mandatory (no parentless
+ * environment); changing it is the explicit reassignment operation.
+ */
+export function EnvironmentDialog({
   condominiumId,
   environment,
+  defaultLevelId,
   nextSortOrder,
   levels,
   onClose,
@@ -278,6 +314,7 @@ function EnvironmentDialog({
 }: {
   condominiumId: string;
   environment?: EnvironmentRow;
+  defaultLevelId?: string;
   nextSortOrder: number;
   levels: LevelOption[];
   onClose: () => void;
@@ -286,26 +323,27 @@ function EnvironmentDialog({
   const { t } = useI18n();
   const [name, setName] = useState(environment?.name ?? '');
   const [location, setLocation] = useState(environment?.location ?? '');
-  const [levelId, setLevelId] = useState(environment?.level_id ?? '');
-  const [errors, setErrors] = useState<Partial<Record<'name' | 'location', MessageKey>>>({});
+  const [levelId, setLevelId] = useState(environment?.level_id ?? defaultLevelId ?? '');
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'location' | 'level', MessageKey>>>(
+    {},
+  );
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  // The current parent may have been removed from the structure (archived child only).
+  const parentMissing = Boolean(levelId) && !levels.some((l) => l.id === levelId);
 
   const submit = async () => {
     const v: typeof errors = {};
     if (!name.trim()) v.name = 'admin.validation.required';
     else if (name.trim().length > 120) v.name = 'admin.validation.tooLong';
     if (location.trim().length > 200) v.location = 'admin.validation.tooLong';
+    if (!levelId) v.level = 'admin.environments.levelRequired';
     setErrors(v);
     if (Object.keys(v).length) return;
     setBusy(true);
     setError(null);
     const sb = getSupabase();
-    const values = {
-      name: name.trim(),
-      location: location.trim() || null,
-      level_id: levelId || null,
-    };
+    const values = { name: name.trim(), location: location.trim() || null, level_id: levelId };
     if (environment) {
       const { error: e } = await sb.from('environments').update(values).eq('id', environment.id);
       if (e) return fail(e.code === '23505' ? 'admin.environments.duplicate' : dbErrorKey(e));
@@ -343,6 +381,42 @@ function EnvironmentDialog({
       }
     >
       {error && <Alert kind="error">{t(error)}</Alert>}
+      <div className="field">
+        <label className="field__label" htmlFor="environment-level">
+          {t('admin.environments.level')}
+          <span className="field__required" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        </label>
+        <select
+          id="environment-level"
+          className="input"
+          value={parentMissing ? '' : levelId}
+          required
+          aria-invalid={errors.level ? true : undefined}
+          aria-describedby="environment-level-hint"
+          onChange={(e) => setLevelId(e.target.value)}
+        >
+          <option value="" disabled>
+            {t('admin.environments.levelPlaceholder')}
+          </option>
+          {levels.map((l) => (
+            <option key={l.id} value={l.id}>
+              {levelLabel(t, l.kind, l.number, l.name)}
+            </option>
+          ))}
+        </select>
+        {errors.level ? (
+          <span className="field__error" role="alert">
+            {t(errors.level)}
+          </span>
+        ) : (
+          <span className="field__hint" id="environment-level-hint">
+            {t('admin.environments.levelHint')}
+          </span>
+        )}
+      </div>
       <div className="form-grid form-grid--2">
         <TextField
           id="environment-name"
@@ -363,25 +437,6 @@ function EnvironmentDialog({
           maxLength={200}
           error={errors.location ? t(errors.location) : null}
         />
-      </div>
-      <div className="field">
-        <label className="field__label" htmlFor="environment-level">
-          {t('admin.environments.level')}
-        </label>
-        <select
-          id="environment-level"
-          className="input"
-          value={levelId}
-          onChange={(e) => setLevelId(e.target.value)}
-        >
-          <option value="">{t('admin.environments.wholeCondominium')}</option>
-          {levels.map((l) => (
-            <option key={l.id} value={l.id}>
-              {levelLabel(t, l.kind, l.number, l.name)}
-            </option>
-          ))}
-        </select>
-        <span className="field__hint">{t('admin.environments.levelHint')}</span>
       </div>
     </Dialog>
   );

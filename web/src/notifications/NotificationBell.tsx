@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { resolveLocation } from '../lib/location';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useI18n } from '../i18n/I18nProvider';
@@ -85,12 +86,25 @@ export function NotificationBell() {
                           <span className="visually-hidden"> — {t('notifications.unread')}</span>
                         )}
                       </span>
-                      <span className="notif-item__meta">
-                        {t('notifications.meta', {
-                          protocol: item.occurrences?.protocol ?? '',
-                          condominium: item.condominiums?.name ?? '',
-                        })}
+                      <span className="notif-item__meta" data-testid="notification-meta">
+                        {item.location
+                          ? t('notifications.metaPlace', {
+                              protocol: item.occurrences?.protocol ?? '',
+                              condominium: item.condominiums?.name ?? '',
+                              place: resolveLocation(t, item.location).current,
+                            })
+                          : t('notifications.meta', {
+                              protocol: item.occurrences?.protocol ?? '',
+                              condominium: item.condominiums?.name ?? '',
+                            })}
                       </span>
+                      {item.location?.location_changed && (
+                        <span className="notif-item__meta" data-testid="notification-original">
+                          {t('location.originalShort', {
+                            place: resolveLocation(t, item.location).original,
+                          })}
+                        </span>
+                      )}
                       <span className="notif-item__time">{formatDateTime(item.created_at)}</span>
                     </span>
                   </button>

@@ -24,6 +24,10 @@ export function dbErrorKey(error: DbError | null | undefined): MessageKey {
       return /level with active environments/i.test(msg)
         ? 'admin.structure.errorLevelInUse'
         : 'admin.errors.inUse';
+    case '23502':
+      return 'admin.environments.levelRequired';
+    case 'ZP409':
+      return 'admin.structure.errorConflict';
     case 'P0002':
       return 'admin.errors.notFound';
     case '23514':
@@ -35,7 +39,9 @@ export function dbErrorKey(error: DbError | null | undefined): MessageKey {
       if (/cannot also hold individual assignments/i.test(msg)) return 'admin.errors.scopeConflict';
       if (/exactly one TÉRREO/i.test(msg)) return 'admin.structure.errorGround';
       if (/floors must be above/i.test(msg)) return 'admin.structure.errorFloorBelow';
-      if (/garage cannot be above/i.test(msg)) return 'admin.structure.errorGarageAbove';
+      if (/garage cannot be above|garages must be below/i.test(msg))
+        return 'admin.structure.errorGarageAbove';
+      if (/leisure areas are not part/i.test(msg)) return 'admin.structure.errorLeisureSection';
       if (/leisure area needs a name/i.test(msg)) return 'admin.structure.errorLeisureName';
       if (/level is archived/i.test(msg)) return 'admin.structure.errorLevelArchived';
       return 'admin.errors.invalid';

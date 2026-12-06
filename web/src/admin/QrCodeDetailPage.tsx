@@ -27,6 +27,7 @@ import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { loadQrEntries, type QrListEntry } from './qrData';
 import { levelLabel } from '../lib/structure';
+import { locationLabel } from '../lib/location';
 
 interface DetailData {
   qr: QrListEntry | null;
@@ -303,7 +304,7 @@ export function QrCodeDetailPage() {
                 <div>
                   <dt>{t('admin.qr.environment')}</dt>
                   <dd>
-                    {qr.environmentName}
+                    {locationLabel(t, qr.level, qr.environmentName)}
                     {!qr.environmentActive && <StatusBadge kind="inactive" />}
                   </dd>
                 </div>
@@ -313,7 +314,7 @@ export function QrCodeDetailPage() {
                     {qr.level ? (
                       levelLabel(t, qr.level.kind, qr.level.number, qr.level.name)
                     ) : (
-                      <span className="muted">{t('admin.environments.wholeCondominium')}</span>
+                      <span className="muted">{t('location.levelRemoved')}</span>
                     )}
                   </dd>
                 </div>

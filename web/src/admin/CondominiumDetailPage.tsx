@@ -14,7 +14,7 @@ import { EnvironmentsPanel } from './EnvironmentsPanel';
 import { CondominiumTeamPanel } from './CondominiumTeamPanel';
 import { QrCodeList } from './QrCodeList';
 import { CondominiumStructurePanel } from './CondominiumStructurePanel';
-import type { StructureLevel } from '../lib/structure';
+import type { Structure } from '../lib/structure';
 import type { CondominiumRow } from './types';
 
 type Tab = 'structure' | 'environments' | 'team' | 'qr';
@@ -40,7 +40,7 @@ export function CondominiumDetailPage() {
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<MessageKey | null>(null);
   // Unsaved structure edits survive tab switches and name/address edits (reloads).
-  const [draft, setDraft] = useState<{ id: string; levels: StructureLevel[] } | null>(null);
+  const [draft, setDraft] = useState<{ id: string; structure: Structure } | null>(null);
 
   const back = { to: '/admin/condominiums', label: t('admin.condominiums.title') };
   if (state.status === 'loading') return <LoadingBlock />;
@@ -138,8 +138,8 @@ export function CondominiumDetailPage() {
             {tab === 'structure' && (
               <CondominiumStructurePanel
                 condominium={c}
-                draft={draft?.id === c.id ? draft.levels : null}
-                onDraftChange={(levels) => setDraft(levels ? { id: c.id, levels } : null)}
+                draft={draft?.id === c.id ? draft.structure : null}
+                onDraftChange={(structure) => setDraft(structure ? { id: c.id, structure } : null)}
               />
             )}
             {tab === 'environments' && <EnvironmentsPanel condominium={c} />}

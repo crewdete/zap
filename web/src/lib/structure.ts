@@ -2,17 +2,20 @@ import type { MessageKey } from '../i18n/translate';
 
 /**
  * Condominium building structure (docs/CONDOMINIUM_MANAGEMENT.md § 2). Mirrors the rules of
- * migration 20261206100100 (the database is authoritative and re-checks everything):
+ * migration 20261209100000 (the database is authoritative and re-checks everything):
  *   - exactly one TÉRREO, never moved, duplicated or removed;
- *   - floors only above TÉRREO; numbers 1º, 2º, … upward from TÉRREO;
- *   - garages below or above TÉRREO but never above a floor; GARAGEM 1, 2, … upward and
- *     GARAGEM -1, -2, … downward, counted outward from TÉRREO;
- *   - leisure areas carry their own name and may sit anywhere (except TÉRREO's slot);
- *     they never take a floor or garage number.
- * Lists are ordered from TOP to BOTTOM, like the building on screen.
+ *   - every garage BELOW TÉRREO, numbered GARAGEM -1, -2, … downward (never positive);
+ *   - every floor ABOVE TÉRREO, numbered 1º, 2º, … upward, gap-free;
+ *   - leisure areas are independent levels with their own name and order; they never take a
+ *     number and reordering them never changes floor or garage numbers.
+ *
+ * The editor keeps one list per section, in DISPLAY order (top of the screen first), as the
+ * owner specified: garages GARAGEM -N … GARAGEM -1, then TÉRREO, then floors 1º … nº, then
+ * the leisure areas. A card can only move inside its own section.
  */
 
 export type LevelKind = 'ground' | 'floor' | 'garage' | 'leisure';
+export type Section = 'garages' | 'floors' | 'leisure';
 
 export interface StructureLevel {
   /** Stable key for rendering and dragging (the id for saved levels). */
@@ -23,6 +26,23 @@ export interface StructureLevel {
   name: string;
 }
 
+export interface Structure {
+  ground: StructureLevel;
+  /** Display order: deepest first (GARAGEM -N … GARAGEM -1). */
+  garages: StructureLevel[];
+  /** Display order: 1º ANDAR first, top floor last. */
+  floors: StructureLevel[];
+  /** Their own order. */
+  leisure: StructureLevel[];
+}
+
+export const SECTIONS: readonly Section[] = ['garages', 'floors', 'leisure'];
+export const SECTION_KIND: Record<Section, Exclude<LevelKind, 'ground'>> = {
+  garages: 'garage',
+  floors: 'floor',
+  leisure: 'leisure',
+};
+
 export const LEISURE_NAME_MAX = 60;
 
 let seq = 0;
@@ -31,123 +51,136 @@ export function newKey(): string {
   return `new-${Date.now().toString(36)}-${seq}`;
 }
 
-export function initialStructure(): StructureLevel[] {
-  return [{ key: newKey(), id: null, kind: 'ground', name: '' }];
+export function initialStructure(): Structure {
+  return {
+    ground: { key: newKey(), id: null, kind: 'ground', name: '' },
+    garages: [],
+    floors: [],
+    leisure: [],
+  };
 }
 
-/** Position-derived numbers (null for TÉRREO and leisure areas), aligned with `levels`. */
-export function levelNumbers(levels: readonly StructureLevel[]): (number | null)[] {
-  const g = levels.findIndex((l) => l.kind === 'ground');
-  const numbers: (number | null)[] = levels.map(() => null);
-  let floor = 0;
-  let up = 0;
-  for (let i = levels.length - 1; i >= 0; i -= 1) {
-    // bottom → top
-    if (levels[i]!.kind === 'floor') numbers[i] = ++floor;
-    if (levels[i]!.kind === 'garage' && i < g) numbers[i] = ++up;
-  }
-  let down = 0;
-  for (let i = g + 1; i < levels.length; i += 1) {
-    if (levels[i]!.kind === 'garage') numbers[i] = -++down;
-  }
-  return numbers;
+/** Number of the card at display index `i` of a section (null for leisure areas). */
+export function sectionNumber(structure: Structure, section: Section, i: number): number | null {
+  if (section === 'floors') return i + 1;
+  if (section === 'garages') return -(structure.garages.length - i);
+  return null;
 }
 
 export type StructureProblem =
   | 'admin.structure.errorGround'
   | 'admin.structure.errorFloorBelow'
   | 'admin.structure.errorGarageAbove'
+  | 'admin.structure.errorLeisureSection'
   | 'admin.structure.errorLeisureName';
 
 /** First rule the structure breaks, or null when it is valid. */
-export function structureProblem(levels: readonly StructureLevel[]): StructureProblem | null {
-  const grounds = levels.filter((l) => l.kind === 'ground').length;
-  if (grounds !== 1) return 'admin.structure.errorGround';
-  const g = levels.findIndex((l) => l.kind === 'ground');
-  if (levels.some((l, i) => l.kind === 'floor' && i > g)) return 'admin.structure.errorFloorBelow';
-  const lowestFloor = levels.reduce((acc, l, i) => (l.kind === 'floor' ? i : acc), -1);
-  if (levels.some((l, i) => l.kind === 'garage' && i < lowestFloor)) {
-    return 'admin.structure.errorGarageAbove';
+export function structureProblem(structure: Structure): StructureProblem | null {
+  if (structure.ground.kind !== 'ground') return 'admin.structure.errorGround';
+  if (structure.garages.some((l) => l.kind !== 'garage')) {
+    return structure.garages.some((l) => l.kind === 'floor')
+      ? 'admin.structure.errorFloorBelow'
+      : 'admin.structure.errorLeisureSection';
   }
-  if (
-    levels.some(
-      (l) => l.kind === 'leisure' && (!l.name.trim() || l.name.trim().length > LEISURE_NAME_MAX),
-    )
-  ) {
+  if (structure.floors.some((l) => l.kind !== 'floor')) {
+    return structure.floors.some((l) => l.kind === 'garage')
+      ? 'admin.structure.errorGarageAbove'
+      : 'admin.structure.errorLeisureSection';
+  }
+  if (structure.leisure.some((l) => l.kind !== 'leisure'))
+    return 'admin.structure.errorLeisureSection';
+  if (structure.leisure.some((l) => !l.name.trim() || l.name.trim().length > LEISURE_NAME_MAX)) {
     return 'admin.structure.errorLeisureName';
   }
   return null;
 }
 
+/** Why a card of `kind` may not leave its own section (always refused). */
+export function crossSectionProblem(
+  kind: LevelKind,
+): StructureProblem | 'admin.structure.errorGroundFixed' {
+  if (kind === 'garage') return 'admin.structure.errorGarageAbove';
+  if (kind === 'floor') return 'admin.structure.errorFloorBelow';
+  if (kind === 'leisure') return 'admin.structure.errorLeisureSection';
+  return 'admin.structure.errorGroundFixed';
+}
+
 /** The list with the card at `from` moved to final index `to`. */
-export function moveLevel(levels: readonly StructureLevel[], from: number, to: number) {
-  const next = [...levels];
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  const next = [...list];
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item!);
   return next;
 }
 
-/** Placement rule broken by moving `from` → `to` (TÉRREO itself never moves), or null. */
-export function moveProblem(
-  levels: readonly StructureLevel[],
+/** The structure with a card moved inside its section. Out-of-range targets are refused. */
+export function moveInSection(
+  structure: Structure,
+  section: Section,
   from: number,
   to: number,
-): StructureProblem | 'admin.structure.errorGroundFixed' | null {
-  if (levels[from]?.kind === 'ground') return 'admin.structure.errorGroundFixed';
-  if (from === to) return null;
-  return structureProblem(moveLevel(levels, from, to));
-}
-
-/** Final indexes the card at `from` may be dropped at. */
-export function allowedTargets(levels: readonly StructureLevel[], from: number): number[] {
-  if (levels[from]?.kind === 'ground') return [];
-  return levels.map((_, to) => to).filter((to) => moveProblem(levels, from, to) === null);
+): Structure | null {
+  const list = structure[section];
+  if (from < 0 || from >= list.length || to < 0 || to >= list.length) return null;
+  return { ...structure, [section]: moveItem(list, from, to) };
 }
 
 /**
  * Adds a card where it is always valid:
- *  - floor: directly above the highest floor (or above TÉRREO and upper garages if none);
- *  - garage: at the bottom of the building (deepest level);
- *  - leisure area: at the top, with a default name the administrator can change.
+ *  - garage: the new deepest garage (GARAGEM -N-1), existing numbers unchanged;
+ *  - floor: the new top floor;
+ *  - leisure area: last, with a default name the administrator can change.
  */
 export function addLevel(
-  levels: readonly StructureLevel[],
+  structure: Structure,
   kind: Exclude<LevelKind, 'ground'>,
   defaultLeisureName = '',
-): StructureLevel[] {
+): Structure {
   const card: StructureLevel = {
     key: newKey(),
     id: null,
     kind,
     name: kind === 'leisure' ? defaultLeisureName : '',
   };
-  const next = [...levels];
-  if (kind === 'floor') {
-    const topFloor = next.findIndex((l) => l.kind === 'floor');
-    if (topFloor >= 0) {
-      next.splice(topFloor, 0, card);
-    } else {
-      const g = next.findIndex((l) => l.kind === 'ground');
-      // Above TÉRREO and above any garage that sits above TÉRREO.
-      let at = g;
-      while (at > 0 && next[at - 1]!.kind === 'garage') at -= 1;
-      next.splice(at, 0, card);
-    }
-  } else if (kind === 'garage') {
-    next.push(card);
-  } else {
-    next.unshift(card);
-  }
-  return next;
+  if (kind === 'garage') return { ...structure, garages: [card, ...structure.garages] };
+  if (kind === 'floor') return { ...structure, floors: [...structure.floors, card] };
+  return { ...structure, leisure: [...structure.leisure, card] };
 }
 
-/** Payload for admin_save_condominium_structure / admin_create_condominium (top → bottom). */
-export function structurePayload(levels: readonly StructureLevel[]) {
-  return levels.map((l) => ({
-    id: l.id,
-    kind: l.kind,
-    ...(l.kind === 'leisure' ? { name: l.name.trim() } : {}),
-  }));
+export function removeLevel(structure: Structure, section: Section, i: number): Structure {
+  return { ...structure, [section]: structure[section].filter((_, j) => j !== i) };
+}
+
+export function renameLeisure(structure: Structure, i: number, name: string): Structure {
+  return {
+    ...structure,
+    leisure: structure.leisure.map((l, j) => (j === i ? { ...l, name } : l)),
+  };
+}
+
+export function levelCounts(structure: Structure) {
+  return {
+    floors: structure.floors.length,
+    garages: structure.garages.length,
+    leisure: structure.leisure.length,
+  };
+}
+
+/**
+ * Payload for admin_save_condominium_structure / admin_create_condominium: the vertical stack
+ * from TOP to BOTTOM (top floor … 1º, TÉRREO, GARAGEM -1 … -N), then the leisure areas in
+ * their order (their array position only sets the leisure order).
+ */
+export function structurePayload(structure: Structure) {
+  const vertical = [
+    ...[...structure.floors].reverse(),
+    structure.ground,
+    ...[...structure.garages].reverse(),
+  ];
+  return [
+    ...vertical.map((l) => ({ id: l.id, kind: l.kind })),
+    ...structure.leisure.map((l) => ({ id: l.id, kind: l.kind, name: l.name.trim() })),
+  ];
 }
 
 export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -165,11 +198,45 @@ export function levelLabel(
   return (name ?? '').trim() || t('structure.leisureDefault');
 }
 
-/** Saved levels (from condominium_level_labels) as editor cards, top → bottom. */
-export function fromRows(
-  rows: readonly { id: string; kind: LevelKind; name: string | null; position: number }[],
-): StructureLevel[] {
-  return [...rows]
-    .sort((a, b) => b.position - a.position)
-    .map((r) => ({ key: r.id, id: r.id, kind: r.kind, name: r.name ?? '' }));
+export interface LevelRow {
+  id: string;
+  kind: LevelKind;
+  name: string | null;
+  position: number | null;
+  sort_order: number | null;
+}
+
+/** Saved levels (from condominium_level_labels) as the editor's sections. */
+export function fromRows(rows: readonly LevelRow[]): Structure {
+  const card = (r: LevelRow): StructureLevel => ({
+    key: r.id,
+    id: r.id,
+    kind: r.kind,
+    name: r.name ?? '',
+  });
+  const ground = rows.find((r) => r.kind === 'ground');
+  const by = (kind: LevelKind, key: 'position' | 'sort_order') =>
+    rows
+      .filter((r) => r.kind === kind)
+      .sort((a, b) => (a[key] ?? 0) - (b[key] ?? 0))
+      .map(card);
+  return {
+    ground: ground ? card(ground) : initialStructure().ground,
+    garages: by('garage', 'position'),
+    floors: by('floor', 'position'),
+    leisure: by('leisure', 'sort_order'),
+  };
+}
+
+/**
+ * Display order of saved levels for lists and selects (same as the editor): garages from the
+ * deepest, TÉRREO, floors upward, then leisure areas in their order.
+ */
+export function levelDisplayRank(l: {
+  kind: LevelKind;
+  position: number | null;
+  sort_order: number | null;
+}): number {
+  if (l.kind === 'leisure') return 1_000_000 + (l.sort_order ?? 0);
+  return l.position ?? 0;
 }

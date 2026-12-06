@@ -95,7 +95,9 @@ test('02–04 role interfaces', async ({ browser }) => {
 
   const coord = await open(browser, DESKTOP, 'coordinator');
   await coord.goto('/app/occurrences');
-  await expect(coord.getByTestId('occ-condo-card')).toHaveCount(4);
+  await expect(
+    coord.getByTestId('occ-condo-card').filter({ hasText: 'Residencial Jardim Botânico (DEMO)' }),
+  ).toHaveCount(1);
   await shot(coord, '04-coordinator-interface');
   await coord.context().close();
 });

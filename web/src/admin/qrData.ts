@@ -16,7 +16,7 @@ export interface QrListEntry extends QrCodeRow {
   condominiumName: string;
   environmentName: string;
   environmentActive: boolean;
-  /** Level of the environment, or null when it spans the whole condominium. */
+  /** Parent level of the environment (null only if that level was removed). */
   level: LevelInfo | null;
 }
 

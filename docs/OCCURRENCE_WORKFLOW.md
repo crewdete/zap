@@ -17,9 +17,28 @@
 the condominium's list (filters: open / closed / all, category) → the occurrence detail. A push or
 bell notification opens the detail directly (`/occurrences/<id>`, via login if needed).
 
-The detail shows: protocol, category, condominium · environment · level; both flows with the
+The detail shows: protocol, category, condominium · **LEVEL → ENVIRONMENT** (§ 2a); both flows with the
 current step; who assumed; the resident's observation and attachments; staff evidence; the full
 history (every cycle). Screens update live while open.
+
+## 2a. Location — original and current (Phase 08)
+
+Every location reads **PARENT → CHILD**, e.g. `2º ANDAR → Hall social` (BR-92).
+
+- **Original location**: the snapshot saved with the submission (environment name, level kind,
+  number and name). It never changes.
+- **Current location**: the environment's level in today's structure (view
+  `occurrence_locations`). It changes if the ADM reorders floors or garages, renames a leisure
+  area or moves the environment to another level.
+- When both are equal, the detail shows a single **LOCAL** row. When they differ:
+  - detail: **LOCAL ATUAL** (go here) and **LOCAL ORIGINAL**, plus a note explaining that the
+    structure changed after the submission;
+  - cards: the current location, with a "Local alterado" badge and "Original: …";
+  - notifications: the current location in the meta line and "Original: …" below it;
+  - dashboard: rows and the environment filter are per environment and show the current label.
+- Same for ADM, coordinators (TODOS and restricted) and encarregados; access follows the
+  occurrence RLS. If the level was archived, the current location reads
+  "ENVIRONMENT (nível removido)".
 
 ## 3. Encarregado
 

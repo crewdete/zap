@@ -232,8 +232,9 @@ test.describe('supervision dashboard', () => {
       .getByTestId('dash-environment')
       .locator('option')
       .allTextContents();
-    expect(envOptions).toContain('Hall social');
-    expect(envOptions).not.toContain('Garagem G1');
+    // Phase 08: options read PARENT → CHILD.
+    expect(envOptions).toContain('TÉRREO → Hall social');
+    expect(envOptions.some((o) => o.includes('Garagem G1'))).toBe(false);
 
     // Reload keeps the view (filters live in the URL).
     await page.reload();

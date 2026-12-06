@@ -1,122 +1,207 @@
 import { describe, expect, it } from 'vitest';
 import {
   addLevel,
-  allowedTargets,
+  crossSectionProblem,
   fromRows,
   initialStructure,
+  levelDisplayRank,
   levelLabel,
-  levelNumbers,
-  moveLevel,
-  moveProblem,
+  moveInSection,
+  removeLevel,
+  sectionNumber,
   structurePayload,
   structureProblem,
-  type LevelKind,
-  type StructureLevel,
+  type Section,
+  type Structure,
 } from './structure';
+import { locationLabel, resolveLocation, type OccurrenceLocation } from './location';
 
-/** Builds a top → bottom structure from kind letters: F floor, G ground, P garage, L leisure. */
-function build(spec: string): StructureLevel[] {
-  const kinds: Record<string, LevelKind> = { F: 'floor', G: 'ground', P: 'garage', L: 'leisure' };
-  return [...spec].map((c, i) => ({
-    key: `k${i}`,
-    id: null,
-    kind: kinds[c]!,
-    name: c === 'L' ? 'ÁREA DE LAZER' : '',
-  }));
+const t = ((key: string, vars?: Record<string, string | number>) =>
+  ({
+    'structure.ground': 'TÉRREO',
+    'structure.floor': `${vars?.n}º ANDAR`,
+    'structure.garage': `GARAGEM ${vars?.n}`,
+    'structure.leisureDefault': 'ÁREA DE LAZER',
+    'location.levelRemoved': 'nível removido',
+  })[key] ?? key) as Parameters<typeof levelLabel>[0];
+
+function build(garages: number, floors: number, leisure: string[] = []): Structure {
+  let s = initialStructure();
+  for (let i = 0; i < garages; i += 1) s = addLevel(s, 'garage');
+  for (let i = 0; i < floors; i += 1) s = addLevel(s, 'floor');
+  for (const name of leisure) s = addLevel(s, 'leisure', name);
+  return s;
 }
-const LETTER: Record<LevelKind, string> = { floor: 'F', ground: 'G', garage: 'P', leisure: 'L' };
-const kinds = (levels: StructureLevel[]) => levels.map((l) => LETTER[l.kind]).join('');
 
-describe('building structure', () => {
-  it('starts with exactly one TÉRREO', () => {
+/** Labels of a section in display order. */
+const labels = (s: Structure, section: Section) =>
+  s[section].map((l, i) => levelLabel(t, l.kind, sectionNumber(s, section, i), l.name || null));
+
+describe('building structure (Phase 08 model)', () => {
+  it('starts with exactly one TÉRREO and nothing else', () => {
     const s = initialStructure();
-    expect(s).toHaveLength(1);
-    expect(s[0]!.kind).toBe('ground');
+    expect(s.ground.kind).toBe('ground');
+    expect(s.garages).toHaveLength(0);
+    expect(s.floors).toHaveLength(0);
+    expect(s.leisure).toHaveLength(0);
     expect(structureProblem(s)).toBeNull();
   });
 
-  it('numbers floors upward and garages outward from TÉRREO; leisure has no number', () => {
-    // L, F3, F2, F1, P2, P1, G, P-1, P-2
-    expect(levelNumbers(build('LFFFPPGPP'))).toEqual([null, 3, 2, 1, 2, 1, null, -1, -2]);
-    expect(levelNumbers(build('FLFGLP'))).toEqual([2, null, 1, null, null, -1]);
+  it('numbers garages -N … -1 (display order) and floors 1º … nº; never a positive garage', () => {
+    const s = build(3, 4);
+    expect(labels(s, 'garages')).toEqual(['GARAGEM -3', 'GARAGEM -2', 'GARAGEM -1']);
+    expect(labels(s, 'floors')).toEqual(['1º ANDAR', '2º ANDAR', '3º ANDAR', '4º ANDAR']);
+    expect(s.garages.every((_, i) => (sectionNumber(s, 'garages', i) ?? 0) < 0)).toBe(true);
   });
 
-  it('renumbers automatically after a reorder', () => {
-    const s = build('FFGPP');
-    const moved = moveLevel(s, 0, 1); // swap the two floors
-    expect(moved.map((l) => l.key)).toEqual(['k1', 'k0', 'k2', 'k3', 'k4']);
-    expect(levelNumbers(moved)).toEqual([2, 1, null, -1, -2]);
+  it('adds a garage as the new deepest level without renumbering the others', () => {
+    const s = build(2, 0);
+    const keyOfMinus1 = s.garages[1]!.key;
+    const next = addLevel(s, 'garage');
+    expect(labels(next, 'garages')).toEqual(['GARAGEM -3', 'GARAGEM -2', 'GARAGEM -1']);
+    expect(next.garages[2]!.key).toBe(keyOfMinus1);
   });
 
-  it('enforces every placement rule', () => {
-    expect(structureProblem(build('FG'))).toBeNull();
-    expect(structureProblem(build('F'))).toBe('admin.structure.errorGround');
-    expect(structureProblem(build('GFG'))).toBe('admin.structure.errorGround');
-    expect(structureProblem(build('GF'))).toBe('admin.structure.errorFloorBelow');
-    expect(structureProblem(build('PFG'))).toBe('admin.structure.errorGarageAbove');
-    expect(structureProblem(build('FPG'))).toBeNull();
-    expect(structureProblem(build('LFLGLPL'))).toBeNull();
-    const blank = build('LG');
-    blank[0]!.name = '   ';
-    expect(structureProblem(blank)).toBe('admin.structure.errorLeisureName');
-    blank[0]!.name = 'x'.repeat(61);
-    expect(structureProblem(blank)).toBe('admin.structure.errorLeisureName');
+  it('renumbers after reordering floors and garages', () => {
+    const s = build(2, 3);
+    const top = s.floors[2]!.key;
+    const moved = moveInSection(s, 'floors', 2, 0)!;
+    expect(moved.floors[0]!.key).toBe(top); // the former 3º ANDAR is now 1º ANDAR
+    expect(labels(moved, 'floors')).toEqual(['1º ANDAR', '2º ANDAR', '3º ANDAR']);
+    const deepest = s.garages[0]!.key;
+    const g = moveInSection(s, 'garages', 0, 1)!;
+    expect(g.garages[1]!.key).toBe(deepest); // the former GARAGEM -2 is now GARAGEM -1
   });
 
-  it('never moves TÉRREO and refuses invalid drops', () => {
-    const s = build('FFGP');
-    expect(moveProblem(s, 2, 0)).toBe('admin.structure.errorGroundFixed');
-    expect(allowedTargets(s, 2)).toEqual([]);
-    expect(moveProblem(s, 0, 3)).toBe('admin.structure.errorFloorBelow');
-    expect(moveProblem(s, 3, 0)).toBe('admin.structure.errorGarageAbove');
-    expect(allowedTargets(s, 0)).toEqual([0, 1]);
-    // A garage may go just above TÉRREO (below every floor) or stay below it.
-    expect(allowedTargets(s, 3)).toEqual([2, 3]);
-    // Leisure areas may go anywhere except TÉRREO's slot is still TÉRREO's.
-    const l = build('LFGP');
-    expect(allowedTargets(l, 0)).toEqual([0, 1, 2, 3]);
-    expect(kinds(moveLevel(l, 0, 3))).toBe('FGPL');
+  it('renumbers without gaps after removing a floor', () => {
+    const s = build(0, 3);
+    const third = s.floors[2]!.key;
+    const next = removeLevel(s, 'floors', 1);
+    expect(labels(next, 'floors')).toEqual(['1º ANDAR', '2º ANDAR']);
+    expect(next.floors[1]!.key).toBe(third); // former 3º is now 2º
   });
 
-  it('adds cards where they are always valid', () => {
-    let s = initialStructure();
-    s = addLevel(s, 'garage');
-    s = addLevel(s, 'floor');
-    s = addLevel(s, 'floor');
-    s = addLevel(s, 'leisure', 'ÁREA DE LAZER');
-    expect(kinds(s)).toBe('LFFGP');
-    expect(structureProblem(s)).toBeNull();
-    // With an upper garage and no floors, a new floor goes above the garage.
-    const upper = moveLevel(addLevel(initialStructure(), 'garage'), 1, 0);
-    expect(kinds(upper)).toBe('PG');
-    expect(kinds(addLevel(upper, 'floor'))).toBe('FPG');
-    expect(new Set(s.map((l) => l.key)).size).toBe(s.length);
-  });
-
-  it('builds the save payload and reads saved rows top → bottom', () => {
-    const rows = [
-      { id: 'a', kind: 'ground' as const, name: null, position: 0 },
-      { id: 'b', kind: 'floor' as const, name: null, position: 1 },
-      { id: 'c', kind: 'leisure' as const, name: ' Piscina ', position: 2 },
-      { id: 'd', kind: 'garage' as const, name: null, position: -1 },
-    ];
-    const levels = fromRows(rows);
-    expect(levels.map((l) => l.id)).toEqual(['c', 'b', 'a', 'd']);
-    expect(structurePayload(levels)).toEqual([
-      { id: 'c', kind: 'leisure', name: 'Piscina' },
-      { id: 'b', kind: 'floor' },
-      { id: 'a', kind: 'ground' },
-      { id: 'd', kind: 'garage' },
+  it('supports several named leisure areas, reordered without touching numbers', () => {
+    const s = build(1, 2, ['ÁREA DE LAZER — COBERTURA', 'ÁREA DE LAZER — EXTERNA']);
+    const before = [...labels(s, 'garages'), ...labels(s, 'floors')];
+    const moved = moveInSection(s, 'leisure', 0, 1)!;
+    expect(labels(moved, 'leisure')).toEqual([
+      'ÁREA DE LAZER — EXTERNA',
+      'ÁREA DE LAZER — COBERTURA',
     ]);
+    expect([...labels(moved, 'garages'), ...labels(moved, 'floors')]).toEqual(before);
+    expect(sectionNumber(moved, 'leisure', 0)).toBeNull();
   });
 
-  it('formats labels', () => {
-    const t = (key: string, vars?: Record<string, string | number>) =>
-      `${key}${vars ? `:${vars.n}` : ''}`;
-    expect(levelLabel(t, 'ground', null, null)).toBe('structure.ground');
-    expect(levelLabel(t, 'floor', 3, null)).toBe('structure.floor:3');
-    expect(levelLabel(t, 'garage', -1, null)).toBe('structure.garage:-1');
-    expect(levelLabel(t, 'leisure', null, ' Piscina ')).toBe('Piscina');
-    expect(levelLabel(t, 'leisure', null, '')).toBe('structure.leisureDefault');
+  it('refuses moves outside the section and explains why', () => {
+    const s = build(1, 1);
+    expect(moveInSection(s, 'garages', 0, 1)).toBeNull();
+    expect(moveInSection(s, 'floors', 0, -1)).toBeNull();
+    expect(crossSectionProblem('garage')).toBe('admin.structure.errorGarageAbove');
+    expect(crossSectionProblem('floor')).toBe('admin.structure.errorFloorBelow');
+    expect(crossSectionProblem('leisure')).toBe('admin.structure.errorLeisureSection');
+    expect(crossSectionProblem('ground')).toBe('admin.structure.errorGroundFixed');
+  });
+
+  it('detects misplaced cards and unnamed leisure areas', () => {
+    const s = build(1, 1, ['X']);
+    expect(structureProblem({ ...s, floors: [...s.floors, s.garages[0]!] })).toBe(
+      'admin.structure.errorGarageAbove',
+    );
+    expect(structureProblem({ ...s, garages: [...s.garages, s.floors[0]!] })).toBe(
+      'admin.structure.errorFloorBelow',
+    );
+    expect(structureProblem({ ...s, floors: [...s.floors, s.leisure[0]!] })).toBe(
+      'admin.structure.errorLeisureSection',
+    );
+    const blank = build(0, 0, ['   ']);
+    expect(structureProblem(blank)).toBe('admin.structure.errorLeisureName');
+  });
+
+  it('builds the payload: vertical stack top → bottom, then leisure areas in order', () => {
+    const s = build(2, 2, ['A', 'B']);
+    expect(structurePayload(s).map((p) => `${p.kind}${'name' in p ? `:${p.name}` : ''}`)).toEqual([
+      'floor',
+      'floor',
+      'ground',
+      'garage',
+      'garage',
+      'leisure:A',
+      'leisure:B',
+    ]);
+    // Top floor first, deepest garage last.
+    const payload = structurePayload(s);
+    expect(payload[0]).toMatchObject({ id: s.floors[1]!.id });
+  });
+
+  it('reads saved rows back into sections', () => {
+    const s = fromRows([
+      { id: 'g', kind: 'ground', name: null, position: 0, sort_order: null },
+      { id: 'f2', kind: 'floor', name: null, position: 2, sort_order: null },
+      { id: 'f1', kind: 'floor', name: null, position: 1, sort_order: null },
+      { id: 'p1', kind: 'garage', name: null, position: -1, sort_order: null },
+      { id: 'p2', kind: 'garage', name: null, position: -2, sort_order: null },
+      { id: 'l2', kind: 'leisure', name: 'EXTERNA', position: null, sort_order: 2 },
+      { id: 'l1', kind: 'leisure', name: 'COBERTURA', position: null, sort_order: 1 },
+    ]);
+    expect(s.ground.id).toBe('g');
+    expect(s.garages.map((l) => l.id)).toEqual(['p2', 'p1']);
+    expect(s.floors.map((l) => l.id)).toEqual(['f1', 'f2']);
+    expect(s.leisure.map((l) => l.id)).toEqual(['l1', 'l2']);
+  });
+
+  it('orders levels for selects like the editor', () => {
+    const rows = [
+      { kind: 'leisure' as const, position: null, sort_order: 1 },
+      { kind: 'floor' as const, position: 1, sort_order: null },
+      { kind: 'ground' as const, position: 0, sort_order: null },
+      { kind: 'garage' as const, position: -1, sort_order: null },
+    ];
+    expect(
+      [...rows].sort((a, b) => levelDisplayRank(a) - levelDisplayRank(b)).map((r) => r.kind),
+    ).toEqual(['garage', 'ground', 'floor', 'leisure']);
+  });
+});
+
+describe('location labels', () => {
+  it('always shows the parent with the child', () => {
+    expect(locationLabel(t, { kind: 'ground', number: null, name: null }, 'HALL')).toBe(
+      'TÉRREO → HALL',
+    );
+    expect(locationLabel(t, { kind: 'garage', number: -1, name: null }, 'CIRCULAÇÃO')).toBe(
+      'GARAGEM -1 → CIRCULAÇÃO',
+    );
+    expect(
+      locationLabel(
+        t,
+        { kind: 'leisure', number: null, name: 'ÁREA DE LAZER — COBERTURA' },
+        'PISCINA',
+      ),
+    ).toBe('ÁREA DE LAZER — COBERTURA → PISCINA');
+  });
+
+  it('distinguishes the original and current location of an occurrence', () => {
+    const loc: OccurrenceLocation = {
+      occurrence_id: 'o',
+      original_environment_name: 'HALL',
+      original_level_kind: 'floor',
+      original_level_number: 7,
+      original_level_name: null,
+      current_environment_name: 'HALL',
+      current_environment_active: true,
+      current_level_kind: 'floor',
+      current_level_number: 6,
+      current_level_name: null,
+      location_changed: true,
+    };
+    expect(resolveLocation(t, loc)).toEqual({
+      original: '7º ANDAR → HALL',
+      current: '6º ANDAR → HALL',
+      changed: true,
+      inactive: false,
+    });
+    expect(
+      resolveLocation(t, { ...loc, current_level_kind: null, current_level_number: null }).current,
+    ).toBe('HALL (nível removido)');
   });
 });

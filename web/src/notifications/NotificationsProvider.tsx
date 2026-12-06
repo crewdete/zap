@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { OCCURRENCE_LOCATION_COLUMNS, type OccurrenceLocation } from '../lib/location';
 import { useAuth } from '../auth/AuthProvider';
 import { getSupabase } from '../lib/supabase';
 import { useLiveReload, type LiveStatus } from '../lib/realtime';
@@ -38,6 +39,8 @@ export interface AppNotification {
   condominium_id: string;
   occurrences: { protocol: string } | null;
   condominiums: { name: string } | null;
+  /** Original vs current location of the occurrence (Phase 08). */
+  location?: OccurrenceLocation;
 }
 
 interface NotificationsValue {
@@ -85,8 +88,22 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         .eq('recipient_id', userId)
         .is('read_at', null),
     ]);
+    let items = list.error ? null : ((list.data ?? []) as unknown as AppNotification[]);
+    if (items?.length) {
+      const ids = [...new Set(items.map((n) => n.occurrence_id))];
+      const locs = await supabase
+        .from('occurrence_locations')
+        .select(OCCURRENCE_LOCATION_COLUMNS)
+        .in('occurrence_id', ids);
+      if (!locs.error) {
+        const byId = new Map(
+          (locs.data as unknown as OccurrenceLocation[]).map((l) => [l.occurrence_id, l]),
+        );
+        items = items.map((n) => ({ ...n, location: byId.get(n.occurrence_id) }));
+      }
+    }
     return {
-      items: list.error ? null : ((list.data ?? []) as unknown as AppNotification[]),
+      items,
       unread: count.error ? null : (count.count ?? 0),
     };
   }, [userId]);

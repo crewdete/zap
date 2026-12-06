@@ -636,16 +636,117 @@ a.table__primary:hover {
   background: var(--color-green-50);
 }
 
-.structure__card.is-dragging {
+/* An item = the level card plus its optional nested child environments (moved together). */
+.structure__item {
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+
+.structure__item.is-dragging {
   z-index: 2;
-  box-shadow: var(--shadow-overlay);
   opacity: 0.92;
   transition: none;
 }
 
-.structure[data-dragging] .structure__card:not(.is-dragging) {
+.structure__item.is-dragging > .structure__card {
+  box-shadow: var(--shadow-overlay);
+}
+
+.structure[data-dragging] .structure__item:not(.is-dragging) {
   transition: opacity 120ms;
   opacity: 0.8;
+}
+
+/* Sections: garages (below TÉRREO), the fixed TÉRREO, floors (above), independent leisure areas. */
+.structure__section {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.structure__section--ground {
+  border-color: var(--color-orange-600);
+}
+
+.structure__section--leisure {
+  border-style: dashed;
+}
+
+.structure__section.is-invalid {
+  border-color: var(--color-red-700);
+  box-shadow: 0 0 0 1px var(--color-red-700);
+}
+
+.structure__section-title {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.structure__section-empty {
+  margin: 0;
+}
+
+.structure__indicator-out {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-red-700);
+}
+
+/* Child environments: indented under their parent, with a tree mark (not colour alone). */
+.structure__children {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  margin-left: calc(var(--touch-target) + var(--space-2));
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-border);
+}
+
+.structure__children > ul {
+  display: grid;
+  flex-basis: 100%;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.structure__child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  font-size: var(--text-sm);
+}
+
+.structure__child.is-inactive .structure__child-name {
+  color: var(--color-text-tertiary);
+  text-decoration: line-through;
+}
+
+.structure__child-mark {
+  color: var(--color-text-tertiary);
+  font-family: monospace;
+}
+
+.structure__child-name {
+  font-weight: 700;
+}
+
+.structure__child-edit,
+.structure__child-add {
+  min-height: 32px;
+  margin-bottom: 0;
 }
 
 .structure__grip {
@@ -896,4 +997,19 @@ fieldset.card--fieldset {
     padding-inline: var(--space-2);
     font-size: var(--text-sm);
   }
+}
+
+/* Environments grouped under their parent level (Phase 08). */
+.env-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.env-group__title {
+  margin: 0;
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }

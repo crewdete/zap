@@ -42,9 +42,9 @@ insert into public.user_condominiums (user_id, condominium_id) values
 insert into public.profiles (id, full_name, email, role, condominium_scope) values
   ('00000000-0000-4000-8000-0000000005b4', 'P5 Sup Todos', 'p5-s4@test.local', 'supervisor', 'all');
 
-insert into public.environments (condominium_id, name) values
-  ('55550000-0000-4000-8000-00000000000a', 'Hall A'),
-  ('55550000-0000-4000-8000-00000000000b', 'Hall B');
+insert into public.environments (condominium_id, name, level_id) values
+  ('55550000-0000-4000-8000-00000000000a', 'Hall A', (select id from public.condominium_levels where condominium_id = '55550000-0000-4000-8000-00000000000a' and kind = 'ground')),
+  ('55550000-0000-4000-8000-00000000000b', 'Hall B', (select id from public.condominium_levels where condominium_id = '55550000-0000-4000-8000-00000000000b' and kind = 'ground'));
 insert into public.qr_codes (environment_id, label)
   select id, 'P5 ' || name from public.environments where name in ('Hall A', 'Hall B');
 select set_config('p5.tok_a', (select public_token from public.qr_codes where label = 'P5 Hall A'), true);
@@ -522,7 +522,7 @@ reset role;
 
 -- ==================================================== TODOS, future condos ==
 insert into public.condominiums (id, name) values ('55550000-0000-4000-8000-00000000000d', 'P5 Condo D (new)');
-insert into public.environments (condominium_id, name) values ('55550000-0000-4000-8000-00000000000d', 'Hall D');
+insert into public.environments (condominium_id, name, level_id) values ('55550000-0000-4000-8000-00000000000d', 'Hall D', (select id from public.condominium_levels where condominium_id = '55550000-0000-4000-8000-00000000000d' and kind = 'ground'));
 insert into public.qr_codes (environment_id, label)
   select id, 'P5 Hall D' from public.environments where name = 'Hall D';
 set local role service_role;

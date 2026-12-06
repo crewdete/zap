@@ -113,7 +113,11 @@ Portuguese labels, shown without hints (Phase 06, BR-63).
 Condominiums have a building structure: exactly one TÉRREO, floors, garages and leisure areas.
 The editor and its rules are described in [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md#2-building-structure).
 
-- An environment may sit on one level, or on none, which means **"Todo o condomínio"**.
+- Every environment sits on exactly one level (Phase 08; "Todo o condomínio" removed). Lists,
+  the QR detail and the public form show **LEVEL → ENVIRONMENT**.
+- A printed label shows the location at print time. If the structure changes later (e.g. floors
+  reordered), the token still points to the same environment, but an old print may show an
+  outdated level label: reprint when that matters.
 - The level is shown on the form and saved with every submission as a snapshot (kind, number,
   name), so later renumbering does not rewrite history.
 - A level that still has active environments cannot be removed.

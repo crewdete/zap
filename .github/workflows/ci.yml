@@ -70,7 +70,12 @@ jobs:
           GATEWAY=$(docker network inspect supabase_network_zap-pro-connect -f '{{(index .IPAM.Config 0).Gateway}}')
           test "$GATEWAY" = 172.18.0.1 || { echo "unexpected Docker gateway $GATEWAY"; exit 1; }
           SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
-            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts e2e/demo-guard.spec.ts --trace off
+            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts e2e/phase08.spec.ts e2e/demo-guard.spec.ts --trace off
+      - name: Isolate the demo suite (reset this disposable CI database to the demo data only)
+        # Phase 08: the demo suite must not depend on records left by the main E2E suite. The
+        # runner's database is throwaway, so it is reset and re-seeded with the demo data alone.
+        working-directory: web
+        run: npm run demo:reset -- --no-serve
       - name: Demo environment tests (demo build on the local stack; fictional demo data only)
         working-directory: web
         run: |

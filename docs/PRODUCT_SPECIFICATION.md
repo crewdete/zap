@@ -192,6 +192,19 @@ log itself is recorded), dashboards/analytics (Phase 06). Occurrence handling: P
 observation as the primary card, marked "Envio original do morador", full text, no truncation;
 3. status and actions; 4. attachments and evidence; 5. history (staff names, BR-81).
 
+**Phase 08:** the location is shown as LEVEL → ENVIRONMENT. When the building structure changed
+after the submission, the detail shows **LOCAL ATUAL** and **LOCAL ORIGINAL** (BR-94); cards and
+notifications show the current location with the original below it.
+
+## 5c. Building structure and hierarchy **[CONFIRMED — Phase 08]**
+
+- One fixed TÉRREO; garages always below (GARAGEM -1, -2, -3…); floors always above (1º, 2º…,
+  gap-free); several independent, named leisure areas, reorderable without affecting numbers.
+- Drag-and-drop (and keyboard) reordering within each section only; the server re-checks every
+  rule and refuses stale saves.
+- Structural level (parent) → environment (child), one level only. Children are optional and
+  created by the ADM only. Details: [CONDOMINIUM_MANAGEMENT.md](CONDOMINIUM_MANAGEMENT.md).
+
 ## 6. Notifications **[CONFIRMED — implemented in Phase 05]**
 
 - The internal notification system is always available, independently of browser push permission.
@@ -276,7 +289,7 @@ partly answered question stays open with its remaining scope narrowed.
 | Q-P2 | Form fields; attachments from residents? | Four fixed categories, optional observation text, optional photo or video, anonymous, no mandatory name/telephone/apartment, automatic condominium/environment identification, protocol per submission, mobile-first (§ 3.1; Phase 01.1). |
 | Q-P4 | Status names and transitions; who may reopen. | Supervisor flow NOTIFICADO → ASSUMIDO → EXECUÇÃO → CONCLUÍDO; coordinator flow NOTIFICADO → CIENTE → MONITORAMENTO → CONCLUSÃO VALIDADA. CIENTE required before EXECUÇÃO; closure requires CONCLUÍDO + CONCLUSÃO VALIDADA; the coordinator reopens, returning the supervisor flow to EXECUÇÃO (§ 4; Phase 01.1). Residual details are Q-P13 and Q-P16. |
 | Q-P15 | What may a QR Code template customize? | **Superseded in Phase 04:** templates retired, every QR Code opens one fixed form (BR-63); environment guidance remains. Phase 03 answer, kept for history: texts only: title, introduction, instructions, guidance and examples, observation label and help, attachment instructions, confirmation message. The four categories, the optional observation and the optional photo/video are fixed (Phase 03, [TEMPLATE_VERSIONING.md](TEMPLATE_VERSIONING.md)). Environment-specific guidance lives on the environment (owner decision, Phase 03). |
-| Q-P17 | Location hierarchy depth. | Condominium → Environment, towers not modelled (Phase 03, BR-57). Since Phase 04 there is a building structure (TÉRREO, floors, garages "Garagem ±N", named leisure areas), and an environment may sit on one level (owner decisions, BR-67..BR-70). |
+| Q-P17 | Location hierarchy depth. | Condominium → Environment, towers not modelled (Phase 03, BR-57). Since Phase 04 there is a building structure; **Phase 08:** garages only below TÉRREO (GARAGEM -N), independent named leisure areas, and every environment has exactly one parent level (BR-67..BR-70, BR-87..BR-94). |
 | Q-P3 | Protocol format; status lookup. | Format `ZP-YYMM-XXXXXX`, random (owner decision, Phase 04). No protocol lookup (Phase 04 requirement). |
 | Q-P9 | Show the condominium name on the public form? | Yes: condominium + environment (+ level) in the header (owner decision, Phase 04). |
 | Q-P11 | Attachment limits. | Owner: "Up to 5 photos - larger videos." Applied: 5 photos ≤ 10 MB, 1 video ≤ 100 MB / ≤ 120 s (browser-checked duration), all configurable (Phase 04, BR-64). **Retention** remains open (Phase 06). |

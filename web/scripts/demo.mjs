@@ -142,7 +142,11 @@ function lanAddress() {
 // Seed
 // ---------------------------------------------------------------------------------------------
 
-/** Building structures are listed TOP → BOTTOM (that is how the structure RPC reads them). */
+/**
+ * Building structures: the vertical stack TOP → BOTTOM (floors, TÉRREO, garages — that is how
+ * the structure RPC reads it). Leisure areas are independent levels (Phase 08): wherever they
+ * appear in the list, only their relative order matters and they never take a number.
+ */
 const CONDOMINIUMS = [
   {
     key: 'C1',

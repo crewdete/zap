@@ -14,7 +14,8 @@ export interface EnvironmentRow {
   condominium_id: string;
   name: string;
   location: string | null;
-  level_id: string | null;
+  /** Parent structural level (mandatory since Phase 08). */
+  level_id: string;
   sort_order: number;
   is_active: boolean;
   archived_at: string | null;

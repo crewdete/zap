@@ -238,10 +238,11 @@ const ptBR = {
     environments: {
       title: 'Ambientes',
       subtitle:
-        'Locais do condomínio onde ficam os QR Codes. A ordem definida aqui é a ordem de exibição.',
+        'Locais do condomínio onde ficam os QR Codes. Cada ambiente pertence a um nível da estrutura (garagem, térreo, andar ou área de lazer).',
       new: 'Novo ambiente',
       empty: 'Nenhum ambiente cadastrado',
-      emptyBody: 'Cadastre ambientes como Garagem, Salão de festas ou Academia.',
+      emptyBody:
+        'Cadastre ambientes como Hall, Portaria ou Piscina dentro de um nível da estrutura.',
       createTitle: 'Novo ambiente',
       editTitle: 'Editar ambiente',
       name: 'Nome do ambiente',
@@ -249,7 +250,7 @@ const ptBR = {
       location: 'Localização',
       locationHint: 'Ex.: Torre B, 2º subsolo.',
       qrCount: '{count} QR Code(s)',
-      duplicate: 'Já existe um ambiente com este nome neste condomínio.',
+      duplicate: 'Já existe um ambiente ativo com este nome neste nível.',
       inactiveCondominium: 'Reative o condomínio para adicionar ambientes.',
       saved: 'Ambiente salvo.',
       deactivateTitle: 'Desativar o ambiente {name}?',
@@ -259,10 +260,12 @@ const ptBR = {
       activateBody: 'O ambiente volta a aceitar novos QR Codes.',
       deactivated: 'Ambiente desativado.',
       activated: 'Ambiente reativado.',
-      level: 'Nível da estrutura',
+      level: 'Nível (pai)',
       levelHint:
-        'Opcional. Em que andar, garagem ou área de lazer fica o ambiente. Use "Todo o condomínio" para ambientes que não pertencem a um único nível, como elevadores.',
-      wholeCondominium: 'Todo o condomínio',
+        'Obrigatório. Nível da estrutura ao qual o ambiente pertence. O mesmo nome pode existir em níveis diferentes.',
+      levelPlaceholder: 'Selecione o nível',
+      levelRequired: 'Selecione o nível ao qual o ambiente pertence.',
+      groupEmpty: 'Nenhum ambiente neste nível.',
     },
     team: {
       title: 'Equipe',
@@ -449,7 +452,7 @@ const ptBR = {
     structure: {
       title: 'Estrutura do prédio',
       subtitle:
-        'Monte o prédio de cima para baixo, como visto de frente. Arraste os cartões pela alça (ou use as setas) para reordenar; a numeração se ajusta sozinha.',
+        'Garagens ficam sempre abaixo do TÉRREO e andares sempre acima; áreas de lazer são independentes. Arraste os cartões pela alça (ou use as setas) dentro da própria seção: a numeração se ajusta sozinha.',
       addFloor: 'Adicionar andar',
       addGarage: 'Adicionar garagem',
       addLeisure: 'Adicionar área de lazer',
@@ -465,15 +468,15 @@ const ptBR = {
       remove: 'Remover {name}',
       groundLocked: 'Fixo: não pode ser movido, duplicado nem removido.',
       leisureName: 'Nome da área de lazer',
-      leisureHint: 'Áreas de lazer não recebem número e podem ficar em qualquer posição.',
-      list: 'Níveis do prédio, de cima para baixo',
+      leisureHint:
+        'Áreas de lazer não recebem número e têm ordem própria: reordená-las não altera andares nem garagens.',
       moved: '{name} movido. Numeração atualizada.',
       envCount: '{count} ambiente(s)',
       summary: '{floors} andar(es) · {garages} garagem(ns) · {leisure} área(s) de lazer',
       errorGround: 'O condomínio precisa ter exatamente um TÉRREO.',
       errorGroundFixed: 'O TÉRREO é fixo e não pode ser movido.',
       errorFloorBelow: 'Andares ficam sempre acima do TÉRREO.',
-      errorGarageAbove: 'Uma garagem não pode ficar acima de um andar.',
+      errorGarageAbove: 'Garagens ficam sempre abaixo do TÉRREO.',
       errorLeisureName: 'Dê um nome de até 60 caracteres a cada área de lazer.',
       errorLevelInUse:
         'Não é possível remover um nível com ambientes ativos. Mude o nível desses ambientes ou desative-os primeiro.',
@@ -483,6 +486,25 @@ const ptBR = {
       discard: 'Descartar alterações',
       unsaved: 'Há alterações não salvas.',
       inactiveCondominium: 'Reative o condomínio para editar a estrutura.',
+      sectionGarages: 'Garagens (abaixo do TÉRREO)',
+      sectionGround: 'Térreo (fixo)',
+      sectionFloors: 'Andares (acima do TÉRREO)',
+      sectionLeisure: 'Áreas de lazer (independentes)',
+      emptyGarages: 'Nenhuma garagem.',
+      emptyFloors: 'Nenhum andar.',
+      emptyLeisure: 'Nenhuma área de lazer.',
+      errorLeisureSection:
+        'Áreas de lazer ficam na própria seção: não entram entre andares, térreo e garagens.',
+      errorConflict:
+        'Outra pessoa salvou esta estrutura enquanto você editava. Suas alterações não foram salvas: recarregue para ver a versão atual.',
+      reloadLatest: 'Recarregar estrutura',
+      children: 'Ambientes de {name}',
+      addChild: 'Ambiente',
+      addChildTo: 'Adicionar ambiente em {name}',
+      noChildren: 'Sem ambientes (opcional)',
+      editChild: 'Editar {name}',
+      childrenNeedSave: 'Salve a estrutura para gerenciar os ambientes de cada nível.',
+      childInactive: 'desativado',
     },
   },
   notifications: {
@@ -519,6 +541,7 @@ const ptBR = {
       'Ative as notificações do navegador para ser avisado mesmo com o app fechado. Você pode ativar depois pelo sino.',
     promptLater: 'Agora não',
     offline: 'Sem atualização em tempo real. Reconectando…',
+    metaPlace: '{protocol} · {condominium} · {place}',
   },
   occurrences: {
     title: 'Ocorrências',
@@ -649,6 +672,18 @@ const ptBR = {
     unexpectedTitle: 'Algo deu errado',
     unexpectedBody: 'Ocorreu um erro inesperado ao carregar esta página.',
     reload: 'Recarregar',
+  },
+  location: {
+    title: 'Local',
+    current: 'LOCAL ATUAL',
+    original: 'LOCAL ORIGINAL',
+    single: 'LOCAL',
+    changedNote:
+      'A estrutura do condomínio mudou depois do envio. Vá ao local atual; o local original continua registrado no histórico.',
+    levelRemoved: 'nível removido',
+    envInactive: 'ambiente desativado',
+    originalShort: 'Original: {place}',
+    changedBadge: 'Local alterado',
   },
   structure: {
     ground: 'TÉRREO',

@@ -5,6 +5,13 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { DEMO_PASSWORD, DEMO_STAFF } from '../../scripts/demo-data.mjs';
 import { assertLocalEnv, localSql } from '../helpers';
 
+const DEMO_CONDOMINIUMS = [
+  'Residencial Jardim Botânico (DEMO)',
+  'Condomínio Vila Serena (DEMO)',
+  'Edifício Mirante do Lago (DEMO)',
+  'Residencial Parque das Acácias (DEMO)',
+];
+
 /**
  * Phase 06.1 — demonstration environment. Runs against the DEMO build served by
  * `node scripts/demo.mjs start --port=3100` (see playwright.demo.config.ts) on the LOCAL stack.
@@ -296,7 +303,18 @@ test.describe('occurrences, filters, detail and notifications', () => {
   }) => {
     await enterAs(page, 'coordinator');
     await page.goto('/app/occurrences');
-    await expect(page.getByTestId('occ-condo-card')).toHaveCount(4);
+    // TODOS scope: exactly every active condominium (Phase 08 isolation fix). On a demo-only
+    // database (CI resets it before this suite) that is the four demo condominiums; other local
+    // data, such as the main E2E suite's, is expected here too and is compared exactly, not
+    // ignored.
+    const active = localSql(
+      "select string_agg(name, '|' order by name) from public.condominiums where is_active",
+    ).split('|');
+    for (const demo of DEMO_CONDOMINIUMS) expect(active).toContain(demo);
+    await expect(page.getByTestId('occ-condo-card')).toHaveCount(active.length);
+    for (const demo of DEMO_CONDOMINIUMS) {
+      await expect(page.getByTestId('occ-condo-card').filter({ hasText: demo })).toHaveCount(1);
+    }
     const id = condoId('Residencial Jardim Botânico (DEMO)');
     await page.goto(`/app/occurrences/c/${id}`);
     const [open, closed] = localSql(`select count(*) filter (where closed_at is null),

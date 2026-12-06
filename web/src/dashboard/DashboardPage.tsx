@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { locationLabel, type LevelRef } from '../lib/location';
 import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useI18n } from '../i18n/I18nProvider';
@@ -245,10 +246,13 @@ function Filters({
           label={t('dashboard.filters.environment')}
           value={filters.environment ?? ''}
           onChange={(v) => set({ e: v })}
-          options={environments.map((e) => ({
-            value: e.id,
-            label: e.active ? e.name : t('dashboard.filters.inactive', { name: e.name }),
-          }))}
+          options={environments.map((e) => {
+            const name = locationLabel(t, levelRef(e), e.name);
+            return {
+              value: e.id,
+              label: e.active ? name : t('dashboard.filters.inactive', { name }),
+            };
+          })}
         />
         <Select
           id="dash-category"
@@ -665,7 +669,9 @@ function Environments({ data }: { data: DashboardSummary }) {
             {rows.map((e) => (
               <tr key={e.environment_id} data-testid="dash-env-row">
                 <td className="table__cell--main">
-                  <span className="dash-table__name">{e.environment}</span>
+                  <span className="dash-table__name">
+                    {locationLabel(t, levelRef(e), e.environment)}
+                  </span>
                   {e.total >= 2 && (
                     <span className="badge badge--orange dash-table__badge">
                       {t('dashboard.environments.recurring')}
@@ -855,4 +861,13 @@ function Definitions() {
       </ul>
     </details>
   );
+}
+
+/** Current parent level of an environment row/option (null if the level was removed). */
+function levelRef(e: {
+  level_kind: LevelRef['kind'] | null;
+  level_number: number | null;
+  level_name: string | null;
+}): LevelRef | null {
+  return e.level_kind ? { kind: e.level_kind, number: e.level_number, name: e.level_name } : null;
 }

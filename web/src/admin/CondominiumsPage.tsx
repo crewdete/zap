@@ -22,7 +22,7 @@ import {
   initialStructure,
   structurePayload,
   structureProblem,
-  type StructureLevel,
+  type Structure,
 } from '../lib/structure';
 
 type StatusFilter = 'active' | 'inactive' | 'all';
@@ -207,7 +207,7 @@ export function CondominiumDialog({
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState(condominium?.name ?? '');
   const [address, setAddress] = useState(condominium?.address ?? '');
-  const [levels, setLevels] = useState<StructureLevel[]>(initialStructure);
+  const [structure, setStructure] = useState<Structure>(initialStructure);
   const [errors, setErrors] = useState<{ name?: MessageKey; address?: MessageKey }>({});
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -238,7 +238,7 @@ export function CondominiumDialog({
     const sb = getSupabase();
     let e;
     if (creating) {
-      const problem = structureProblem(levels);
+      const problem = structureProblem(structure);
       if (problem) {
         setError(problem);
         return;
@@ -248,7 +248,7 @@ export function CondominiumDialog({
       ({ error: e } = await sb.rpc('admin_create_condominium', {
         p_name: n,
         p_address: a || null,
-        p_levels: structurePayload(levels),
+        p_levels: structurePayload(structure),
       }));
     } else {
       setBusy(true);
@@ -326,7 +326,7 @@ export function CondominiumDialog({
       {onStructureStep ? (
         <>
           <p className="text-sm text-secondary">{t('admin.structure.subtitle')}</p>
-          <StructureEditor levels={levels} onChange={setLevels} disabled={busy} />
+          <StructureEditor structure={structure} onChange={setStructure} disabled={busy} />
         </>
       ) : (
         <>

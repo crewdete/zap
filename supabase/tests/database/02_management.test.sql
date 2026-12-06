@@ -254,18 +254,19 @@ reset role;
 
 -- ============================================================ environments ==
 -- Fixed ids for readability: inserted as the table owner (clients cannot choose ids).
-insert into public.environments (id, condominium_id, name, location, sort_order) values
-  ('44444444-0000-4000-8000-0000000000e1', '33333333-0000-4000-8000-00000000000a', 'Garagem', 'Subsolo 1', 1),
-  ('44444444-0000-4000-8000-0000000000e2', '33333333-0000-4000-8000-00000000000a', 'Piscina', null, 2),
-  ('44444444-0000-4000-8000-0000000000e3', '33333333-0000-4000-8000-00000000000b', 'Garagem', null, 1);
+-- Phase 08: every environment has a parent level (here the condominium's TÉRREO).
+insert into public.environments (id, condominium_id, name, location, sort_order, level_id) values
+  ('44444444-0000-4000-8000-0000000000e1', '33333333-0000-4000-8000-00000000000a', 'Garagem', 'Subsolo 1', 1, (select id from public.condominium_levels where condominium_id = '33333333-0000-4000-8000-00000000000a' and kind = 'ground')),
+  ('44444444-0000-4000-8000-0000000000e2', '33333333-0000-4000-8000-00000000000a', 'Piscina', null, 2, (select id from public.condominium_levels where condominium_id = '33333333-0000-4000-8000-00000000000a' and kind = 'ground')),
+  ('44444444-0000-4000-8000-0000000000e3', '33333333-0000-4000-8000-00000000000b', 'Garagem', null, 1, (select id from public.condominium_levels where condominium_id = '33333333-0000-4000-8000-00000000000b' and kind = 'ground'));
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
 -- (resident guidance retired in Phase 06: no longer writable, see 05_phase06.test.sql)
-select lives_ok($$insert into public.environments (condominium_id, name, location, sort_order)
-  values ('33333333-0000-4000-8000-00000000000b', 'Academia', '2º andar', 5)$$,
+select lives_ok($$insert into public.environments (condominium_id, name, location, sort_order, level_id)
+  values ('33333333-0000-4000-8000-00000000000b', 'Academia', '2º andar', 5, (select id from public.condominium_levels where condominium_id = '33333333-0000-4000-8000-00000000000b' and kind = 'ground'))$$,
   'admin creates an environment with location');
-select throws_ok($$insert into public.environments (condominium_id, name) values ('33333333-0000-4000-8000-00000000000a', ' GARAGEM ')$$,
-  '23505', null, 'duplicate environment name inside a condominium is rejected');
+select throws_ok($$insert into public.environments (condominium_id, name, level_id) values ('33333333-0000-4000-8000-00000000000a', ' GARAGEM ', (select id from public.condominium_levels where condominium_id = '33333333-0000-4000-8000-00000000000a' and kind = 'ground'))$$,
+  '23505', null, 'duplicate environment name under the same parent is rejected');
 select throws_ok($$update public.environments set condominium_id = '33333333-0000-4000-8000-00000000000b' where id = '44444444-0000-4000-8000-0000000000e1'$$,
   '42501', null, 'the condominium of an environment cannot be changed (no column privilege)');
 select throws_ok($$delete from public.environments where id = '44444444-0000-4000-8000-0000000000e1'$$,
@@ -278,7 +279,8 @@ select pg_temp.login_as('00000000-0000-4000-8000-0000000003b1');
 set local role authenticated;
 select results_eq($$select name from public.environments where id::text like '44444444%' order by name$$,
   array['Garagem', 'Piscina'], 'supervisor sees only the environments of the assigned condominium');
-select throws_ok($$insert into public.environments (condominium_id, name) values ('33333333-0000-4000-8000-00000000000a', 'Rogue')$$,
+select throws_ok($$insert into public.environments (condominium_id, name, level_id) values ('33333333-0000-4000-8000-00000000000a', 'Rogue',
+  (select id from public.condominium_levels where condominium_id = '33333333-0000-4000-8000-00000000000a' and kind = 'ground'))$$,
   '42501', null, 'supervisor cannot create environments');
 select is_empty($$update public.environments set name = 'x' where id = '44444444-0000-4000-8000-0000000000e1' returning id$$,
   'supervisor cannot edit environments');

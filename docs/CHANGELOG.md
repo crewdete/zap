@@ -3,6 +3,45 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 08] — 2026-12-06 — Condominium structure correction & hierarchy
+
+No deployment, no production QR Codes, no change to authentication, RLS policies for anonymous
+users, or account-management rules.
+
+### Added
+- Migration `20261209100000_structure_hierarchy.sql` (non-destructive; aborts with the list of
+  records if data is ambiguous): `condominium_levels.sort_order`, structure constraints,
+  `condominiums.structure_version` + guard, `private.write_condominium_structure`, view
+  `occurrence_locations`, level fields in the dashboard functions.
+- `web/src/lib/location.ts` ("PARENT → CHILD" labels, original/current resolution) and
+  `web/src/occurrences/OccurrenceLocation.tsx` (card and detail location components).
+- Children (environments) nested under each level in the structure editor, with "+ Ambiente".
+- Tests: pgTAP `06_phase08.test.sql` (67), E2E `phase08.spec.ts` (9), new unit tests; real
+  screenshots `screenshots/phase-08/` (`e2e/screenshots-phase08.spec.ts`, opt-in).
+
+### Changed
+- **Structure model**: garages only below TÉRREO (GARAGEM -1, -2…), floors above, gap-free;
+  leisure areas are independent (no number, own order). Editor in four sections (garages,
+  TÉRREO, floors, leisure areas); moves only inside a section; invalid drags refused.
+- `admin_save_condominium_structure` now takes `p_expected_version` and returns the new version;
+  a stale save is refused (`ZP409`) and the editor offers to reload.
+- **Hierarchy**: `environments.level_id` is required ("Todo o condomínio" removed); names unique
+  per parent level (same name allowed under different parents); the Environments tab groups by
+  parent.
+- Occurrence detail, cards, notifications and dashboard show LOCAL ATUAL / LOCAL ORIGINAL when
+  the structure changed after the submission; all locations read "PARENT → CHILD".
+- CI: `auth.spec.ts` waits for the session to be cleared after logout (no fixed delay); the demo
+  suite runs on a CI database reset to the demo data only; `phase08.spec.ts` added.
+- Older E2E assertions updated to the new location format; Phase 04 screenshot spec marked
+  superseded.
+
+### Data migration (local developer database)
+- Before the migration, with the owner's approval, a one-off local fix moved the 4 test garages
+  that sat above TÉRREO to directly below it (same ids and environments) and attached the 2
+  parentless "Academia" environments to TÉRREO.
+- After the migration: level ids, environment → level links, QR token → environment links and
+  submission snapshots are identical (md5 fingerprints compared); every level change is audited.
+
 ## [Phase 06.1] — 2026-12-05 — Demonstration environment & interface review
 
 Local demonstration environment for the owner's review. No deployment, no remote preview, no

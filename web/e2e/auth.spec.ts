@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { E2E_PASSWORD } from './fixtures.mjs';
 import {
   assertLocalEnv,
@@ -274,6 +274,17 @@ test('9. a general coordinator keeps global scope, including new condominiums', 
   }
 });
 
+/**
+ * Waits until the app has CONFIRMED the sign-out (Phase 08 fix for a CI race): the session is
+ * gone from storage, the router is on /login and the login form is rendered. Navigating to
+ * /login before this could race the in-flight sign-out, which then cleared the next session.
+ */
+async function expectSignedOut(page: Page) {
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('zpc.auth'))).toBeNull();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.locator('#email')).toBeVisible();
+}
+
 test('10. language preference persists per user and does not affect other users', async ({
   page,
 }) => {
@@ -296,12 +307,14 @@ test('10. language preference persists per user and does not affect other users'
   // Another user on the same browser gets THEIR preference, not the previous user's.
   await page.getByTestId('account-menu').click();
   await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
+  await expectSignedOut(page);
   await loginAndWait(page, 'generalCoordinator');
   await expect(page.getByRole('heading', { name: 'Olá, Carlos' })).toBeVisible();
 
   // ...and the first user still gets Spanish on the next sign-in.
   await page.getByTestId('account-menu').click();
   await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await expectSignedOut(page);
   await loginAndWait(page, 'supervisor');
   await expect(page.getByRole('heading', { name: 'Hola, Eduardo' })).toBeVisible();
   await svc

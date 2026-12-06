@@ -241,10 +241,11 @@ const es = {
     environments: {
       title: 'Ambientes',
       subtitle:
-        'Lugares del condominio donde se instalan los códigos QR. El orden definido aquí es el orden de visualización.',
+        'Lugares del condominio donde se instalan los códigos QR. Cada ambiente pertenece a un nivel de la estructura (garaje, planta baja, piso o área de ocio).',
       new: 'Nuevo ambiente',
       empty: 'No hay ambientes registrados',
-      emptyBody: 'Registre ambientes como Garaje, Salón de fiestas o Gimnasio.',
+      emptyBody:
+        'Registre ambientes como Hall, Portería o Piscina dentro de un nivel de la estructura.',
       createTitle: 'Nuevo ambiente',
       editTitle: 'Editar ambiente',
       name: 'Nombre del ambiente',
@@ -252,7 +253,7 @@ const es = {
       location: 'Ubicación',
       locationHint: 'Ej.: Torre B, 2.º subsuelo.',
       qrCount: '{count} código(s) QR',
-      duplicate: 'Ya existe un ambiente con este nombre en este condominio.',
+      duplicate: 'Ya existe un ambiente activo con este nombre en este nivel.',
       inactiveCondominium: 'Reactive el condominio para agregar ambientes.',
       saved: 'Ambiente guardado.',
       deactivateTitle: '¿Desactivar el ambiente {name}?',
@@ -262,10 +263,12 @@ const es = {
       activateBody: 'El ambiente vuelve a aceptar nuevos códigos QR.',
       deactivated: 'Ambiente desactivado.',
       activated: 'Ambiente reactivado.',
-      level: 'Nivel de la estructura',
+      level: 'Nivel (padre)',
       levelHint:
-        'Opcional. En qué piso, garaje o área de ocio está el ambiente. Use "Todo el condominio" para ambientes que no pertenecen a un único nivel, como los ascensores.',
-      wholeCondominium: 'Todo el condominio',
+        'Obligatorio. Nivel de la estructura al que pertenece el ambiente. El mismo nombre puede existir en niveles diferentes.',
+      levelPlaceholder: 'Seleccione el nivel',
+      levelRequired: 'Seleccione el nivel al que pertenece el ambiente.',
+      groupEmpty: 'Ningún ambiente en este nivel.',
     },
     team: {
       title: 'Equipo',
@@ -452,7 +455,7 @@ const es = {
     structure: {
       title: 'Estructura del edificio',
       subtitle:
-        'Arme el edificio de arriba hacia abajo, como visto de frente. Arrastre las tarjetas por el asa (o use las flechas) para reordenar; la numeración se ajusta sola.',
+        'Los garajes están siempre debajo del TÉRREO y los pisos siempre encima; las áreas de ocio son independientes. Arrastre las tarjetas por el asa (o use las flechas) dentro de su propia sección: la numeración se ajusta sola.',
       addFloor: 'Añadir piso',
       addGarage: 'Añadir garaje',
       addLeisure: 'Añadir área de ocio',
@@ -468,15 +471,15 @@ const es = {
       remove: 'Quitar {name}',
       groundLocked: 'Fija: no puede moverse, duplicarse ni quitarse.',
       leisureName: 'Nombre del área de ocio',
-      leisureHint: 'Las áreas de ocio no llevan número y pueden ir en cualquier posición.',
-      list: 'Niveles del edificio, de arriba hacia abajo',
+      leisureHint:
+        'Las áreas de ocio no llevan número y tienen su propio orden: reordenarlas no cambia pisos ni garajes.',
       moved: '{name} movido. Numeración actualizada.',
       envCount: '{count} ambiente(s)',
       summary: '{floors} piso(s) · {garages} garaje(s) · {leisure} área(s) de ocio',
       errorGround: 'El condominio debe tener exactamente una PLANTA BAJA (TÉRREO).',
       errorGroundFixed: 'La planta baja es fija y no puede moverse.',
       errorFloorBelow: 'Los pisos siempre están por encima de la planta baja.',
-      errorGarageAbove: 'Un garaje no puede estar por encima de un piso.',
+      errorGarageAbove: 'Los garajes están siempre debajo del TÉRREO.',
       errorLeisureName: 'Dé a cada área de ocio un nombre de hasta 60 caracteres.',
       errorLevelInUse:
         'No se puede quitar un nivel con ambientes activos. Cambie el nivel de esos ambientes o desactívelos primero.',
@@ -486,6 +489,25 @@ const es = {
       discard: 'Descartar cambios',
       unsaved: 'Hay cambios sin guardar.',
       inactiveCondominium: 'Reactive el condominio para editar la estructura.',
+      sectionGarages: 'Garajes (debajo del TÉRREO)',
+      sectionGround: 'Planta baja (fija)',
+      sectionFloors: 'Pisos (encima del TÉRREO)',
+      sectionLeisure: 'Áreas de ocio (independientes)',
+      emptyGarages: 'Sin garajes.',
+      emptyFloors: 'Sin pisos.',
+      emptyLeisure: 'Sin áreas de ocio.',
+      errorLeisureSection:
+        'Las áreas de ocio quedan en su propia sección: no van entre pisos, TÉRREO y garajes.',
+      errorConflict:
+        'Otra persona guardó esta estructura mientras usted editaba. Sus cambios no se guardaron: recargue para ver la versión actual.',
+      reloadLatest: 'Recargar estructura',
+      children: 'Ambientes de {name}',
+      addChild: 'Ambiente',
+      addChildTo: 'Agregar ambiente en {name}',
+      noChildren: 'Sin ambientes (opcional)',
+      editChild: 'Editar {name}',
+      childrenNeedSave: 'Guarde la estructura para gestionar los ambientes de cada nivel.',
+      childInactive: 'desactivado',
     },
   },
   notifications: {
@@ -522,6 +544,7 @@ const es = {
       'Active las notificaciones del navegador para recibir avisos incluso con la app cerrada. Puede activarlas después desde la campana.',
     promptLater: 'Ahora no',
     offline: 'Sin actualización en tiempo real. Reconectando…',
+    metaPlace: '{protocol} · {condominium} · {place}',
   },
   occurrences: {
     title: 'Ocurrencias',
@@ -652,6 +675,18 @@ const es = {
     unexpectedTitle: 'Algo salió mal',
     unexpectedBody: 'Ocurrió un error inesperado al cargar esta página.',
     reload: 'Recargar',
+  },
+  location: {
+    title: 'Ubicación',
+    current: 'UBICACIÓN ACTUAL',
+    original: 'UBICACIÓN ORIGINAL',
+    single: 'UBICACIÓN',
+    changedNote:
+      'La estructura del condominio cambió después del envío. Vaya a la ubicación actual; la ubicación original sigue registrada en el historial.',
+    levelRemoved: 'nivel eliminado',
+    envInactive: 'ambiente desactivado',
+    originalShort: 'Original: {place}',
+    changedBadge: 'Ubicación cambiada',
   },
   structure: {
     ground: 'PLANTA BAJA',

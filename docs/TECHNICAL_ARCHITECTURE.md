@@ -360,3 +360,21 @@ Tooling **[RECOMMENDED]**:
   upload slots.
 - **Deployment preparation** (domain, hosting, auth redirects, email links, push, CORS, Service
   Worker, checklist): [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md). Nothing deployed.
+
+## 13. Phase 08 additions
+
+- **Structure model** (`web/src/lib/structure.ts`): the editor keeps one list per section
+  (`garages`, `floors`, `leisure`, plus the fixed `ground`), in display order; moves are
+  confined to a section. The payload to the save RPC is the vertical stack top → bottom followed
+  by the leisure areas. The database (`private.write_condominium_structure`, constraints and the
+  deferred `check_condominium_structure` trigger) remains authoritative.
+- **Optimistic concurrency**: `condominiums.structure_version` is read with the levels and sent
+  as `p_expected_version`; the RPC locks the condominium and its levels and refuses a stale
+  version with SQLSTATE `ZP409` (HTTP 400, `code: 'ZP409'`). The UI shows a conflict message and a
+  reload button, keeping the draft visible.
+- **Hierarchy**: the existing `condominium_levels` → `environments` relationship was extended
+  (no separate hierarchy table): `level_id` NOT NULL and a per-parent unique name index.
+- **Location labels** (`web/src/lib/location.ts`): one helper builds "PARENT → CHILD" for every
+  surface. Occurrences read `occurrence_locations` (security_invoker view) for the original
+  snapshot and the current location; `web/src/occurrences/OccurrenceLocation.tsx` renders cards
+  and detail rows; notifications and the dashboard reuse the same helper.

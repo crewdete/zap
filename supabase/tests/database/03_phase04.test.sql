@@ -6,7 +6,7 @@
 -- Everything runs in one transaction that is rolled back.
 -- =============================================================================
 begin;
-select plan(74);
+select plan(76);  -- Phase 08: structure rules updated to the definitive model
 
 -- ---------------------------------------------------------------- fixtures --
 insert into auth.users (id, email, aud, role) values
@@ -48,11 +48,13 @@ create function pg_temp.p4_condos() returns int language sql as $$
 $$;
 grant execute on function pg_temp.p4_condos() to authenticated;
 
--- Labels of condominium A from top to bottom, e.g. 'floor:2', 'ground', 'garage:-1', 'leisure:COBERTURA'.
+-- Labels of a condominium: the vertical stack from top to bottom, then the leisure areas in
+-- their own order, e.g. 'floor:2', 'ground', 'garage:-1', 'leisure:COBERTURA' (Phase 08 model).
 create function pg_temp.stack(p uuid) returns text[] language sql as $$
   select array_agg(case kind when 'ground' then 'ground'
                              when 'leisure' then 'leisure:' || name
-                             else kind || ':' || number end order by position desc)
+                             else kind || ':' || number end
+                   order by (kind = 'leisure'), position desc, sort_order)
   from public.condominium_level_labels where condominium_id = p;
 $$;
 
@@ -113,12 +115,13 @@ select pg_temp.login_as('00000000-0000-4000-8000-0000000004a1');
 set local role authenticated;
 select lives_ok($$select public.admin_save_condominium_structure('44440000-0000-4000-8000-00000000000a',
   '[{"kind":"leisure","name":"COBERTURA"},{"kind":"floor"},{"kind":"floor"},{"kind":"floor"},
-    {"kind":"garage"},{"kind":"ground"},{"kind":"garage"},{"kind":"garage"}]')$$,
-  'A2: admin saves floors, garages above/below TÉRREO and a leisure area');
+    {"kind":"ground"},{"kind":"garage"},{"kind":"garage"},{"kind":"garage"}]',
+  (select structure_version from public.condominiums where id = '44440000-0000-4000-8000-00000000000a'))$$,
+  'A2: admin saves floors above TÉRREO, garages below it and a leisure area');
 reset role;
 select is(pg_temp.stack('44440000-0000-4000-8000-00000000000a'),
-  array['leisure:COBERTURA', 'floor:3', 'floor:2', 'floor:1', 'garage:1', 'ground', 'garage:-1', 'garage:-2'],
-  'A2: numbers follow position (floors upward, garages ±N outward from TÉRREO)');
+  array['floor:3', 'floor:2', 'floor:1', 'ground', 'garage:-1', 'garage:-2', 'garage:-3', 'leisure:COBERTURA'],
+  'A2: numbers follow position (floors 1..n upward, garages -1..-n downward, leisure unnumbered)');
 
 -- Reorder: the top floor moves to the middle — numbering follows the new position.
 select set_config('p4.f3', (select id::text from public.condominium_level_labels
@@ -128,7 +131,7 @@ select set_config('p4.f2', (select id::text from public.condominium_level_labels
 select set_config('p4.f1', (select id::text from public.condominium_level_labels
   where condominium_id = '44440000-0000-4000-8000-00000000000a' and kind = 'floor' and number = 1), true);
 select set_config('p4.g1', (select id::text from public.condominium_level_labels
-  where condominium_id = '44440000-0000-4000-8000-00000000000a' and kind = 'garage' and number = 1), true);
+  where condominium_id = '44440000-0000-4000-8000-00000000000a' and kind = 'garage' and number = -3), true);
 select set_config('p4.gm1', (select id::text from public.condominium_level_labels
   where condominium_id = '44440000-0000-4000-8000-00000000000a' and kind = 'garage' and number = -1), true);
 select set_config('p4.gm2', (select id::text from public.condominium_level_labels
@@ -136,8 +139,9 @@ select set_config('p4.gm2', (select id::text from public.condominium_level_label
 select set_config('p4.lz', (select id::text from public.condominium_level_labels
   where condominium_id = '44440000-0000-4000-8000-00000000000a' and kind = 'leisure'), true);
 
-create function pg_temp.save_a(levels text) returns void language sql as $$
-  select public.admin_save_condominium_structure('44440000-0000-4000-8000-00000000000a', levels::jsonb);
+create function pg_temp.save_a(levels text) returns bigint language sql as $$
+  select public.admin_save_condominium_structure('44440000-0000-4000-8000-00000000000a', levels::jsonb,
+    (select structure_version from public.condominiums where id = '44440000-0000-4000-8000-00000000000a'));
 $$;
 grant execute on function pg_temp.save_a(text) to authenticated;
 
@@ -151,8 +155,8 @@ set local role authenticated;
 select lives_ok($$select pg_temp.save_a('[' || concat_ws(',',
   '{"id":"' || current_setting('p4.lz') || '","kind":"leisure","name":"COBERTURA"}',
   pg_temp.lv('floor', 'p4.f2'), pg_temp.lv('floor', 'p4.f3'), pg_temp.lv('floor', 'p4.f1'),
-  pg_temp.lv('garage', 'p4.g1'), '{"kind":"ground"}',
-  pg_temp.lv('garage', 'p4.gm2'), pg_temp.lv('garage', 'p4.gm1')) || ']')$$,
+  '{"kind":"ground"}',
+  pg_temp.lv('garage', 'p4.gm2'), pg_temp.lv('garage', 'p4.gm1'), pg_temp.lv('garage', 'p4.g1')) || ']')$$,
   'A2: admin reorders floors and garages');
 reset role;
 select is((select number from public.condominium_level_labels where id = current_setting('p4.f3')::uuid), 2,
@@ -162,7 +166,7 @@ select is((select number from public.condominium_level_labels where id = current
 select is((select number from public.condominium_level_labels where id = current_setting('p4.gm2')::uuid), -1,
   'A2: reordered garages are renumbered (former -2 is now -1)');
 select is(pg_temp.stack('44440000-0000-4000-8000-00000000000a'),
-  array['leisure:COBERTURA', 'floor:3', 'floor:2', 'floor:1', 'garage:1', 'ground', 'garage:-1', 'garage:-2'],
+  array['floor:3', 'floor:2', 'floor:1', 'ground', 'garage:-1', 'garage:-2', 'garage:-3', 'leisure:COBERTURA'],
   'A2: the sequence stays consistent with no duplicated numbers');
 
 select pg_temp.login_as('00000000-0000-4000-8000-0000000004a1');
@@ -171,6 +175,8 @@ select throws_ok($$select pg_temp.save_a('[{"kind":"ground"},{"kind":"floor"}]')
   '23514', null, 'A2: a floor below TÉRREO is refused');
 select throws_ok($$select pg_temp.save_a('[{"kind":"garage"},{"kind":"floor"},{"kind":"ground"}]')$$,
   '23514', null, 'A2: a garage above a floor is refused');
+select throws_ok($$select pg_temp.save_a('[{"kind":"garage"},{"kind":"ground"}]')$$,
+  '23514', null, 'Phase 08: a garage directly above TÉRREO is refused (no positive garage numbers)');
 select throws_ok($$select pg_temp.save_a('[{"kind":"floor"},{"kind":"ground"},{"kind":"ground"}]')$$,
   '23514', null, 'A2: TÉRREO cannot be duplicated');
 select throws_ok($$select pg_temp.save_a('[{"kind":"floor"}]')$$,
@@ -180,11 +186,11 @@ select throws_ok($$select pg_temp.save_a('[{"kind":"leisure","name":"  "},{"kind
 select throws_ok($$select pg_temp.save_a('[{"kind":"tower"},{"kind":"ground"}]')$$,
   '23514', null, 'A2: unknown kinds are refused');
 select lives_ok($$select pg_temp.save_a('[{"kind":"floor"},{"kind":"leisure","name":"PISCINA"},{"kind":"floor"},{"kind":"ground"},{"kind":"leisure","name":"SALÃO"},{"kind":"garage"}]')$$,
-  'A2: leisure areas may sit between floors and between TÉRREO and garages');
+  'Phase 08: leisure entries may appear anywhere in the payload (only their relative order counts)');
 reset role;
 select is(pg_temp.stack('44440000-0000-4000-8000-00000000000a'),
-  array['floor:2', 'leisure:PISCINA', 'floor:1', 'ground', 'leisure:SALÃO', 'garage:-1'],
-  'A2: leisure areas do not take floor or garage numbers');
+  array['floor:2', 'floor:1', 'ground', 'garage:-1', 'leisure:PISCINA', 'leisure:SALÃO'],
+  'Phase 08: leisure areas are outside the vertical stack and take no floor or garage numbers');
 select is((select count(*)::int from public.condominium_levels
            where condominium_id = '44440000-0000-4000-8000-00000000000a' and not is_active), 7,
   'A2: removed levels are archived, never deleted');
@@ -230,9 +236,13 @@ set local role authenticated;
 select lives_ok($$insert into public.environments (condominium_id, name, level_id) values
   ('44440000-0000-4000-8000-00000000000a', 'Piscina', current_setting('p4.piscina')::uuid)$$,
   'an environment is placed on a level');
-select lives_ok($$insert into public.environments (condominium_id, name) values
+select throws_ok($$insert into public.environments (condominium_id, name) values
   ('44440000-0000-4000-8000-00000000000a', 'Elevador social')$$,
-  'an environment may span the whole condominium (no level)');
+  '23502', null, 'Phase 08: an environment without a parent level is refused');
+select lives_ok($$insert into public.environments (condominium_id, name, level_id) values
+  ('44440000-0000-4000-8000-00000000000a', 'Elevador social',
+   (select id from public.condominium_levels where condominium_id = '44440000-0000-4000-8000-00000000000a' and kind = 'ground'))$$,
+  'an environment is placed on TÉRREO');
 select throws_ok($$insert into public.environments (condominium_id, name, level_id) values
   ('44440000-0000-4000-8000-00000000000a', 'Rogue', current_setting('p4.ground_b')::uuid)$$,
   '23503', null, 'an environment cannot use a level of another condominium');

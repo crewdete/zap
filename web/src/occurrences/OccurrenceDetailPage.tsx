@@ -10,7 +10,8 @@ import { Icon } from '../components/Icon';
 import { getSupabase } from '../lib/supabase';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { useLiveReload } from '../lib/realtime';
-import { levelLabel } from '../lib/structure';
+import type { OccurrenceLocation } from '../lib/location';
+import { DetailPlaceRows, loadOccurrenceLocations, placeOf } from './OccurrenceLocation';
 import {
   allowedActions,
   areaBase,
@@ -42,6 +43,7 @@ interface Detail {
   resident: ResidentAttachment[];
   staff: StaffAttachment[];
   limits: MediaLimits | null;
+  location: OccurrenceLocation | undefined;
 }
 
 const SUPERVISOR_STEPS: SupervisorStatus[] = ['notified', 'assumed', 'in_execution', 'completed'];
@@ -87,7 +89,7 @@ export function OccurrenceDetailPage() {
         .maybeSingle(),
     ) as unknown as Detail['occurrence'] | null;
     if (!occ) return null;
-    const [condo, events, resident, staff, limits] = await Promise.all([
+    const [condo, events, resident, staff, limits, locations] = await Promise.all([
       supabase.from('condominiums').select('id, name').eq('id', occ.condominium_id).maybeSingle(),
       supabase.from('occurrence_events').select(EVENT_COLUMNS).eq('occurrence_id', id).order('id'),
       supabase
@@ -101,6 +103,7 @@ export function OccurrenceDetailPage() {
         .eq('occurrence_id', id)
         .order('created_at'),
       supabase.rpc('occurrence_media_limits'),
+      loadOccurrenceLocations([id]),
     ]);
     return {
       occurrence: occ,
@@ -109,6 +112,7 @@ export function OccurrenceDetailPage() {
       resident: unwrap(resident) as ResidentAttachment[],
       staff: unwrap(staff) as StaffAttachment[],
       limits: (limits.data as MediaLimits | null) ?? null,
+      location: locations.get(id),
     };
   }, [id]);
 
@@ -139,7 +143,7 @@ export function OccurrenceDetailPage() {
     );
   }
 
-  const { occurrence: o, condo, events, resident, staff, limits } = state.data;
+  const { occurrence: o, condo, events, resident, staff, limits, location } = state.data;
   const m = o.manifestations;
   const closed = isClosed(o);
   const actions = allowedActions(o, profile);
@@ -147,7 +151,7 @@ export function OccurrenceDetailPage() {
     .reverse()
     .find((e) => e.event_type === 'supervisor_status' && e.to_status === 'assumed');
   const mine = o.assigned_to === profile.id;
-  const level = m?.level_kind ? levelLabel(t, m.level_kind, m.level_number, m.level_name) : null;
+  const place = placeOf(t, location, m);
 
   return (
     <div className="page occ-detail" data-testid="occ-detail">
@@ -166,8 +170,13 @@ export function OccurrenceDetailPage() {
         </p>
         <p className="occ-head__place" data-testid="occ-place">
           <Icon name="building" className="icon icon--sm" />
-          {[condo?.name, m?.environment_name, level].filter(Boolean).join(' · ')}
+          {[condo?.name, place.current].filter(Boolean).join(' · ')}
         </p>
+        {place.changed && (
+          <p className="occ-head__moved" role="note" data-testid="occ-location-changed">
+            {t('location.changedNote')}
+          </p>
+        )}
       </header>
 
       {closed && (
@@ -208,16 +217,7 @@ export function OccurrenceDetailPage() {
               <dt>{t('occurrences.submittedAt')}</dt>
               <dd>{formatDateTime(m?.submitted_at ?? o.opened_at)}</dd>
             </div>
-            <div>
-              <dt>{t('occurrences.environment')}</dt>
-              <dd>{m?.environment_name}</dd>
-            </div>
-            {level && (
-              <div>
-                <dt>{t('occurrences.level')}</dt>
-                <dd>{level}</dd>
-              </div>
-            )}
+            <DetailPlaceRows place={place} />
           </dl>
         </section>
 

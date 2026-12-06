@@ -37,10 +37,10 @@ insert into public.user_condominiums (user_id, condominium_id) values
   ('00000000-0000-4000-8000-0000000006b1', '66660000-0000-4000-8000-00000000000a'),
   ('00000000-0000-4000-8000-0000000006b3', '66660000-0000-4000-8000-00000000000b');
 
-insert into public.environments (condominium_id, name, resident_guidance) values
-  ('66660000-0000-4000-8000-00000000000a', 'P6 Hall A', 'texto antigo de orientação'),
-  ('66660000-0000-4000-8000-00000000000a', 'P6 Elevador A', null),
-  ('66660000-0000-4000-8000-00000000000b', 'P6 Hall B', null);
+insert into public.environments (condominium_id, name, resident_guidance, level_id) values
+  ('66660000-0000-4000-8000-00000000000a', 'P6 Hall A', 'texto antigo de orientação', (select id from public.condominium_levels where condominium_id = '66660000-0000-4000-8000-00000000000a' and kind = 'ground')),
+  ('66660000-0000-4000-8000-00000000000a', 'P6 Elevador A', null, (select id from public.condominium_levels where condominium_id = '66660000-0000-4000-8000-00000000000a' and kind = 'ground')),
+  ('66660000-0000-4000-8000-00000000000b', 'P6 Hall B', null, (select id from public.condominium_levels where condominium_id = '66660000-0000-4000-8000-00000000000b' and kind = 'ground'));
 insert into public.qr_codes (environment_id, label)
   select id, name from public.environments where name like 'P6 %';
 

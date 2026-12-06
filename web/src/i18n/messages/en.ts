@@ -238,10 +238,10 @@ const en = {
     environments: {
       title: 'Environments',
       subtitle:
-        'Places in the condominium where QR Codes are installed. The order set here is the display order.',
+        'Places in the condominium where QR Codes are installed. Every environment belongs to a structure level (garage, ground floor, floor or leisure area).',
       new: 'New environment',
       empty: 'No environments yet',
-      emptyBody: 'Add environments such as Garage, Party room or Gym.',
+      emptyBody: 'Add environments such as Hall, Front desk or Pool inside a structure level.',
       createTitle: 'New environment',
       editTitle: 'Edit environment',
       name: 'Environment name',
@@ -249,7 +249,7 @@ const en = {
       location: 'Location',
       locationHint: 'E.g. Tower B, 2nd basement.',
       qrCount: '{count} QR Code(s)',
-      duplicate: 'An environment with this name already exists in this condominium.',
+      duplicate: 'An active environment with this name already exists on this level.',
       inactiveCondominium: 'Reactivate the condominium to add environments.',
       saved: 'Environment saved.',
       deactivateTitle: 'Deactivate the {name} environment?',
@@ -259,10 +259,12 @@ const en = {
       activateBody: 'The environment accepts new QR Codes again.',
       deactivated: 'Environment deactivated.',
       activated: 'Environment reactivated.',
-      level: 'Structure level',
+      level: 'Level (parent)',
       levelHint:
-        'Optional. Which floor, garage or leisure area the environment is on. Use "Whole condominium" for environments that do not belong to a single level, such as elevators.',
-      wholeCondominium: 'Whole condominium',
+        'Required. The structure level the environment belongs to. The same name may exist on different levels.',
+      levelPlaceholder: 'Select the level',
+      levelRequired: 'Select the level the environment belongs to.',
+      groupEmpty: 'No environments on this level.',
     },
     team: {
       title: 'Team',
@@ -449,7 +451,7 @@ const en = {
     structure: {
       title: 'Building structure',
       subtitle:
-        'Build the building from top to bottom, as seen from the front. Drag the cards by the handle (or use the arrows) to reorder; numbering adjusts automatically.',
+        'Garages are always below TÉRREO and floors always above it; leisure areas are independent. Drag the cards by the handle (or use the arrows) within their own section: numbering adjusts automatically.',
       addFloor: 'Add floor',
       addGarage: 'Add garage',
       addLeisure: 'Add leisure area',
@@ -465,15 +467,15 @@ const en = {
       remove: 'Remove {name}',
       groundLocked: 'Fixed: cannot be moved, duplicated or removed.',
       leisureName: 'Leisure area name',
-      leisureHint: 'Leisure areas have no number and may sit in any position.',
-      list: 'Building levels, from top to bottom',
+      leisureHint:
+        'Leisure areas have no number and their own order: reordering them never changes floors or garages.',
       moved: '{name} moved. Numbering updated.',
       envCount: '{count} environment(s)',
       summary: '{floors} floor(s) · {garages} garage(s) · {leisure} leisure area(s)',
       errorGround: 'The condominium must have exactly one GROUND FLOOR (TÉRREO).',
       errorGroundFixed: 'The ground floor is fixed and cannot be moved.',
       errorFloorBelow: 'Floors are always above the ground floor.',
-      errorGarageAbove: 'A garage cannot be above a floor.',
+      errorGarageAbove: 'Garages are always below TÉRREO.',
       errorLeisureName: 'Give each leisure area a name of up to 60 characters.',
       errorLevelInUse:
         'A level with active environments cannot be removed. Change the level of those environments or deactivate them first.',
@@ -483,6 +485,25 @@ const en = {
       discard: 'Discard changes',
       unsaved: 'There are unsaved changes.',
       inactiveCondominium: 'Reactivate the condominium to edit the structure.',
+      sectionGarages: 'Garages (below TÉRREO)',
+      sectionGround: 'Ground floor (fixed)',
+      sectionFloors: 'Floors (above TÉRREO)',
+      sectionLeisure: 'Leisure areas (independent)',
+      emptyGarages: 'No garages.',
+      emptyFloors: 'No floors.',
+      emptyLeisure: 'No leisure areas.',
+      errorLeisureSection:
+        'Leisure areas stay in their own section: they never go between floors, TÉRREO and garages.',
+      errorConflict:
+        'Someone else saved this structure while you were editing. Your changes were not saved: reload to see the current version.',
+      reloadLatest: 'Reload structure',
+      children: 'Environments of {name}',
+      addChild: 'Environment',
+      addChildTo: 'Add environment to {name}',
+      noChildren: 'No environments (optional)',
+      editChild: 'Edit {name}',
+      childrenNeedSave: 'Save the structure to manage the environments of each level.',
+      childInactive: 'inactive',
     },
   },
   notifications: {
@@ -519,6 +540,7 @@ const en = {
       'Enable browser notifications to be alerted even when the app is closed. You can enable them later from the bell.',
     promptLater: 'Not now',
     offline: 'No live updates. Reconnecting…',
+    metaPlace: '{protocol} · {condominium} · {place}',
   },
   occurrences: {
     title: 'Occurrences',
@@ -650,6 +672,18 @@ const en = {
     unexpectedTitle: 'Something went wrong',
     unexpectedBody: 'An unexpected error occurred while loading this page.',
     reload: 'Reload',
+  },
+  location: {
+    title: 'Location',
+    current: 'CURRENT LOCATION',
+    original: 'ORIGINAL LOCATION',
+    single: 'LOCATION',
+    changedNote:
+      'The condominium structure changed after this report was sent. Go to the current location; the original location stays in the history.',
+    levelRemoved: 'level removed',
+    envInactive: 'environment inactive',
+    originalShort: 'Original: {place}',
+    changedBadge: 'Location changed',
   },
   structure: {
     ground: 'GROUND FLOOR',

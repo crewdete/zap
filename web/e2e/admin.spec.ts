@@ -191,10 +191,12 @@ test.describe('condominium management', () => {
 
 // ---------------------------------------------------------------------------------- environments
 test.describe('environments', () => {
-  test('custom names, building level, order, deactivation, isolation', async ({ page }) => {
+  test('custom names, mandatory parent level, same name under different parents, order, deactivation, isolation', async ({
+    page,
+  }) => {
     const { svc, condo } = await svcSetup('Ambientes');
     const token = await adminToken(page);
-    // Building structure: 1º ANDAR, TÉRREO (created with the condominium), GARAGEM -1.
+    // Building structure: GARAGEM -1, TÉRREO (created with the condominium), 1º ANDAR.
     const { data: ground } = await svc
       .from('condominium_levels')
       .select('id')
@@ -208,68 +210,90 @@ test.describe('environments', () => {
         { id: ground!.id, kind: 'ground' },
         { id: null, kind: 'garage' },
       ],
+      p_expected_version: 1,
     });
-    expect(saved.status).toBe(204); // void function
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toBe(2); // the next structure version
 
     await page.goto(`/admin/condominiums/${condo.id}`);
-    for (const [name, location] of [
-      ['Garagem G1', 'Subsolo 1'],
-      ['Salão de festas', 'Térreo'],
-      ['Academia', ''],
+    const dialog = page.getByTestId('environment-dialog');
+    // The parent level is mandatory: there is no "whole condominium" option.
+    await page.getByRole('button', { name: 'Novo ambiente' }).click();
+    await expect(
+      page.locator('#environment-level option', { hasText: 'Todo o condomínio' }),
+    ).toHaveCount(0);
+    await page.locator('#environment-name').fill('Academia');
+    await dialog.getByRole('button', { name: 'Salvar' }).click();
+    await expect(dialog).toContainText('Selecione o nível ao qual o ambiente pertence.');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+
+    for (const [name, location, level] of [
+      ['Garagem G1', 'Subsolo 1', 'GARAGEM -1'],
+      ['Salão de festas', 'Térreo', 'TÉRREO'],
+      ['Academia', '', 'TÉRREO'],
+      ['Salão de festas', '', '1º ANDAR'],
     ]) {
       await page.getByRole('button', { name: 'Novo ambiente' }).click();
+      await page.locator('#environment-level').selectOption({ label: level! });
       await page.locator('#environment-name').fill(name!);
       await page.locator('#environment-location').fill(location!);
-      if (name === 'Garagem G1') {
-        await page.locator('#environment-level').selectOption({ label: 'GARAGEM -1' });
-      }
-      if (name === 'Salão de festas') {
-        await page.locator('#environment-level').selectOption({ label: 'TÉRREO' });
-      }
-      await page.getByTestId('environment-dialog').getByRole('button', { name: 'Salvar' }).click();
-      await expect(page.getByTestId('environment-dialog')).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Salvar' }).click();
+      await expect(dialog).toHaveCount(0);
     }
     const items = page.getByTestId('environment-item');
-    await expect(items).toHaveCount(3);
+    await expect(items).toHaveCount(4);
+    // Grouped under their parents in structure order; every label names the parent.
     await expect(items.getByTestId('environment-level')).toHaveText([
-      'GARAGEM -1',
-      'TÉRREO',
-      'Todo o condomínio',
+      'GARAGEM -1 → Garagem G1',
+      'TÉRREO → Salão de festas',
+      'TÉRREO → Academia',
+      '1º ANDAR → Salão de festas',
     ]);
     const { data: stored } = await svc
       .from('environments')
       .select('name, level_id')
       .eq('condominium_id', condo.id);
-    expect(stored!.find((e) => e.name === 'Academia')!.level_id).toBeNull();
-    expect(stored!.find((e) => e.name === 'Salão de festas')!.level_id).toBe(ground!.id);
+    expect(stored!.every((e) => e.level_id !== null)).toBe(true);
+    expect(stored!.filter((e) => e.name === 'Salão de festas')).toHaveLength(2);
 
-    // Duplicate name in the same condominium is refused.
+    // Duplicate name under the same parent is refused.
     await page.getByRole('button', { name: 'Novo ambiente' }).click();
+    await page.locator('#environment-level').selectOption({ label: 'GARAGEM -1' });
     await page.locator('#environment-name').fill('garagem g1 ');
-    await page.getByTestId('environment-dialog').getByRole('button', { name: 'Salvar' }).click();
-    await expect(page.getByTestId('environment-dialog')).toContainText(
-      'Já existe um ambiente com este nome neste condomínio.',
-    );
-    await page.getByTestId('environment-dialog').getByRole('button', { name: 'Cancelar' }).click();
+    await dialog.getByRole('button', { name: 'Salvar' }).click();
+    await expect(dialog).toContainText('Já existe um ambiente ativo com este nome neste nível.');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
 
-    // Manual order: move "Academia" to the top.
-    await page.getByRole('button', { name: 'Mover Academia para cima' }).click();
-    await page.getByRole('button', { name: 'Mover Academia para cima' }).click();
-    await expect(items.first()).toContainText('Academia');
+    // Manual order among siblings: move "Academia" above "Salão de festas" on TÉRREO.
+    await expect(
+      page.getByRole('button', { name: 'Mover TÉRREO → Salão de festas para cima' }),
+    ).toBeDisabled();
+    await page.getByRole('button', { name: 'Mover TÉRREO → Academia para cima' }).click();
+    await expect(items.getByTestId('environment-level')).toHaveText([
+      'GARAGEM -1 → Garagem G1',
+      'TÉRREO → Academia',
+      'TÉRREO → Salão de festas',
+      '1º ANDAR → Salão de festas',
+    ]);
     const { data: ordered } = await svc
       .from('environments')
       .select('name')
       .eq('condominium_id', condo.id)
       .order('sort_order');
-    expect(ordered!.map((e) => e.name)).toEqual(['Academia', 'Garagem G1', 'Salão de festas']);
+    expect(ordered!.map((e) => e.name)).toEqual([
+      'Garagem G1',
+      'Academia',
+      'Salão de festas',
+      'Salão de festas',
+    ]);
 
     // Deactivate one environment (kept, marked inactive).
-    await items
-      .filter({ hasText: 'Salão de festas' })
-      .getByRole('button', { name: 'Desativar' })
-      .click();
+    const salaoTerreo = page.locator(
+      '[data-testid="environment-item"][data-location="TÉRREO → Salão de festas"]',
+    );
+    await salaoTerreo.getByRole('button', { name: 'Desativar' }).click();
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Desativar' }).click();
-    await expect(items.filter({ hasText: 'Salão de festas' })).toContainText('Inativo');
+    await expect(salaoTerreo).toContainText('Inativo');
 
     // Isolation: a supervisor of another condominium sees none of these environments.
     await page.evaluate(() => localStorage.removeItem('zpc.auth'));
@@ -279,7 +303,7 @@ test.describe('environments', () => {
     expect(await envs.json()).toEqual([]);
     const insert = await restAs(sup, 'environments', {
       method: 'POST',
-      body: JSON.stringify({ condominium_id: condo.id, name: 'Rogue' }),
+      body: JSON.stringify({ condominium_id: condo.id, name: 'Rogue', level_id: ground!.id }),
     });
     expect(insert.status).toBe(403);
     // ...while a general coordinator sees them (scope 'all' includes new condominiums).
@@ -287,7 +311,7 @@ test.describe('environments', () => {
     await loginAndWait(page, 'generalCoordinator');
     const gc = (await storedSession(page)).access_token;
     const gcEnvs = await restAs(gc, `environments?condominium_id=eq.${condo.id}&select=name`);
-    expect((await gcEnvs.json()).length).toBe(3);
+    expect((await gcEnvs.json()).length).toBe(4);
   });
 });
 
@@ -619,7 +643,7 @@ test.describe('fixed form and QR Codes', () => {
     await expect(page.getByTestId('environment-item')).toHaveCount(1);
     await page.getByRole('tab', { name: 'QR Codes' }).click();
     await page.getByRole('button', { name: 'Gerar QR Code' }).click();
-    await page.locator('#qr-environment').selectOption({ label: 'Hall de entrada' });
+    await page.locator('#qr-environment').selectOption({ label: 'TÉRREO → Hall de entrada' });
     await expect(page.locator('#qr-template')).toHaveCount(0);
     await page.locator('#qr-label').fill('Porta principal');
     await page.getByRole('button', { name: 'Gerar', exact: true }).click();

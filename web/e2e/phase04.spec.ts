@@ -200,13 +200,18 @@ async function mouseDrag(page: Page, from: Locator, target: Locator, where: 'abo
 }
 
 // --------------------------------------------------------------------------- structure editor
+// Phase 08 model: garages GARAGEM -N … -1 (always below TÉRREO), the fixed TÉRREO, floors 1º …
+// (always above), then independent leisure areas. Cards move only inside their own section.
+const keys = (scope: Page | Locator) =>
+  cards(scope).evaluateAll((els) => els.map((e) => e.getAttribute('data-key')));
+
 test.describe('building structure editor', () => {
   test('creation wizard: add, drag with the mouse, refuse invalid drops, keep the structure', async ({
     page,
   }) => {
     const name = `Condomínio Teste Estrutura ${RUN}`;
     // Tall enough that no drag below reaches the viewport edge (which auto-scrolls the page).
-    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.setViewportSize({ width: 1280, height: 1400 });
     await loginAndWait(page, 'admin');
     await page.goto('/admin/condominiums');
     const dialog = page.getByTestId('condominium-dialog');
@@ -228,82 +233,75 @@ test.describe('building structure editor', () => {
     await editor.getByTestId('add-garage').click();
     await editor.getByTestId('add-garage').click();
     await editor.getByTestId('add-leisure').click();
-    expect(await cardLabels(editor)).toEqual([
-      'ÁREA DE LAZER',
-      '3º ANDAR',
-      '2º ANDAR',
-      '1º ANDAR',
-      'TÉRREO',
-      'GARAGEM -1',
+    const initial = [
       'GARAGEM -2',
-    ]);
-    await card(editor, 'ÁREA DE LAZER').getByTestId('leisure-name').fill('PISCINA');
-
-    // Drag GARAGEM -1 above TÉRREO (allowed): it becomes GARAGEM 1 and the rest renumber.
-    let d = await mouseDrag(page, card(editor, 'GARAGEM -1'), card(editor, 'TÉRREO'), 'above');
-    await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'true');
-    await d.drop();
-    expect(await cardLabels(editor)).toEqual([
-      'PISCINA',
-      '3º ANDAR',
-      '2º ANDAR',
-      '1º ANDAR',
-      'GARAGEM 1',
-      'TÉRREO',
       'GARAGEM -1',
-    ]);
+      'TÉRREO',
+      '1º ANDAR',
+      '2º ANDAR',
+      '3º ANDAR',
+      'ÁREA DE LAZER',
+    ];
+    expect(await cardLabels(editor)).toEqual(initial);
+    await card(editor, 'ÁREA DE LAZER').getByTestId('leisure-name').fill('PISCINA');
+    const labelsNow = initial.map((l) => (l === 'ÁREA DE LAZER' ? 'PISCINA' : l));
 
-    // Drag GARAGEM 1 above a floor (invalid): indicator marked invalid, drop refused.
-    d = await mouseDrag(page, card(editor, 'GARAGEM 1'), card(editor, '2º ANDAR'), 'above');
+    // A garage dragged past TÉRREO into the floors: invalid while dragging, refused on drop.
+    let d = await mouseDrag(page, card(editor, 'GARAGEM -1'), card(editor, '1º ANDAR'), 'below');
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await expect(editor.getByTestId('structure-problem')).toHaveText(
-      'Uma garagem não pode ficar acima de um andar.',
+      'Garagens ficam sempre abaixo do TÉRREO.',
     );
     await d.drop();
     await expect(editor.getByTestId('structure-problem')).toHaveText(
-      'Uma garagem não pode ficar acima de um andar.',
+      'Garagens ficam sempre abaixo do TÉRREO.',
     );
-    expect(await cardLabels(editor)).toContain('GARAGEM 1');
-    expect((await cardLabels(editor)).indexOf('GARAGEM 1')).toBe(4);
+    expect(await cardLabels(editor)).toEqual(labelsNow);
 
-    // A floor below TÉRREO is refused too.
-    d = await mouseDrag(page, card(editor, '1º ANDAR'), card(editor, 'GARAGEM -1'), 'below');
+    // A floor dragged past TÉRREO into the garages: refused.
+    d = await mouseDrag(page, card(editor, '1º ANDAR'), card(editor, 'GARAGEM -1'), 'above');
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await d.drop();
     await expect(editor.getByTestId('structure-problem')).toHaveText(
       'Andares ficam sempre acima do TÉRREO.',
     );
+    expect(await cardLabels(editor)).toEqual(labelsNow);
 
-    // The leisure area may go anywhere (here: between the floors).
-    d = await mouseDrag(page, card(editor, 'PISCINA'), card(editor, '1º ANDAR'), 'above');
+    // A leisure area dragged into the floors: refused (independent section).
+    d = await mouseDrag(page, card(editor, 'PISCINA'), card(editor, '2º ANDAR'), 'above');
+    await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await d.drop();
-    expect(await cardLabels(editor)).toEqual([
-      '3º ANDAR',
-      '2º ANDAR',
-      'PISCINA',
-      '1º ANDAR',
-      'GARAGEM 1',
-      'TÉRREO',
-      'GARAGEM -1',
-    ]);
+    await expect(editor.getByTestId('structure-problem')).toHaveText(
+      'Áreas de lazer ficam na própria seção: não entram entre andares, térreo e garagens.',
+    );
+
+    // Valid: the top floor dragged to the bottom of the floors becomes 1º ANDAR.
+    const before = await keys(editor);
+    const topFloorKey = before[5];
+    d = await mouseDrag(page, card(editor, '3º ANDAR'), card(editor, '1º ANDAR'), 'above');
+    await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'true');
+    await d.drop();
+    expect(await cardLabels(editor)).toEqual(labelsNow);
+    expect((await keys(editor))[3]).toBe(topFloorKey);
+
+    // Valid: GARAGEM -2 dragged below GARAGEM -1 becomes GARAGEM -1 (numbers follow position).
+    const deepestKey = (await keys(editor))[0];
+    d = await mouseDrag(page, card(editor, 'GARAGEM -2'), card(editor, 'GARAGEM -1'), 'below');
+    await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'true');
+    await d.drop();
+    expect(await cardLabels(editor)).toEqual(labelsNow);
+    expect((await keys(editor))[1]).toBe(deepestKey);
 
     // Going back to edit the basic information keeps the structure.
+    const draftKeys = await keys(editor);
     await dialog.getByRole('button', { name: 'Voltar' }).click();
     await page.locator('#condominium-address').fill('Rua da Estrutura, 40');
     await dialog.getByRole('button', { name: 'Continuar' }).click();
-    expect(await cardLabels(editor)).toEqual([
-      '3º ANDAR',
-      '2º ANDAR',
-      'PISCINA',
-      '1º ANDAR',
-      'GARAGEM 1',
-      'TÉRREO',
-      'GARAGEM -1',
-    ]);
+    expect(await keys(editor)).toEqual(draftKeys);
     await dialog.getByRole('button', { name: 'Cadastrar condomínio' }).click();
     await expect(page.getByText(`Condomínio ${name} cadastrado.`)).toBeVisible();
 
-    // Persisted exactly, numbered from the position.
+    // Persisted exactly, numbered from the position; no child environment was created.
     const svc = serviceClient();
     const { data: condo } = await svc
       .from('condominiums')
@@ -313,23 +311,29 @@ test.describe('building structure editor', () => {
     expect(condo!.address).toBe('Rua da Estrutura, 40');
     const { data: levels } = await svc
       .from('condominium_level_labels')
-      .select('kind, name, number')
+      .select('kind, name, number, sort_order')
       .eq('condominium_id', condo!.id)
-      .order('position', { ascending: false });
+      .order('position', { ascending: false, nullsFirst: false });
     expect(levels).toEqual([
-      { kind: 'floor', name: null, number: 3 },
-      { kind: 'floor', name: null, number: 2 },
-      { kind: 'leisure', name: 'PISCINA', number: null },
-      { kind: 'floor', name: null, number: 1 },
-      { kind: 'garage', name: null, number: 1 },
-      { kind: 'ground', name: null, number: null },
-      { kind: 'garage', name: null, number: -1 },
+      { kind: 'floor', name: null, number: 3, sort_order: null },
+      { kind: 'floor', name: null, number: 2, sort_order: null },
+      { kind: 'floor', name: null, number: 1, sort_order: null },
+      { kind: 'ground', name: null, number: null, sort_order: null },
+      { kind: 'garage', name: null, number: -1, sort_order: null },
+      { kind: 'garage', name: null, number: -2, sort_order: null },
+      { kind: 'leisure', name: 'PISCINA', number: null, sort_order: 1 },
     ]);
+    const { count: envs } = await svc
+      .from('environments')
+      .select('*', { count: 'exact', head: true })
+      .eq('condominium_id', condo!.id);
+    expect(envs).toBe(0);
 
     // The structure tab shows the same structure; editing name/address does not touch it.
     await page.getByRole('link', { name }).click();
     await page.getByRole('tab', { name: 'Estrutura' }).click();
     await expect(cards(page.getByTestId('structure-panel'))).toHaveCount(7);
+    expect(await cardLabels(page.getByTestId('structure-panel'))).toEqual(labelsNow);
     await page.getByRole('button', { name: 'Editar' }).click();
     await page.locator('#condominium-name').fill(`${name} B`);
     await page.getByTestId('condominium-dialog').getByRole('button', { name: 'Salvar' }).click();
@@ -343,7 +347,7 @@ test.describe('building structure editor', () => {
     await svc.from('condominiums').update({ name }).eq('id', condo!.id);
   });
 
-  test('structure tab: keyboard and arrows, draft survives tabs, save, level in use, server rules', async ({
+  test('structure tab: keyboard and arrows, draft survives tabs, save, level in use, server rules, concurrency', async ({
     page,
   }) => {
     const { svc, condo, groundId, adminId } = await newCondominium('Aba Estrutura');
@@ -357,44 +361,43 @@ test.describe('building structure editor', () => {
     await panel.getByTestId('add-garage').click();
     await panel.getByTestId('add-leisure').click();
     await expect(page.getByTestId('structure-savebar')).toBeVisible();
+    const order = ['GARAGEM -1', 'TÉRREO', '1º ANDAR', '2º ANDAR', 'ÁREA DE LAZER'];
+    expect(await cardLabels(panel)).toEqual(order);
+    // New levels have no children yet: child actions wait for the save.
+    await expect(panel.getByTestId('structure-children-locked')).toBeVisible();
 
-    // Keyboard on the grip: ↓ moves the leisure area to the nearest allowed position.
+    // Keyboard: ↑ on the leisure area would leave its section → refused with a reason.
     await card(panel, 'ÁREA DE LAZER').getByTestId('structure-grip').focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(panel.getByTestId('structure-problem')).toHaveText(
+      'Áreas de lazer ficam na própria seção: não entram entre andares, térreo e garagens.',
+    );
+    // ↓ on GARAGEM -1 would cross TÉRREO → refused.
+    await card(panel, 'GARAGEM -1').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowDown');
-    expect(await cardLabels(panel)).toEqual([
-      '2º ANDAR',
-      'ÁREA DE LAZER',
-      '1º ANDAR',
-      'TÉRREO',
-      'GARAGEM -1',
-    ]);
-    // Arrow button: the garage can move up only to just above TÉRREO (never above a floor).
-    await panel.getByRole('button', { name: 'Mover GARAGEM -1 para cima' }).click();
-    expect(await cardLabels(panel)).toEqual([
-      '2º ANDAR',
-      'ÁREA DE LAZER',
-      '1º ANDAR',
-      'GARAGEM 1',
-      'TÉRREO',
-    ]);
-    await expect(panel.getByRole('button', { name: 'Mover GARAGEM 1 para cima' })).toBeDisabled();
+    await expect(panel.getByTestId('structure-problem')).toHaveText(
+      'Garagens ficam sempre abaixo do TÉRREO.',
+    );
+    expect(await cardLabels(panel)).toEqual(order);
+    // Arrow buttons stop at the section bounds.
+    await expect(panel.getByRole('button', { name: 'Mover GARAGEM -1 para baixo' })).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Mover 1º ANDAR para cima' })).toBeDisabled();
+    // ↑ on 2º ANDAR swaps the floors (numbers follow the position).
+    const k = await keys(panel);
+    await card(panel, '2º ANDAR').getByTestId('structure-grip').focus();
+    await page.keyboard.press('ArrowUp');
+    expect(await keys(panel)).toEqual([k[0], k[1], k[3], k[2], k[4]]);
+    expect(await cardLabels(panel)).toEqual(order);
 
     // The unsaved draft survives switching tabs.
     await page.getByRole('tab', { name: 'Ambientes' }).click();
     await page.getByRole('tab', { name: 'Estrutura' }).click();
-    await expect(cards(panel)).toHaveCount(5);
-    expect(await cardLabels(panel)).toEqual([
-      '2º ANDAR',
-      'ÁREA DE LAZER',
-      '1º ANDAR',
-      'GARAGEM 1',
-      'TÉRREO',
-    ]);
+    await expect.poll(() => cardLabels(panel)).toEqual(order);
     await page.getByTestId('structure-save').click();
     await expect(panel.getByText('Estrutura salva.')).toBeVisible();
     await expect(page.getByTestId('structure-savebar')).toHaveCount(0);
 
-    // An environment on GARAGEM 1: that level cannot be removed (UI and database).
+    // An environment on GARAGEM -1: that level cannot be removed (UI and database).
     const { data: garage } = await svc
       .from('condominium_level_labels')
       .select('id')
@@ -409,31 +412,49 @@ test.describe('building structure editor', () => {
     });
     await page.reload();
     await page.getByRole('tab', { name: 'Estrutura' }).click();
-    await expect(card(panel, 'GARAGEM 1').getByTestId('structure-remove')).toBeDisabled();
-    await expect(card(panel, 'GARAGEM 1')).toContainText('1 ambiente(s)');
+    await expect(card(panel, 'GARAGEM -1').getByTestId('structure-remove')).toBeDisabled();
+    await expect(card(panel, 'GARAGEM -1')).toContainText('1 ambiente(s)');
     await expect(card(panel, '2º ANDAR').getByTestId('structure-remove')).toBeEnabled();
 
     const { data: saved } = await svc
       .from('condominium_level_labels')
-      .select('id, kind, name')
+      .select('id, kind, name, position')
       .eq('condominium_id', condo.id)
-      .order('position', { ascending: false });
+      .order('position', { ascending: false, nullsFirst: false });
     const ids = saved!.map((l) => ({
       id: l.id,
       kind: l.kind,
       ...(l.name ? { name: l.name } : {}),
     }));
-    const call = (levels: unknown) =>
+    const version = async () =>
+      (await svc.from('condominiums').select('structure_version').eq('id', condo.id).single()).data!
+        .structure_version as number;
+    const call = async (levels: unknown, v?: number) =>
       restAs(admin, 'rpc/admin_save_condominium_structure', {
         method: 'POST',
-        body: JSON.stringify({ p_condominium_id: condo.id, p_levels: levels }),
+        body: JSON.stringify({
+          p_condominium_id: condo.id,
+          p_levels: levels,
+          p_expected_version: v ?? (await version()),
+        }),
       });
     const without = await call(ids.filter((l) => l.id !== garage!.id));
     expect(without.status).toBe(409);
     // Every placement rule is re-checked by the database.
+    const vertical = ids.filter((l) => l.kind !== 'leisure');
+    const leisure = ids.filter((l) => l.kind === 'leisure');
     expect((await call([...ids, { id: null, kind: 'ground' }])).status).toBe(400);
-    expect((await call([...ids, { id: null, kind: 'floor' }])).status).toBe(400);
+    expect((await call([...vertical, { id: null, kind: 'floor' }, ...leisure])).status).toBe(400);
     expect((await call([{ id: null, kind: 'garage' }, ...ids])).status).toBe(400);
+    // The existing garage moved above TÉRREO (by id) is refused.
+    const g = vertical.find((l) => l.kind === 'garage')!;
+    const floors = vertical.filter((l) => l.kind === 'floor');
+    const ground = vertical.find((l) => l.kind === 'ground')!;
+    expect((await call([...floors, g, ground, ...leisure])).status).toBe(400);
+    // A stale version is refused (another administrator saved first).
+    const stale = await call(ids, (await version()) - 1);
+    expect(stale.status).toBe(400);
+    expect((await stale.json()).code).toBe('ZP409');
     // Nothing changed.
     const { count } = await svc
       .from('condominium_levels')
@@ -443,13 +464,29 @@ test.describe('building structure editor', () => {
     expect(count).toBe(5);
     expect(saved!.find((l) => l.kind === 'ground')!.id).toBe(groundId);
 
+    // Concurrent edit in the UI: another session saves first → this save is refused, not lost.
+    await panel.getByTestId('add-floor').click();
+    expect((await call(ids)).status).toBe(200); // the "other administrator"
+    await page.getByTestId('structure-save').click();
+    await expect(panel.getByTestId('structure-conflict')).toHaveText(
+      'Outra pessoa salvou esta estrutura enquanto você editava. Suas alterações não foram salvas: recarregue para ver a versão atual.',
+    );
+    await expect(cards(panel)).toHaveCount(6); // the draft is still on screen
+    await panel.getByTestId('structure-reload').click();
+    await expect(cards(panel)).toHaveCount(5);
+    await expect(page.getByTestId('structure-savebar')).toHaveCount(0);
+
     // Only administrators can change the structure.
     await page.evaluate(() => localStorage.removeItem('zpc.auth'));
     await loginAndWait(page, 'generalCoordinator');
     const gc = (await storedSession(page)).access_token;
     const denied = await restAs(gc, 'rpc/admin_save_condominium_structure', {
       method: 'POST',
-      body: JSON.stringify({ p_condominium_id: condo.id, p_levels: ids }),
+      body: JSON.stringify({
+        p_condominium_id: condo.id,
+        p_levels: ids,
+        p_expected_version: await version(),
+      }),
     });
     expect([401, 403]).toContain(denied.status);
     const ins = await restAs(gc, 'condominium_levels', {
@@ -477,13 +514,25 @@ test.describe('building structure editor', () => {
     await panel.getByTestId('add-floor').click();
     await panel.getByTestId('add-garage').click();
     await panel.getByTestId('add-leisure').click();
-    expect(await cardLabels(panel)).toEqual(['ÁREA DE LAZER', '1º ANDAR', 'TÉRREO', 'GARAGEM -1']);
+    await panel.getByTestId('add-leisure').click();
+    await panel.getByTestId('leisure-name').nth(0).fill('COBERTURA');
+    await panel.getByTestId('leisure-name').nth(1).fill('EXTERNA');
+    expect(await cardLabels(panel)).toEqual([
+      'GARAGEM -1',
+      'TÉRREO',
+      '1º ANDAR',
+      'COBERTURA',
+      'EXTERNA',
+    ]);
 
-    // Real touch events (CDP): drag the leisure area to the bottom of the building.
-    const grip = card(panel, 'ÁREA DE LAZER').getByTestId('structure-grip');
-    await grip.scrollIntoViewIfNeeded();
+    // Real touch events (CDP): drag the first leisure area below the second one.
+    const grip = card(panel, 'COBERTURA').getByTestId('structure-grip');
+    // Both cards fully on screen before touching (the target must not sit below the fold).
+    await panel
+      .getByTestId('structure-section-leisure')
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const g = (await grip.boundingBox())!;
-    const target = (await card(panel, 'GARAGEM -1').boundingBox())!;
+    const target = (await card(panel, 'EXTERNA').boundingBox())!;
     const cdp = await context.newCDPSession(page);
     const x = g.x + g.width / 2;
     const y0 = g.y + g.height / 2;
@@ -497,7 +546,13 @@ test.describe('building structure editor', () => {
     }
     await expect(panel.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'true');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    expect(await cardLabels(panel)).toEqual(['1º ANDAR', 'TÉRREO', 'GARAGEM -1', 'ÁREA DE LAZER']);
+    expect(await cardLabels(panel)).toEqual([
+      'GARAGEM -1',
+      'TÉRREO',
+      '1º ANDAR',
+      'EXTERNA',
+      'COBERTURA',
+    ]);
     await page.getByTestId('structure-save').click();
     await expect(panel.getByText('Estrutura salva.')).toBeVisible();
     await context.close();
@@ -572,8 +627,11 @@ test.describe('staff assignment: TODOS', () => {
     await page.locator('#password').fill('Todos-Passw0rd');
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL('/app');
-    await expect(page.getByTestId('condominium-list')).toContainText(later.name);
-    await expect(page.getByTestId('condominium-list')).toContainText(first.name);
+    // The home preview is capped (12 items, alphabetical) and a developer database holds
+    // records from earlier runs: check the full, uncapped list of the person's condominiums.
+    await page.goto('/app/occurrences');
+    await expect(page.getByTestId('occ-condominiums')).toContainText(later.name);
+    await expect(page.getByTestId('occ-condominiums')).toContainText(first.name);
     const tok = (await storedSession(page)).access_token;
     expect(
       (await (await restAs(tok, `condominiums?id=eq.${later.id}&select=id`)).json()).length,

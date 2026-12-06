@@ -53,7 +53,7 @@ erDiagram
     condominiums ||--o{ user_condominiums : ""
     condominiums ||--o{ environments : ""
     condominiums ||--o{ condominium_levels : "structure"
-    condominium_levels |o--o{ environments : "optional level"
+    condominium_levels ||--o{ environments : "parent level (required)"
     environments ||--o{ qr_codes : identifies
     qr_templates |o--o{ qr_codes : "historical only (retired)"
     qr_codes ||--o{ manifestations : ""
@@ -118,6 +118,7 @@ Column grant for `authenticated` excludes `id`, `email`, `created_*`; UPDATE on
 | `address` | text null | ≤ 500 chars. Structured address fields are OPEN. |
 | `is_active` | boolean not null default true | |
 | `archived_at` | timestamptz null | Check: `is_active = (archived_at is null)`. |
+| `structure_version` | bigint not null default 1 | Phase 08: optimistic-concurrency token of the building structure. Changes only inside the structure save (guard trigger checks GUC `zpc.structure_save`). |
 | `created_at`, `updated_at`, `created_by` | | |
 
 **Indexes**: PK; partial `(name) where is_active`.
@@ -179,7 +180,8 @@ Towers are not modelled (Phase 03, BR-57). A tower can be written in `environmen
 | `condominium_id` | uuid not null FK → `condominiums` `on delete restrict` | Immutable (guard trigger). |
 | `kind` | `level_kind` not null | Immutable. |
 | `name` | text null | Leisure areas only (1–60 characters, check `(kind = 'leisure') = (name is not null)`). |
-| `position` | integer null | 0 = TÉRREO (check), > 0 above, < 0 below. NULL once archived. Unique per condominium (deferrable). |
+| `position` | integer null | Vertical stack only: 0 = TÉRREO, > 0 floors, < 0 garages (Phase 08: `condominium_levels_side_rule`, garages never positive). NULL for leisure areas and archived levels. Unique per condominium (deferrable). |
+| `sort_order` | integer null | Phase 08: order of **leisure areas** (independent of the stack); NULL for every other kind (`condominium_levels_sort_rule`). Unique per condominium (`condominium_levels_sort_key`, deferrable). |
 | `is_active`, `archived_at` | | Removed levels are archived, never deleted. |
 | `created_at`, `updated_at`, `created_by` | | |
 
@@ -190,19 +192,23 @@ Towers are not modelled (Phase 03, BR-57). A tower can be written in `environmen
 **Triggers**
 - `condominiums_create_ground`: inserts TÉRREO for every new condominium;
 - the guard trigger (kind and condominium immutable; TÉRREO cannot be archived);
-- a deferred structure validation at commit (floors above TÉRREO, no garage above a floor);
+- a deferred structure validation at commit (`check_condominium_structure`: one TÉRREO at 0, floors 1..n and garages -1..-n gap-free, leisure areas off the stack, no active environment on an archived level);
 - audit.
 
-**Writes** only through `admin_create_condominium(name, address, levels)` and
-`admin_save_condominium_structure(condominium_id, levels)`. Both are admin-only, take the levels
-top → bottom, rewrite every position atomically and re-validate every rule. A level with active
-environments cannot be archived (`23503`).
+**Writes** only through `admin_create_condominium(name, address, levels)` and (Phase 08)
+`admin_save_condominium_structure(condominium_id, levels, expected_version bigint) returns bigint`.
+Both are admin-only and delegate to `private.write_condominium_structure`, which locks the
+condominium and its levels, takes the vertical stack top → bottom (floors, TÉRREO, garages;
+leisure entries anywhere, in their relative order), rewrites positions and leisure order
+atomically, re-validates every rule and bumps `structure_version`. A stale or null version is
+refused with SQLSTATE `ZP409`. A level with active environments cannot be archived (`23503`).
 
 **View** `condominium_level_labels` (`security_invoker`): active levels with `number` computed
 from the position:
 - floors 1, 2… upward;
-- garages 1, 2… above TÉRREO and -1, -2… below;
+- garages -1, -2… downward (Phase 08: never positive);
 - NULL for TÉRREO and leisure areas.
+Phase 08 adds the `sort_order` column at the end of the view.
 
 **Access**: SELECT with condominium access; no client writes.
 
@@ -214,16 +220,16 @@ from the position:
 |---|---|---|
 | `id` | uuid **PK** | |
 | `condominium_id` | uuid not null FK → `condominiums` `on delete restrict` | Immutable (`environments_guard`). |
-| `name` | text not null | 1–120 chars; free text; unique per condominium on `lower(btrim(name))`. |
+| `name` | text not null | 1–120 chars; free text. Phase 08: unique among **active** children of the same level on `lower(btrim(name))` (`environments_parent_name_key`); the per-condominium index was dropped. |
 | `location` | text null | ≤ 200 chars, e.g. "Torre B, térreo". |
 | `resident_guidance` | text null | **Retired (Phase 06, BR-83).** ≤ 2,000 chars; values kept, never shown; no `select`/`insert`/`update` privilege for `authenticated` (explicit column grant on the other columns). |
-| `level_id` | uuid null | Phase 04: optional level, composite FK `(condominium_id, level_id)` → `condominium_levels`; must be active (trigger). NULL = "Todo o condomínio". |
+| `level_id` | uuid **not null** | Parent structural level (Phase 08: required; "Todo o condomínio" removed). Composite FK `(condominium_id, level_id)` → `condominium_levels`. `environments_guard` (SECURITY DEFINER) raises `23502` for null, `23503` for another condominium's level, `23514` for an archived level, on insert, level change and reactivation. |
 | `sort_order` | integer not null default 0 | Manual order in the admin list. |
 | `is_active`, `archived_at` | | Check `is_active = (archived_at is null)`. |
 | `created_at`, `updated_at`, `created_by` | | |
 
-**Constraints/indexes**: unique `(condominium_id, id)` (target of composite FKs); unique name per
-condominium; `(condominium_id, sort_order, name)`.
+**Constraints/indexes**: unique `(condominium_id, id)` (target of composite FKs); unique active name
+per parent level; `(condominium_id, sort_order, name)`.
 **Triggers**: `environments_guard` (condominium immutable; no new environment in an inactive
 condominium), `environments_set_updated_at`, `environments_audit`.
 **Access**: SELECT with condominium access; INSERT/UPDATE admin (column grants). No DELETE.
@@ -463,3 +469,26 @@ Additive only; nothing dropped or deleted.
   dispatcher only when deliveries are due). Extension `pg_cron` enabled.
 - `occurrence_expired_uploads(p_limit)` / `occurrence_forget_uploads(p_ids)` — service role only.
 - `environments.resident_guidance`: privileges revoked from `authenticated` (retired).
+
+## 24. Phase 08 additions — **Implemented** (`20261209100000_structure_hierarchy.sql`)
+
+Non-destructive: ids, foreign keys, QR tokens, audit rows and submission snapshots are kept.
+
+- **Pre-checks** abort the migration (listing the records) if an active garage sits above
+  TÉRREO, an environment has no level, or an active environment sits on an archived level.
+  Nothing is guessed.
+- `condominium_levels.sort_order`; leisure areas converted (`position` → NULL, `sort_order` by
+  their former top → bottom order); floor and garage positions compacted to 1..n / -1..-n
+  (numbers unchanged where there were no gaps). Every update is audited.
+- Constraints `condominium_levels_position_rule`, `_sort_rule`, `_side_rule`, `_sort_key`;
+  `check_condominium_structure` replaced; view `condominium_level_labels` gains `sort_order`.
+- `condominiums.structure_version` + guard trigger; save RPC with `p_expected_version`
+  (old 2-argument signature dropped); `private.write_condominium_structure`.
+- `environments.level_id` NOT NULL; `environments_parent_name_key` replaces `environments_name_key`;
+  new `environments_guard`.
+- View **`occurrence_locations`** (`security_invoker`, SELECT for `authenticated`): per
+  occurrence, the original location (manifestation snapshot: environment name, level kind,
+  number and name) and the current one (live environment and level), plus
+  `location_changed`. RLS of `occurrences` applies.
+- `dashboard_filter_options` and `dashboard_summary` return `level_kind`, `level_number` and
+  `level_name` per environment (labels "PARENT → CHILD").

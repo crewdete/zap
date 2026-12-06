@@ -43,9 +43,10 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | **Condominium assignments** — read own | ✅ | ✅ | ✅ | ✅ | ❌ | I |
 | Condominium assignments — read all / manage | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | **Environments** — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I |
-| Environments — create / edit / order / archive | ✅ | ❌ | ❌ | ❌ | ❌ | I |
+| Environments — create / edit / order / archive | ✅ (Phase 08: always under a parent level; children created only by ADM) | ❌ | ❌ | ❌ | ❌ | I |
 | **Building structure** (levels, `condominium_level_labels`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 04) |
-| Building structure — create / reorder / remove (archive) | ✅ (`admin_create_condominium`, `admin_save_condominium_structure`) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
+| Building structure — create / reorder / remove (archive) | ✅ (`admin_create_condominium`, `admin_save_condominium_structure` with `p_expected_version`) | ❌ | ❌ | ❌ | ❌ | I (Phase 04; Phase 08) |
+| Occurrence location — original and current (`occurrence_locations`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 08; same RLS as occurrences) |
 | Towers | — | — | — | — | — | not modelled (BR-57) |
 | **QR templates (retired, Phase 04)** — read history | ✅ | ❌ | ❌ | ❌ | ❌ | I (read-only history) |
 | QR templates — create / new version / link environments / change a QR Code's template | ❌ (nobody: RPCs and writes revoked) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |
@@ -97,6 +98,7 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | Phase 04: TODOS for supervisors + `check_staff_assignments` (BR-62); template RPCs/writes revoked, `qr_codes_guard` freezes historical template references | `20261206100000_fixed_form_and_staff_scope.sql` |
 | Phase 04: `condominium_levels` RLS (read in scope, no client writes), guard and deferred validation triggers, `admin_create_condominium`, `admin_save_condominium_structure`, `environments.level_id` checks | `20261206100100_condominium_structure.sql` |
 | Phase 04: `manifestations` / `manifestation_attachments` RLS (read in scope), immutability triggers, private bucket, `public_form_*` functions executable by `service_role` only, rate-limit ledger | `20261206100200_public_form.sql` |
+| Phase 08: structure constraints, `structure_version` guard, row-locked save with stale-version refusal (`ZP409`), required `environments.level_id`, `environments_guard`, `occurrence_locations` (security_invoker, `authenticated` only) | `20261209100000_structure_hierarchy.sql` |
 | `public-form` Edge Function (no session; token-only resolution; signature checks; safe errors) | `supabase/functions/public-form/index.ts` |
 | Phase 05: `occurrences`, `occurrence_events`, `occurrence_attachments`, `notifications`, `push_subscriptions` RLS (read in scope / own rows), no client writes, append-only triggers, `occurrence_*` workflow functions (role, scope, assignee and state checks), private bucket `occurrence-evidence`, service-only push functions | `20261207100000_occurrences.sql` |
 | `occurrence-media` Edge Function (user JWT for every permission check; signed URLs only after RLS allows the row; content-signature verification) and `dispatch-push` (database-held secret; endpoint allowlist) | `supabase/functions/occurrence-media/`, `supabase/functions/dispatch-push/` |

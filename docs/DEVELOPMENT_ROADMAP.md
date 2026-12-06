@@ -314,6 +314,26 @@ guard tests; screenshots in `screenshots/phase-06.1/`.
 **Not done (needs owner approval)**: a remote preview (needs staging/hosting accounts, or an
 access-controlled tunnel); everything listed under Phase 06 "Not done".
 
+## Phase 07 — Structure, hierarchy and functional audit — **done** (report only, no code)
+
+## Phase 08 — Condominium structure correction & hierarchy — **done, awaiting owner review**
+
+**Delivered**: corrected structure model (one fixed TÉRREO, garages only below it as
+GARAGEM -1…-N, floors 1º…nº gap-free, several independent named leisure areas); sectioned editor
+with drag, touch and keyboard reordering inside each section; server-side enforcement and
+optimistic concurrency (`structure_version`, `ZP409`); strict level → environment hierarchy
+(required parent, optional children created by the ADM, names unique per parent); safe data
+migration `20261209100000` (ids, FKs, QR tokens, audit and snapshots preserved; refuses
+ambiguous data); original vs current occurrence location in detail, cards, notifications and
+dashboard; "PARENT → CHILD" labels in pt-BR/en/es; CI fixes (logout race in `auth.spec.ts`,
+demo suite isolated on a reset CI database). Tests: pgTAP `06_phase08`, E2E `phase08.spec.ts`.
+Screenshots: `screenshots/phase-08/`.
+**Not done**: reprinting of existing QR labels after structure changes (manual, see
+[QR_CODE_SYSTEM.md § 4](QR_CODE_SYSTEM.md)); deployment (still deferred).
+
+**Next recommended phase**: owner review of Phase 08, then the deferred deployment decisions
+(staging environment, domain, VAPID keys, e-mail provider) before any production QR Code.
+
 ### Earlier Phase 06 proposal (kept for reference)
 
 #### Phase 06 — Administration, audit views, hardening, domain selection & release readiness (proposed)

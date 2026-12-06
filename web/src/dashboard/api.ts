@@ -1,4 +1,5 @@
 import type { Profile } from '../auth/types';
+import type { LevelKind } from '../lib/structure';
 import type { CategoryCode } from '../lib/categories';
 import { getSupabase } from '../lib/supabase';
 import { unwrap } from '../lib/useLoad';
@@ -70,6 +71,10 @@ export interface DashboardSummary {
     environment: string;
     condominium: string;
     condominium_id: string;
+    /** Current parent level of the environment (Phase 08). */
+    level_kind: LevelKind | null;
+    level_number: number | null;
+    level_name: string | null;
     total: number;
     open: number;
     cleaning_reinforcement: number;
@@ -107,7 +112,15 @@ export interface DashboardSummary {
 
 export interface FilterOptions {
   condominiums: { id: string; name: string; active: boolean }[];
-  environments: { id: string; name: string; condominium_id: string; active: boolean }[];
+  environments: {
+    id: string;
+    name: string;
+    condominium_id: string;
+    active: boolean;
+    level_kind: LevelKind | null;
+    level_number: number | null;
+    level_name: string | null;
+  }[];
   supervisors: { id: string; name: string }[];
   coordinators: { id: string; name: string }[];
 }

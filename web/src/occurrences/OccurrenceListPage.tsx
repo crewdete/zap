@@ -6,7 +6,7 @@ import { EmptyState, LoadError, LoadingBlock, PageHeader } from '../components/A
 import { getSupabase } from '../lib/supabase';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { useLiveReload } from '../lib/realtime';
-import { levelLabel } from '../lib/structure';
+import { CardPlace, loadOccurrenceLocations, placeOf } from './OccurrenceLocation';
 import {
   areaBase,
   isClosed,
@@ -53,9 +53,11 @@ export function OccurrenceListPage() {
         .eq('recipient_id', profile?.id ?? '')
         .is('read_at', null),
     ]);
+    const list = unwrap(rows) as unknown as Row[];
     return {
       condo: unwrap(condo) as { id: string; name: string } | null,
-      rows: unwrap(rows) as unknown as Row[],
+      rows: list,
+      locations: await loadOccurrenceLocations(list.map((r) => r.id)),
       unread: new Set((unwrap(unread) as { occurrence_id: string }[]).map((n) => n.occurrence_id)),
     };
   }, [condominiumId, filter, version, profile?.id]);
@@ -67,7 +69,7 @@ export function OccurrenceListPage() {
   if (state.status === 'loading') return <LoadingBlock />;
   if (state.status === 'error')
     return <LoadError onRetry={reload} message="occurrences.loadError" />;
-  const { condo, rows, unread } = state.data;
+  const { condo, rows, unread, locations } = state.data;
   if (!condo) return <EmptyState icon="building" title={t('occurrences.errors.notFound')} />;
 
   return (
@@ -103,9 +105,7 @@ export function OccurrenceListPage() {
         <ul className="occ-cards" data-testid="occ-list">
           {rows.map((o) => {
             const m = o.manifestations;
-            const level = m?.level_kind
-              ? levelLabel(t, m.level_kind, m.level_number, m.level_name)
-              : null;
+            const place = placeOf(t, locations.get(o.id), m);
             const isUnread = unread.has(o.id);
             return (
               <li key={o.id}>
@@ -132,9 +132,7 @@ export function OccurrenceListPage() {
                       {formatDateTime(m?.submitted_at ?? o.opened_at)}
                     </span>
                   </span>
-                  <span className="occ-card__place">
-                    {[m?.environment_name, level].filter(Boolean).join(' · ')}
-                  </span>
+                  <CardPlace place={place} />
                   <CategoryTag code={o.category} />
                   <span
                     className={m?.observation ? 'occ-card__obs' : 'occ-card__obs text-tertiary'}

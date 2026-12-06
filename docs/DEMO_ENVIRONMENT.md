@@ -88,9 +88,14 @@ Every name and address is fictional and marked **(DEMO)** or **(demo)**.
 | Condominium | Structure | Environments (QR Codes labelled DEMO) |
 |---|---|---|
 | Residencial Jardim Botânico (DEMO) | 2 garages, TÉRREO, 12 floors, Rooftop (leisure) | Portaria, Hall social, Elevador social, Corredor do 7º andar, Garagem G1, Garagem G2, Piscina |
-| Condomínio Vila Serena (DEMO) | Área de lazer (below), TÉRREO, 4 floors | Portaria, Corredor do 2º andar, Playground, Churrasqueira, Salão de festas |
-| Edifício Mirante do Lago (DEMO) | 3 garages, TÉRREO, Mezanino (leisure), 20 floors | Hall de entrada, Elevador de serviço, Academia, Corredor do 15º andar, Garagem G3 |
+| Condomínio Vila Serena (DEMO) | TÉRREO, 4 floors, Área de lazer (leisure) | Portaria, Corredor do 2º andar, Playground, Churrasqueira, Salão de festas |
+| Edifício Mirante do Lago (DEMO) | 3 garages, TÉRREO, 20 floors, Mezanino (leisure) | Hall de entrada, Elevador de serviço, Academia, Corredor do 15º andar, Garagem G3 |
 | Residencial Parque das Acácias (DEMO) | Garage, TÉRREO, Clube (leisure) | Portaria, Quadra poliesportiva, Espaço pet, Bicicletário, Garagem coberta |
+
+Since Phase 08 garages are always below TÉRREO (GARAGEM -1, -2…) and leisure areas are
+independent levels with their own order (no number). Every environment has a parent level and
+is shown as "LEVEL → ENVIRONMENT" (e.g. "ÁREA DE LAZER → Playground" is listed as
+"Área de lazer → Playground").
 
 **Submissions.** 70 in total:
 
@@ -202,6 +207,10 @@ The demo tests compare the three numbers with the database for each demo condomi
   - the open/closed filters, detail navigation and the notification centre;
   - a real public form submission;
   - no horizontal overflow on iPad (portrait and landscape) and on a phone.
+- **CI isolation (Phase 08):** in GitHub Actions the demo suite runs after
+  `npm run demo:reset -- --no-serve`, which resets the throwaway CI database to the demo data
+  only, so records left by the main suite cannot affect it. Locally nothing is reset: the demo
+  tests compare with the exact demo records in the database and never delete developer data.
 - `e2e/demo-guard.spec.ts` (main suite) checks the normal build:
   - `/` goes to `/login`;
   - `/demo` is "Página não encontrada";

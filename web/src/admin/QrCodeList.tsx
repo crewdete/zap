@@ -7,7 +7,9 @@ import { dbErrorKey } from '../lib/dbErrors';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { Alert } from '../components/Alert';
 import { EmptyState, LoadError, LoadingBlock, StatusBadge, TextField } from '../components/AdminUi';
-import { levelLabel } from '../lib/structure';
+import { levelDisplayRank, levelLabel } from '../lib/structure';
+import type { LevelInfo } from './qrData';
+import { locationLabel } from '../lib/location';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { loadQrEntries } from './qrData';
@@ -112,7 +114,7 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
                     <tr key={q.id} data-inactive={!q.is_active} data-token={q.public_token}>
                       <td className="table__cell--main">
                         <Link className="table__primary" to={`/admin/qr-codes/${q.id}`}>
-                          {q.environmentName}
+                          {locationLabel(t, q.level, q.environmentName)}
                         </Link>
                         <span className="table__sub">
                           {[q.label, q.public_token.slice(0, 8)].filter(Boolean).join(' · ')}
@@ -125,7 +127,7 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
                         {q.level ? (
                           levelLabel(t, q.level.kind, q.level.number, q.level.name)
                         ) : (
-                          <span className="muted">{t('admin.environments.wholeCondominium')}</span>
+                          <span className="muted">{t('location.levelRemoved')}</span>
                         )}
                       </td>
                       <td data-label={t('admin.qr.colCreated')}>{formatDateTime(q.created_at)}</td>
@@ -155,23 +157,42 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
 
 interface CreateOptions {
   condominiums: { id: string; name: string }[];
-  environments: { id: string; name: string; condominium_id: string }[];
+  environments: { id: string; name: string; condominium_id: string; level: LevelInfo | null }[];
 }
 
 async function loadCreateOptions(): Promise<CreateOptions> {
   const sb = getSupabase();
-  const [c, e] = await Promise.all([
+  const [c, e, l] = await Promise.all([
     sb.from('condominiums').select('id, name').eq('is_active', true),
     sb
       .from('environments')
-      .select('id, name, condominium_id')
+      .select('id, name, condominium_id, level_id')
       .eq('is_active', true)
       .order('sort_order')
       .order('name'),
+    sb.from('condominium_level_labels').select('id, kind, number, name, position, sort_order'),
   ]);
+  const levels = new Map(
+    (
+      unwrap(l) as (LevelInfo & {
+        id: string;
+        position: number | null;
+        sort_order: number | null;
+      })[]
+    ).map((x) => [x.id, x]),
+  );
+  // In structure order, each labelled with its parent (two HALLs never look alike).
+  const environments = (
+    unwrap(e) as { id: string; name: string; condominium_id: string; level_id: string }[]
+  )
+    .map((env) => ({ ...env, level: levels.get(env.level_id) ?? null }))
+    .sort(
+      (a, b) =>
+        (a.level ? levelDisplayRank(a.level) : 9e9) - (b.level ? levelDisplayRank(b.level) : 9e9),
+    );
   return {
     condominiums: unwrap(c).sort(byName),
-    environments: unwrap(e),
+    environments,
   };
 }
 
@@ -276,7 +297,7 @@ function CreateQrDialog({
               <option value="">{t('admin.common.select')}</option>
               {envs.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.name}
+                  {locationLabel(t, e.level, e.name)}
                 </option>
               ))}
             </select>

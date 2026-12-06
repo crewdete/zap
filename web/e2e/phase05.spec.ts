@@ -114,7 +114,8 @@ test.describe('occurrence workflow', () => {
     await expect(card.getByTestId('occ-condo-open')).toHaveText('1 em aberto');
     await card.click();
     const item = sup.locator(`[data-testid="occ-card"][data-protocol="${protocol}"]`);
-    await expect(item).toContainText('Hall de entrada · TÉRREO');
+    // Phase 08: every location reads PARENT → CHILD.
+    await expect(item).toContainText('TÉRREO → Hall de entrada');
     await expect(item).toContainText('SOLICITAR ATENÇÃO NA ZELADORIA');
     await expect(item).toContainText('Lâmpada queimada perto do elevador social.');
     await expect(item.getByTestId('occ-unread')).toBeVisible();
