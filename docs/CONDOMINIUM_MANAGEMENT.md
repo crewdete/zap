@@ -165,7 +165,7 @@ changed fields (BR-14a).
 - `web/e2e/phase08.spec.ts` (Phase 08): sections in order, optional children created by the
   ADM, same name under two parents, duplicate refused, parentless insert refused (`23502`),
   reorder of floors / garages / leisure areas keeping children attached, ADM-only edits, and
-  original vs current occurrence location for every role.
+  the single current occurrence location for every role (original snapshot preserved in the database).
 - pgTAP `supabase/tests/database/06_phase08.test.sql` (67 tests).
 
 **Unit:** `web/src/lib/structure.test.ts` (sections, numbering, payload, location labels).

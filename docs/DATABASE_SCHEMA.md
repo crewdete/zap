@@ -489,6 +489,7 @@ Non-destructive: ids, foreign keys, QR tokens, audit rows and submission snapsho
 - View **`occurrence_locations`** (`security_invoker`, SELECT for `authenticated`): per
   occurrence, the original location (manifestation snapshot: environment name, level kind,
   number and name) and the current one (live environment and level), plus
-  `location_changed`. RLS of `occurrences` applies.
+  `location_changed`. RLS of `occurrences` applies. The interface displays only the current
+  location; the original columns are kept for audit and reports.
 - `dashboard_filter_options` and `dashboard_summary` return `level_kind`, `level_number` and
   `level_name` per environment (labels "PARENT → CHILD").

@@ -15,7 +15,7 @@ import { E2E_PASSWORD } from './fixtures.mjs';
 
 /**
  * Real screenshots for the Phase 08 review (corrected structure, level → environment hierarchy,
- * original vs current occurrence location), captured from the running app against the LOCAL
+ * the single current occurrence location), captured from the running app against the LOCAL
  * Supabase stack. TEST DATA only ("Condomínio Teste …", "(teste)" staff, @zap.test e-mails).
  * Structure changes go through the real admin RPC or the real editor; nothing is composed.
  * Opt-in:  CAPTURE_SCREENSHOTS=1 npx playwright test e2e/screenshots-phase08.spec.ts
@@ -277,28 +277,28 @@ test('structure and hierarchy', async ({ browser }) => {
   await page.context().close();
 });
 
-test('original and current location', async ({ browser }) => {
+test('occurrence location (one visible location)', async ({ browser }) => {
   const e = await open(browser, false, enc);
   await e.goto(`/app/occurrences/${movedId}`);
-  await expect(e.getByTestId('occ-location-original')).toBeVisible();
-  await shotOf(e.getByTestId('occ-primary'), '08-occurrence-original-vs-current-location');
+  await expect(e.getByTestId('occ-location-single')).toBeVisible();
+  await shotOf(e.getByTestId('occ-primary'), '08-occurrence-detail-location');
 
   const admin = await open(browser, false, 'admin');
   await admin.goto(`/admin/occurrences/${movedId}`);
-  await expect(admin.getByTestId('occ-location-original')).toBeVisible();
+  await expect(admin.getByTestId('occ-location-single')).toBeVisible();
   await shot(admin, '09-location-adm', true);
 
   const coord = await open(browser, false, restricted);
   await coord.goto(`/app/occurrences/${movedId}`);
-  await expect(coord.getByTestId('occ-location-original')).toBeVisible();
+  await expect(coord.getByTestId('occ-location-single')).toBeVisible();
   await shot(coord, '10-location-coordinator', true);
 
   await shot(e, '11-location-encarregado', true);
   await e.goto(`/app/occurrences/c/${local.condo.id}`);
-  await expect(e.getByTestId('occ-place-original').first()).toBeVisible();
+  await expect(e.getByTestId('occ-card-place').first()).toBeVisible();
   await shot(e, '11b-location-encarregado-cards', true);
   await e.getByTestId('notification-bell').click();
-  await expect(e.getByTestId('notification-original').first()).toBeVisible();
+  await expect(e.getByTestId('notification-meta').first()).toBeVisible();
   await shot(e, '11c-location-encarregado-notifications');
 
   const dash = await open(browser, false, general);
@@ -314,7 +314,7 @@ test('mobile', async ({ browser }) => {
   await shot(admin, '12a-mobile-structure', true);
   const e = await open(browser, true, enc);
   await e.goto(`/app/occurrences/${movedId}`);
-  await expect(e.getByTestId('occ-location-original')).toBeVisible();
+  await expect(e.getByTestId('occ-location-single')).toBeVisible();
   await shot(e, '12b-mobile-occurrence-location', true);
   for (const p of [admin, e]) await p.context().close();
 });

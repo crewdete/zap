@@ -12,9 +12,10 @@ import type { ManifestationRow } from '../lib/occurrences';
 import type { Translate } from '../lib/structure';
 
 /**
- * Original vs current location of occurrences (docs/OCCURRENCE_WORKFLOW.md § "Location").
- * The original is the immutable submission snapshot; the current one follows the structure.
- * Both are shown only when they differ, so field staff always see where to go now.
+ * Location of occurrences (docs/OCCURRENCE_WORKFLOW.md § 2a). The interface shows ONE location:
+ * the current one (LEVEL → ENVIRONMENT, following the live structure). The original submission
+ * snapshot is kept unchanged in the database and in the occurrence_locations view, but is not
+ * displayed.
  */
 
 export async function loadOccurrenceLocations(
@@ -47,46 +48,25 @@ export function placeOf(
   return { current: original, original, changed: false, inactive: false };
 }
 
-/** Card line: the current location; the original below it when it differs. */
+/** Card line: the current location only (the original stays recorded in the database). */
 export function CardPlace({ place }: { place: ResolvedLocation }) {
-  const { t } = useI18n();
   return (
-    <span className="occ-card__place" data-testid="occ-card-place" data-changed={place.changed}>
+    <span className="occ-card__place" data-testid="occ-card-place">
       <span data-testid="occ-place-current">{place.current}</span>
-      {place.changed && (
-        <span className="occ-card__place-original" data-testid="occ-place-original">
-          <span className="badge badge--orange">{t('location.changedBadge')}</span>{' '}
-          {t('location.originalShort', { place: place.original })}
-        </span>
-      )}
     </span>
   );
 }
 
-/** Detail rows: LOCAL when unchanged; LOCAL ATUAL + LOCAL ORIGINAL when it changed. */
+/** Detail row: one LOCAL row with the current location. */
 export function DetailPlaceRows({ place }: { place: ResolvedLocation }) {
   const { t } = useI18n();
-  if (!place.changed) {
-    return (
-      <div data-testid="occ-location-single">
-        <dt>{t('location.single')}</dt>
-        <dd>{place.current}</dd>
-      </div>
-    );
-  }
   return (
-    <>
-      <div className="occ-location occ-location--current" data-testid="occ-location-current">
-        <dt>{t('location.current')}</dt>
-        <dd>
-          <strong>{place.current}</strong>
-          {place.inactive && <span className="text-tertiary"> · {t('location.envInactive')}</span>}
-        </dd>
-      </div>
-      <div className="occ-location" data-testid="occ-location-original">
-        <dt>{t('location.original')}</dt>
-        <dd>{place.original}</dd>
-      </div>
-    </>
+    <div data-testid="occ-location-single">
+      <dt>{t('location.single')}</dt>
+      <dd>
+        {place.current}
+        {place.inactive && <span className="text-tertiary"> · {t('location.envInactive')}</span>}
+      </dd>
+    </div>
   );
 }

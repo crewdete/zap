@@ -98,13 +98,6 @@ export function NotificationBell() {
                               condominium: item.condominiums?.name ?? '',
                             })}
                       </span>
-                      {item.location?.location_changed && (
-                        <span className="notif-item__meta" data-testid="notification-original">
-                          {t('location.originalShort', {
-                            place: resolveLocation(t, item.location).original,
-                          })}
-                        </span>
-                      )}
                       <span className="notif-item__time">{formatDateTime(item.created_at)}</span>
                     </span>
                   </button>

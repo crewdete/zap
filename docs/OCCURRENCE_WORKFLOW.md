@@ -21,7 +21,7 @@ The detail shows: protocol, category, condominium · **LEVEL → ENVIRONMENT** (
 current step; who assumed; the resident's observation and attachments; staff evidence; the full
 history (every cycle). Screens update live while open.
 
-## 2a. Location — original and current (Phase 08)
+## 2a. Location (Phase 08)
 
 Every location reads **PARENT → CHILD**, e.g. `2º ANDAR → Hall social` (BR-92).
 
@@ -30,15 +30,16 @@ Every location reads **PARENT → CHILD**, e.g. `2º ANDAR → Hall social` (BR-
 - **Current location**: the environment's level in today's structure (view
   `occurrence_locations`). It changes if the ADM reorders floors or garages, renames a leisure
   area or moves the environment to another level.
-- When both are equal, the detail shows a single **LOCAL** row. When they differ:
-  - detail: **LOCAL ATUAL** (go here) and **LOCAL ORIGINAL**, plus a note explaining that the
-    structure changed after the submission;
-  - cards: the current location, with a "Local alterado" badge and "Original: …";
-  - notifications: the current location in the meta line and "Original: …" below it;
-  - dashboard: rows and the environment filter are per environment and show the current label.
+- **Display (Phase 08 UI simplification):** the interface shows **one** location, the current
+  one, everywhere: a single **LOCAL** row in the detail, the location line on cards and the
+  notification meta line. The original location and the "structure changed" banner are not
+  displayed.
+- The original snapshot is **kept unchanged** in the database (manifestation snapshot columns)
+  and remains available in the `occurrence_locations` view (`original_*`, `location_changed`)
+  for audit and future reports.
+- Dashboard rows and the environment filter are per environment and show the current label.
 - Same for ADM, coordinators (TODOS and restricted) and encarregados; access follows the
-  occurrence RLS. If the level was archived, the current location reads
-  "ENVIRONMENT (nível removido)".
+  occurrence RLS. If the level was archived, the location reads "ENVIRONMENT (nível removido)".
 
 ## 3. Encarregado
 

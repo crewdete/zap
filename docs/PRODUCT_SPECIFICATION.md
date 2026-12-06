@@ -192,9 +192,8 @@ log itself is recorded), dashboards/analytics (Phase 06). Occurrence handling: P
 observation as the primary card, marked "Envio original do morador", full text, no truncation;
 3. status and actions; 4. attachments and evidence; 5. history (staff names, BR-81).
 
-**Phase 08:** the location is shown as LEVEL → ENVIRONMENT. When the building structure changed
-after the submission, the detail shows **LOCAL ATUAL** and **LOCAL ORIGINAL** (BR-94); cards and
-notifications show the current location with the original below it.
+**Phase 08:** the location is shown once, as LEVEL → ENVIRONMENT, following the current
+structure. The original submission location is kept in the database but not displayed (BR-94).
 
 ## 5c. Building structure and hierarchy **[CONFIRMED — Phase 08]**
 

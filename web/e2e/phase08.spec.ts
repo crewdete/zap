@@ -13,7 +13,8 @@ import {
 /**
  * Phase 08 (LOCAL stack only): corrected building structure (garages below TÉRREO, floors
  * above, independent leisure areas), the structural level → environment hierarchy, and the
- * original vs current location of occurrences for every role. Every run creates its own data.
+ * single current location shown for every role (the original snapshot stays in the database).
+ * Every run creates its own data.
  */
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(180_000);
@@ -316,7 +317,7 @@ let world: World;
 const ORIGINAL = '2º ANDAR → Hall social';
 const CURRENT = '1º ANDAR → Hall social';
 
-test.describe('original and current location', () => {
+test.describe('occurrence location (one visible location; original kept in the database)', () => {
   test.beforeAll(async () => {
     const q = await condominiumWithQr('P8 Local', 'Hall social');
     const ground = (await levels(q.condo.id)).find((l) => l.kind === 'ground')!;
@@ -360,8 +361,26 @@ test.describe('original and current location', () => {
     { name: 'encarregado', area: 'app', staff: () => world.sup },
   ];
 
+  test('the original location snapshot is preserved in the database (not displayed)', async () => {
+    const { data, error } = await svc()
+      .from('occurrence_locations')
+      .select(
+        'original_level_kind, original_level_number, current_level_number, original_environment_name, location_changed',
+      )
+      .eq('occurrence_id', world.moved.id)
+      .single();
+    if (error) throw error;
+    expect(data).toEqual({
+      original_level_kind: 'floor',
+      original_level_number: 2,
+      current_level_number: 1,
+      original_environment_name: 'Hall social',
+      location_changed: true,
+    });
+  });
+
   for (const role of roles) {
-    test(`${role.name}: detail, card and notification show LOCAL ATUAL and LOCAL ORIGINAL`, async ({
+    test(`${role.name}: detail, card and notification show one location (the current one)`, async ({
       browser,
     }) => {
       const page = await newPage(browser);
@@ -369,34 +388,28 @@ test.describe('original and current location', () => {
       if (who === 'admin') await loginAndWait(page, 'admin');
       else await loginAs(page, who);
 
-      // Detail: both rows, current first, plus the explanation.
-      await page.goto(`/${role.area}/occurrences/${world.moved.id}`);
-      await expect(page.getByTestId('occ-location-current')).toContainText('LOCAL ATUAL');
-      await expect(page.getByTestId('occ-location-current')).toContainText(CURRENT);
-      await expect(page.getByTestId('occ-location-original')).toContainText('LOCAL ORIGINAL');
-      await expect(page.getByTestId('occ-location-original')).toContainText(ORIGINAL);
-      await expect(page.getByTestId('occ-location-changed')).toBeVisible();
-      await expect(page.getByTestId('occ-place')).toContainText(CURRENT);
-      await expect(page.getByTestId('occ-location-single')).toHaveCount(0);
+      // Detail: a single LOCAL row with the current location; no original, no warning banner.
+      for (const id of [world.moved.id, world.fresh.id]) {
+        await page.goto(`/${role.area}/occurrences/${id}`);
+        await expect(page.getByTestId('occ-location-single')).toContainText('LOCAL');
+        await expect(page.getByTestId('occ-location-single')).toContainText(CURRENT);
+        await expect(page.getByTestId('occ-place')).toContainText(CURRENT);
+        await expect(page.getByTestId('occ-detail')).not.toContainText(ORIGINAL);
+        await expect(page.getByTestId('occ-detail')).not.toContainText('LOCAL ORIGINAL');
+        await expect(page.getByTestId('occ-detail')).not.toContainText('LOCAL ATUAL');
+        await expect(page.getByTestId('occ-detail')).not.toContainText(
+          'A estrutura do condomínio mudou',
+        );
+      }
 
-      // An occurrence submitted after the change has a single location.
-      await page.goto(`/${role.area}/occurrences/${world.fresh.id}`);
-      await expect(page.getByTestId('occ-location-single')).toContainText(CURRENT);
-      await expect(page.getByTestId('occ-location-current')).toHaveCount(0);
-      await expect(page.getByTestId('occ-location-changed')).toHaveCount(0);
-
-      // Cards.
+      // Cards: only the current location.
       await page.goto(`/${role.area}/occurrences/c/${world.q.condo.id}`);
-      const moved = page.locator(
-        `[data-testid="occ-card"][data-protocol="${world.moved.protocol}"]`,
-      );
-      await expect(moved.getByTestId('occ-place-current')).toHaveText(CURRENT);
-      await expect(moved.getByTestId('occ-place-original')).toContainText(`Original: ${ORIGINAL}`);
-      const fresh = page.locator(
-        `[data-testid="occ-card"][data-protocol="${world.fresh.protocol}"]`,
-      );
-      await expect(fresh.getByTestId('occ-place-current')).toHaveText(CURRENT);
-      await expect(fresh.getByTestId('occ-place-original')).toHaveCount(0);
+      for (const protocol of [world.moved.protocol, world.fresh.protocol]) {
+        const card = page.locator(`[data-testid="occ-card"][data-protocol="${protocol}"]`);
+        await expect(card.getByTestId('occ-card-place')).toHaveText(CURRENT);
+        await expect(card).not.toContainText(ORIGINAL);
+        await expect(card).not.toContainText('Local alterado');
+      }
 
       // Notifications (the ADM is not a recipient of new-occurrence notifications).
       if (who !== 'admin') {
@@ -406,7 +419,8 @@ test.describe('original and current location', () => {
           .filter({ hasText: world.moved.protocol })
           .first();
         await expect(note.getByTestId('notification-meta')).toContainText(CURRENT);
-        await expect(note.getByTestId('notification-original')).toHaveText(`Original: ${ORIGINAL}`);
+        await expect(note).not.toContainText(ORIGINAL);
+        await expect(note).not.toContainText('Original:');
       }
     });
   }
@@ -431,8 +445,8 @@ test.describe('original and current location', () => {
     const page = await newPage(browser, true);
     await loginAs(page, world.sup);
     await page.goto(`/app/occurrences/${world.moved.id}`);
-    await expect(page.getByTestId('occ-location-current')).toContainText(CURRENT);
-    await expect(page.getByTestId('occ-location-original')).toContainText(ORIGINAL);
+    await expect(page.getByTestId('occ-location-single')).toContainText(CURRENT);
+    await expect(page.getByTestId('occ-detail')).not.toContainText(ORIGINAL);
     await noHorizontalScroll(page);
 
     const admin = await newPage(browser, true);

@@ -375,6 +375,6 @@ Tooling **[RECOMMENDED]**:
 - **Hierarchy**: the existing `condominium_levels` → `environments` relationship was extended
   (no separate hierarchy table): `level_id` NOT NULL and a per-parent unique name index.
 - **Location labels** (`web/src/lib/location.ts`): one helper builds "PARENT → CHILD" for every
-  surface. Occurrences read `occurrence_locations` (security_invoker view) for the original
-  snapshot and the current location; `web/src/occurrences/OccurrenceLocation.tsx` renders cards
-  and detail rows; notifications and the dashboard reuse the same helper.
+  surface. Occurrences read `occurrence_locations` (security_invoker view); the UI displays only the
+  current location (the original snapshot stays in the database). `web/src/occurrences/OccurrenceLocation.tsx`
+  renders cards and the detail row; notifications and the dashboard reuse the same helper.

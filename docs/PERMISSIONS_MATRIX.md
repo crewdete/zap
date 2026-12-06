@@ -46,7 +46,7 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | Environments — create / edit / order / archive | ✅ (Phase 08: always under a parent level; children created only by ADM) | ❌ | ❌ | ❌ | ❌ | I |
 | **Building structure** (levels, `condominium_level_labels`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 04) |
 | Building structure — create / reorder / remove (archive) | ✅ (`admin_create_condominium`, `admin_save_condominium_structure` with `p_expected_version`) | ❌ | ❌ | ❌ | ❌ | I (Phase 04; Phase 08) |
-| Occurrence location — original and current (`occurrence_locations`) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 08; same RLS as occurrences) |
+| Occurrence location (`occurrence_locations`: current, plus the stored original snapshot) — read | ✅ | ✅ | 🔸 | 🔸 | ❌ | I (Phase 08; same RLS as occurrences) |
 | Towers | — | — | — | — | — | not modelled (BR-57) |
 | **QR templates (retired, Phase 04)** — read history | ✅ | ❌ | ❌ | ❌ | ❌ | I (read-only history) |
 | QR templates — create / new version / link environments / change a QR Code's template | ❌ (nobody: RPCs and writes revoked) | ❌ | ❌ | ❌ | ❌ | I (Phase 04) |

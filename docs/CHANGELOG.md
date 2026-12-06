@@ -3,6 +3,20 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Phase 08 — UI simplification] — 2026-12-06 — Single occurrence location
+
+Presentation only. No migration, data, audit, history or location-tracking change.
+
+### Changed
+- Occurrence detail, cards and notifications show **one** location: the current
+  LEVEL → ENVIRONMENT. Removed from the interface: the "LOCAL ORIGINAL" label and value, the
+  "LOCAL ATUAL" label, the "Local alterado" badge, "Original: …" lines and the orange
+  "structure changed" banner (unused i18n keys removed in pt-BR/en/es).
+- The original location snapshot remains stored and available in `occurrence_locations`; the
+  E2E suite now also asserts that it is preserved.
+- Screenshots 08–12b in `screenshots/phase-08/` recaptured (08 renamed
+  `08-occurrence-detail-location`).
+
 ## [Phase 08] — 2026-12-06 — Condominium structure correction & hierarchy
 
 No deployment, no production QR Codes, no change to authentication, RLS policies for anonymous
@@ -29,7 +43,8 @@ users, or account-management rules.
   per parent level (same name allowed under different parents); the Environments tab groups by
   parent.
 - Occurrence detail, cards, notifications and dashboard show LOCAL ATUAL / LOCAL ORIGINAL when
-  the structure changed after the submission; all locations read "PARENT → CHILD".
+  the structure changed after the submission (simplified to a single location afterwards, see
+  above); all locations read "PARENT → CHILD".
 - CI: `auth.spec.ts` waits for the session to be cleared after logout (no fixed delay); the demo
   suite runs on a CI database reset to the demo data only; `phase08.spec.ts` added.
 - Older E2E assertions updated to the new location format; Phase 04 screenshot spec marked

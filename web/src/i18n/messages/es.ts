@@ -678,15 +678,9 @@ const es = {
   },
   location: {
     title: 'Ubicación',
-    current: 'UBICACIÓN ACTUAL',
-    original: 'UBICACIÓN ORIGINAL',
     single: 'UBICACIÓN',
-    changedNote:
-      'La estructura del condominio cambió después del envío. Vaya a la ubicación actual; la ubicación original sigue registrada en el historial.',
     levelRemoved: 'nivel eliminado',
     envInactive: 'ambiente desactivado',
-    originalShort: 'Original: {place}',
-    changedBadge: 'Ubicación cambiada',
   },
   structure: {
     ground: 'PLANTA BAJA',

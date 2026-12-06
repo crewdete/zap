@@ -172,11 +172,6 @@ export function OccurrenceDetailPage() {
           <Icon name="building" className="icon icon--sm" />
           {[condo?.name, place.current].filter(Boolean).join(' · ')}
         </p>
-        {place.changed && (
-          <p className="occ-head__moved" role="note" data-testid="occ-location-changed">
-            {t('location.changedNote')}
-          </p>
-        )}
       </header>
 
       {closed && (

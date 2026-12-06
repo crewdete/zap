@@ -675,15 +675,9 @@ const ptBR = {
   },
   location: {
     title: 'Local',
-    current: 'LOCAL ATUAL',
-    original: 'LOCAL ORIGINAL',
     single: 'LOCAL',
-    changedNote:
-      'A estrutura do condomínio mudou depois do envio. Vá ao local atual; o local original continua registrado no histórico.',
     levelRemoved: 'nível removido',
     envInactive: 'ambiente desativado',
-    originalShort: 'Original: {place}',
-    changedBadge: 'Local alterado',
   },
   structure: {
     ground: 'TÉRREO',

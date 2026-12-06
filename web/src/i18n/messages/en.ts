@@ -675,15 +675,9 @@ const en = {
   },
   location: {
     title: 'Location',
-    current: 'CURRENT LOCATION',
-    original: 'ORIGINAL LOCATION',
     single: 'LOCATION',
-    changedNote:
-      'The condominium structure changed after this report was sent. Go to the current location; the original location stays in the history.',
     levelRemoved: 'level removed',
     envInactive: 'environment inactive',
-    originalShort: 'Original: {place}',
-    changedBadge: 'Location changed',
   },
   structure: {
     ground: 'GROUND FLOOR',
