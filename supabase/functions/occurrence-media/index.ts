@@ -21,6 +21,8 @@
  *  { action: "verify", upload_id }                                 → { upload_id, bytes }
  */
 
+import { withCors } from '../_shared/cors.ts';
+
 import { fileExtension, signatureMatches } from '../_shared/fileSignature.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -34,7 +36,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const URL_TTL = Math.min(3600, Math.max(30, Number(Deno.env.get('OCCURRENCE_MEDIA_URL_TTL') ?? '300') || 300));
 
 const CORS = {
-  'Access-Control-Allow-Origin': '*', // bearer-token API, no cookies
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
@@ -259,7 +260,7 @@ async function cleanupExpiredUploads() {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withCors(CORS, async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) throw new HttpError(503, 'temporarily_unavailable');
@@ -278,4 +279,4 @@ Deno.serve(async (req) => {
     console.error('unexpected error', e instanceof Error ? e.message : e);
     return reply(503, { error: 'temporarily_unavailable' });
   }
-});
+}));

@@ -15,12 +15,13 @@
  * Actions (POST JSON): invite | update_email | set_status | resend_access_email
  */
 
+import { withCors } from '../_shared/cors.ts';
+
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SERVICE_KEY = serviceKey();
 
 const CORS = {
-  'Access-Control-Allow-Origin': '*', // bearer-token API, no cookies: a wildcard origin is safe
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
@@ -306,7 +307,7 @@ async function actionResend(body: Json, token: string) {
   return { sent: 'password_reset' };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withCors(CORS, async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return reply(405, { error: { code: 'method_not_allowed' } });
   try {
@@ -333,4 +334,4 @@ Deno.serve(async (req) => {
     console.error(e);
     return reply(500, { error: { code: 'internal', message: 'Unexpected error.' } });
   }
-});
+}));

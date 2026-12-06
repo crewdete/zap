@@ -4,25 +4,15 @@ import qrcode from 'qrcode-generator';
  * QR Code URLs and printable labels (docs/QR_CODE_SYSTEM.md).
  *
  *  - The QR encodes `<PUBLIC_FORM_BASE_URL>/q/<public_token>`. The base URL is configuration
- *    (VITE_PUBLIC_FORM_BASE_URL), never hard-coded; without it the app's own origin is used.
- *  - The production domain is deferred (D-01, BR-40). Until then every label carries a visible
- *    TEST marker; nothing generated here is meant for printing in real condominiums.
+ *    (VITE_PUBLIC_FORM_BASE_URL), validated by lib/publicUrl.ts: an absolute https URL on the
+ *    final public domain. Without it QR generation is blocked (Phase 10).
+ *  - Labels made from a development / demo loopback base carry a visible TEST marker.
  */
 
 export const QR_PATH_PREFIX = '/q/';
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 
-export function publicFormBaseUrl(
-  configured: string | undefined = import.meta.env.VITE_PUBLIC_FORM_BASE_URL as string | undefined,
-  origin: string = window.location.origin,
-): string {
-  const raw = configured?.trim() ? configured.trim() : origin;
-  const url = new URL(raw);
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Invalid base URL');
-  return url.origin + url.pathname.replace(/\/+$/, '');
-}
-
-export function qrUrl(token: string, baseUrl: string = publicFormBaseUrl()): string {
+export function qrUrl(token: string, baseUrl: string): string {
   if (!TOKEN.test(token)) throw new Error('Invalid QR token');
   return `${baseUrl}${QR_PATH_PREFIX}${token}`;
 }
@@ -64,7 +54,8 @@ export interface LabelText {
   condominium: string;
   detail?: string | null;
   instruction: string;
-  testMarker: string;
+  /** Shown as an orange band; omit for production labels. */
+  testMarker?: string | null;
   url: string;
 }
 
@@ -94,8 +85,12 @@ export function labelSvg(matrix: boolean[][], text: LabelText): string {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_WIDTH}" height="${LABEL_HEIGHT}" viewBox="0 0 ${LABEL_WIDTH} ${LABEL_HEIGHT}" role="img" aria-label="${xml(text.environment)}">`,
     `<rect width="${LABEL_WIDTH}" height="${LABEL_HEIGHT}" rx="16" fill="#FFFFFF" stroke="#E3E3DE" stroke-width="2"/>`,
-    `<rect x="0" y="0" width="${LABEL_WIDTH}" height="44" rx="0" fill="#C2410C"/>`,
-    `<text x="240" y="29" text-anchor="middle" font-family="${font}" font-size="17" font-weight="700" fill="#FFFFFF">${xml(text.testMarker)}</text>`,
+    ...(text.testMarker
+      ? [
+          `<rect x="0" y="0" width="${LABEL_WIDTH}" height="44" rx="0" fill="#C2410C"/>`,
+          `<text x="240" y="29" text-anchor="middle" font-family="${font}" font-size="17" font-weight="700" fill="#FFFFFF">${xml(text.testMarker)}</text>`,
+        ]
+      : []),
     `<text x="240" y="78" text-anchor="middle" font-family="${font}" font-size="18" font-weight="700" fill="#1C1C1A">${xml(text.product)}</text>`,
     `<rect x="${qrX}" y="${qrY}" width="${size}" height="${size}" fill="#FFFFFF"/>`,
     `<path d="${modulesPath(matrix, qrX + quiet * cell, qrY + quiet * cell, cell)}" fill="#000000" shape-rendering="crispEdges"/>`,

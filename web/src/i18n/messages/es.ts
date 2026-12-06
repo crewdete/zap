@@ -56,6 +56,10 @@ const es = {
       passwordRequired: 'Indique la contraseña.',
       invalidCredentials: 'Correo electrónico o contraseña incorrectos.',
       rateLimited: 'Demasiados intentos. Espere unos minutos e inténtelo de nuevo.',
+      accountLocked:
+        'Demasiados intentos fallidos de inicio de sesión en esta cuenta. Espere 15 minutos e inténtelo de nuevo, o restablezca su contraseña.',
+      captchaFailed: 'La verificación de seguridad falló. Inténtelo de nuevo.',
+      captchaRequired: 'Complete la verificación de seguridad antes de continuar.',
       network: 'No se pudo conectar con el servidor. Verifique su conexión.',
       userBanned: 'Esta cuenta está bloqueada. Contacte con la administración.',
       weakPassword: 'La contraseña no cumple los requisitos de seguridad.',
@@ -121,6 +125,7 @@ const es = {
     role: 'Perfil',
     access: 'Acceso',
     lastSignIn: 'Sesión iniciada el {date}',
+    version: 'Versión {version}',
     signOut: 'Cerrar sesión',
     signingOut: 'Cerrando sesión…',
   },
@@ -445,6 +450,16 @@ const es = {
       product: 'Zap Pro Connect',
       labelInstruction: 'Apunte la cámara del móvil para hablar con el equipo',
       testMarker: 'PRUEBA — NO USAR EN UN CONDOMINIO REAL',
+      baseUrl: {
+        title: 'Generación de códigos QR bloqueada',
+        missing:
+          'La dirección pública permanente de los códigos QR no está configurada (VITE_PUBLIC_FORM_BASE_URL). Los códigos QR impresos deben apuntar al dominio definitivo; pida al administrador del sistema que la configure.',
+        invalid:
+          'La dirección pública configurada para los códigos QR no es una dirección web válida.',
+        insecure: 'La dirección pública de los códigos QR debe usar HTTPS.',
+        forbiddenHost:
+          'La dirección pública de los códigos QR apunta a un host temporal, local o de vista previa. Use el dominio público definitivo.',
+      },
       colLevel: 'Nivel',
       level: 'Nivel',
       form: 'Formulario',

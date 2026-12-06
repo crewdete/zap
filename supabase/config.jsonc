@@ -244,12 +244,16 @@
       "web3": 30
     },
 
-    // Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
-    // "captcha": {
-    //   "enabled": true,
-    //   "provider": "hcaptcha",
-    //   "secret": ""
-    // },
+    // CAPTCHA (Phase 10, docs/SECURITY_AUDIT.md § Phase 10). OFF locally: Cloudflare Turnstile
+    // cannot be exercised without real keys. In production enable it in the Supabase dashboard
+    // (Authentication → Attack Protection → Turnstile + secret) AND set VITE_TURNSTILE_SITE_KEY
+    // for the web/desktop build. Never enable one without the other: the app sends a token only
+    // when a site key is configured.
+    "captcha": {
+      "enabled": false,
+      "provider": "turnstile",
+      "secret": "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+    },
 
     "email": {
       // Allow/disallow the email provider. When false, users can't sign up or sign in with email.
@@ -340,13 +344,24 @@
       }
     },
 
-    // Configure logged in session timeouts.
+    // Session timeouts: deliberately NOT configured (owner decision, Phase 10 — no automatic
+    // maximum age or inactivity limit). Revocation, logout and refresh rotation stay active.
     // "sessions": {
     //   // Force log out after the specified duration.
     //   "timebox": "24h",
     //   // Force log out if the user has been inactive longer than the specified duration.
     //   "inactivity_timeout": "8h"
     // },
+
+    // Per-account sign-in lockout (Phase 10, migration 20261210100100). Must also be enabled on
+    // the production project: Authentication → Hooks → Password Verification Attempt →
+    // Postgres function public.zpc_password_verification_attempt.
+    "hook": {
+      "password_verification_attempt": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/public/zpc_password_verification_attempt"
+      }
+    },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
     // "hook": {
@@ -480,7 +495,9 @@
       "VAPID_PRIVATE_KEY": "env(VAPID_PRIVATE_KEY)",
       "VAPID_SUBJECT": "env(VAPID_SUBJECT)",
       // Local tests only: extra push endpoint origins (e.g. a mock push service). Empty elsewhere.
-      "PUSH_TEST_ENDPOINT_ORIGINS": "env(PUSH_TEST_ENDPOINT_ORIGINS)"
+      "PUSH_TEST_ENDPOINT_ORIGINS": "env(PUSH_TEST_ENDPOINT_ORIGINS)",
+      // Browser origins allowed to call the Edge Functions (Phase 10, _shared/corsPolicy.ts).
+      "ALLOWED_ORIGINS": "env(ALLOWED_ORIGINS)"
     },
   },
 

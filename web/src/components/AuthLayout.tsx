@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { LanguageSelector } from './LanguageSelector';
 import { Logo } from './Logo';
+import { APP_RELEASE, APP_VERSION } from '../lib/version';
 
 /** Layout for the signed-out screens: compact header, one centred card. */
 export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -18,6 +19,9 @@ export function AuthLayout({ title, children }: { title: string; children: React
           {children}
         </section>
       </main>
+      <footer className="auth-layout__footer" data-testid="app-version" title={APP_RELEASE}>
+        v{APP_VERSION}
+      </footer>
     </div>
   );
 }

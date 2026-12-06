@@ -45,7 +45,7 @@ interface AuthValue {
   profile: Profile | null;
   notice: AuthNotice | null;
   clearNotice: () => void;
-  signIn: (email: string, password: string) => Promise<MessageKey | null>;
+  signIn: (email: string, password: string, captchaToken?: string) => Promise<MessageKey | null>;
   signOut: (notice?: AuthNotice, scope?: 'local' | 'global') => Promise<void>;
   retry: () => void;
   /** Persists the language to the user's own profile (only their row; see migration 0004). */
@@ -212,11 +212,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, profileReady, signOut]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string, captchaToken?: string) => {
     setNotice(null);
     const { error } = await getSupabase().auth.signInWithPassword({
       email: email.trim(),
       password,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
     });
     return error ? authErrorMessage(error) : null;
   }, []);

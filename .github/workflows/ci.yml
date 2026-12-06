@@ -50,6 +50,7 @@ jobs:
         run: |
           node web/scripts/generate-vapid.mjs > supabase/.env
           echo 'PUSH_TEST_ENDPOINT_ORIGINS=http://172.18.0.1:8099' >> supabase/.env
+          echo 'ALLOWED_ORIGINS=http://127.0.0.1:3000,http://127.0.0.1:4173,http://localhost:3000' >> supabase/.env
       - name: Start local Supabase
         # Storage, Realtime and Edge Functions are required (uploads, live updates, public-form,
         # admin-users, occurrence-media and dispatch-push functions).
@@ -70,7 +71,13 @@ jobs:
           GATEWAY=$(docker network inspect supabase_network_zap-pro-connect -f '{{(index .IPAM.Config 0).Gateway}}')
           test "$GATEWAY" = 172.18.0.1 || { echo "unexpected Docker gateway $GATEWAY"; exit 1; }
           SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
-            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts e2e/phase08.spec.ts e2e/demo-guard.spec.ts --trace off
+            npx playwright test e2e/auth.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts e2e/phase08.spec.ts e2e/phase10-security.spec.ts e2e/demo-guard.spec.ts --trace off
+      - name: Production-build tests (vite build served with the repository's vercel.json headers and rewrites)
+        working-directory: web
+        run: |
+          eval "$(cd .. && npx -y supabase@3.5.0 status -o env | grep -E '^(API_URL|SECRET_KEY|PUBLISHABLE_KEY)=')"
+          SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
+            npx playwright test -c playwright.prod.config.ts --trace off
       - name: Isolate the demo suite (reset this disposable CI database to the demo data only)
         # Phase 08: the demo suite must not depend on records left by the main E2E suite. The
         # runner's database is throwaway, so it is reset and re-seeded with the demo data alone.

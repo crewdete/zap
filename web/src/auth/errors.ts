@@ -10,7 +10,11 @@ interface AuthLikeError {
 /** Maps Supabase Auth errors to translated, user-facing messages (never raw server text). */
 export function authErrorMessage(error: AuthLikeError | null | undefined): MessageKey {
   if (!error) return 'auth.errors.generic';
+  // Per-account lockout (Auth password-verification hook, migration 20261210100100).
+  if (error.message?.includes('ZPC_ACCOUNT_LOCKED')) return 'auth.errors.accountLocked';
   switch (error.code) {
+    case 'captcha_failed':
+      return 'auth.errors.captchaFailed';
     case 'invalid_credentials':
       return 'auth.errors.invalidCredentials';
     case 'over_request_rate_limit':

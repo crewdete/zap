@@ -23,6 +23,8 @@
  *                                                           → { protocol, duplicate }
  */
 
+import { withCors } from '../_shared/cors.ts';
+
 import { fileExtension, signatureMatches } from '../_shared/fileSignature.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -43,7 +45,6 @@ const CATEGORIES = [
 const IP_SOURCE = Deno.env.get('PUBLIC_FORM_CLIENT_IP') ?? 'xff-right';
 
 const CORS = {
-  'Access-Control-Allow-Origin': '*', // no cookies or credentials are used
   'Access-Control-Allow-Headers': 'apikey, content-type, x-client-info, authorization',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
@@ -294,7 +295,7 @@ async function submit(req: Request, body: Json): Promise<Response> {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withCors(CORS, async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     if (!SUPABASE_URL || !SERVICE_KEY) throw new HttpError(503, 'temporarily_unavailable');
@@ -310,4 +311,4 @@ Deno.serve(async (req) => {
     console.error('unexpected error', e instanceof Error ? e.message : e);
     return reply(503, { error: 'temporarily_unavailable' });
   }
-});
+}));

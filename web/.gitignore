@@ -5,3 +5,4 @@ playwright-report
 *.tsbuildinfo
 dist-demo
 .demo-forms.json
+dist-prod-e2e*

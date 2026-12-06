@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import jsQR from 'jsqr';
-import { labelFilename, labelSvg, publicFormBaseUrl, qrMatrix, qrUrl } from './qr';
+import { labelFilename, labelSvg, qrMatrix, qrUrl } from './qr';
+import { PublicUrlError, publicAppBaseUrl, resolveQrBase } from './publicUrl';
 import { MANIFESTATION_CATEGORIES, isCategoryCode } from './categories';
 import { dbErrorKey } from './dbErrors';
 
@@ -26,22 +27,68 @@ function decode(matrix: boolean[][]): string | null {
 }
 
 describe('QR URLs', () => {
-  it('uses the configured base URL and the stable /q/<token> path', () => {
-    expect(qrUrl(TOKEN, publicFormBaseUrl('https://forms.example.test/', 'http://x'))).toBe(
-      `https://forms.example.test/q/${TOKEN}`,
+  const problem = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch (e) {
+      return e instanceof PublicUrlError ? e.problem : 'other';
+    }
+    return 'none';
+  };
+
+  it('uses the configured https base URL and the stable /q/<token> path', () => {
+    const base = resolveQrBase('https://forms.example.test/', 'http://x', false);
+    expect(base).toEqual({ url: 'https://forms.example.test', production: true });
+    expect(qrUrl(TOKEN, base.url)).toBe(`https://forms.example.test/q/${TOKEN}`);
+    expect(resolveQrBase('https://zap.example.com/app/', '', false).url).toBe(
+      'https://zap.example.com/app',
     );
   });
 
-  it('keeps a base path and falls back to the app origin when not configured', () => {
-    expect(publicFormBaseUrl('http://127.0.0.1:3000/sub/', 'http://o')).toBe(
-      'http://127.0.0.1:3000/sub',
+  it('blocks QR generation without a permanent public https base (production builds)', () => {
+    expect(problem(() => resolveQrBase(undefined, 'https://zap.example.com', false))).toBe(
+      'missing',
     );
-    expect(publicFormBaseUrl(undefined, 'http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
-    expect(publicFormBaseUrl('  ', 'http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
+    expect(problem(() => resolveQrBase('  ', 'https://zap.example.com', false))).toBe('missing');
+    expect(problem(() => resolveQrBase('http://zap.example.com', '', false))).toBe('insecure');
+    expect(problem(() => resolveQrBase('https://localhost', '', false))).toBe('forbiddenHost');
+    expect(problem(() => resolveQrBase('http://127.0.0.1:3000', '', false))).toBe('insecure');
+    expect(problem(() => resolveQrBase('https://127.0.0.1', '', false))).toBe('forbiddenHost');
+    expect(problem(() => resolveQrBase('https://10.0.0.5', '', false))).toBe('forbiddenHost');
+    expect(problem(() => resolveQrBase('https://zappro-git-x.vercel.app', '', false))).toBe(
+      'forbiddenHost',
+    );
+    expect(problem(() => resolveQrBase('https://tauri.localhost', '', false))).toBe(
+      'forbiddenHost',
+    );
+    expect(problem(() => resolveQrBase('tauri://localhost', '', false))).toBe('invalid');
+    expect(problem(() => resolveQrBase('javascript:alert(1)', '', false))).toBe('invalid');
+    expect(problem(() => resolveQrBase('https://zap.example.com/?x=1', '', false))).toBe('invalid');
   });
 
-  it('rejects non-http base URLs and malformed tokens', () => {
-    expect(() => publicFormBaseUrl('javascript:alert(1)', 'http://o')).toThrow();
+  it('allows a loopback base only in development / local demo builds, marked non-production', () => {
+    expect(resolveQrBase(undefined, 'http://127.0.0.1:3000', true)).toEqual({
+      url: 'http://127.0.0.1:3000',
+      production: false,
+    });
+    expect(problem(() => resolveQrBase(undefined, 'http://192.168.0.9:3000', true))).toBe(
+      'insecure',
+    );
+  });
+
+  it('never uses a desktop origin for e-mail links', () => {
+    expect(publicAppBaseUrl(undefined, undefined, 'https://zap.example.com', false)).toBe(
+      'https://zap.example.com',
+    );
+    expect(publicAppBaseUrl('https://app.example.com/', 'https://f.example.com', 'x', true)).toBe(
+      'https://app.example.com',
+    );
+    expect(
+      problem(() => publicAppBaseUrl(undefined, undefined, 'http://tauri.localhost', true)),
+    ).toBe('missing');
+  });
+
+  it('rejects malformed tokens', () => {
     expect(() => qrUrl('short', 'https://a.test')).toThrow();
     expect(() => qrUrl(`${TOKEN.slice(0, 21)}/`, 'https://a.test')).toThrow();
   });

@@ -55,6 +55,10 @@ const en = {
       passwordRequired: 'Enter your password.',
       invalidCredentials: 'Incorrect email or password.',
       rateLimited: 'Too many attempts. Wait a few minutes and try again.',
+      accountLocked:
+        'Too many failed sign-in attempts for this account. Wait 15 minutes and try again, or reset your password.',
+      captchaFailed: 'The security check failed. Please try again.',
+      captchaRequired: 'Complete the security check before continuing.',
       network: 'Could not reach the server. Check your connection.',
       userBanned: 'This account is blocked. Please contact administration.',
       weakPassword: 'The password does not meet the security requirements.',
@@ -119,6 +123,7 @@ const en = {
     role: 'Role',
     access: 'Access',
     lastSignIn: 'Signed in at {date}',
+    version: 'Version {version}',
     signOut: 'Sign out',
     signingOut: 'Signing out…',
   },
@@ -441,6 +446,15 @@ const en = {
       product: 'Zap Pro Connect',
       labelInstruction: 'Point your phone camera to contact the team',
       testMarker: 'TEST — NOT FOR A REAL CONDOMINIUM',
+      baseUrl: {
+        title: 'QR Code generation is blocked',
+        missing:
+          'The permanent public address for QR Codes is not configured (VITE_PUBLIC_FORM_BASE_URL). Printed QR Codes must point to the final domain; ask the system administrator to configure it.',
+        invalid: 'The configured public address for QR Codes is not a valid web address.',
+        insecure: 'The public address for QR Codes must use HTTPS.',
+        forbiddenHost:
+          'The public address for QR Codes points to a temporary, local or preview host. Use the final public domain.',
+      },
       colLevel: 'Level',
       level: 'Level',
       form: 'Form',

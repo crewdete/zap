@@ -5,15 +5,7 @@ import { translate, type MessageKey } from '../i18n/translate';
 import { getSupabase } from '../lib/supabase';
 import { dbErrorKey } from '../lib/dbErrors';
 import { unwrap, useLoad } from '../lib/useLoad';
-import {
-  downloadBlob,
-  labelFilename,
-  labelSvg,
-  publicFormBaseUrl,
-  qrMatrix,
-  qrUrl,
-  svgToPng,
-} from '../lib/qr';
+import { downloadBlob, labelFilename, labelSvg, qrMatrix, qrUrl, svgToPng } from '../lib/qr';
 import { Alert } from '../components/Alert';
 import {
   LoadError,
@@ -28,6 +20,7 @@ import { Icon } from '../components/Icon';
 import { loadQrEntries, type QrListEntry } from './qrData';
 import { levelLabel } from '../lib/structure';
 import { locationLabel } from '../lib/location';
+import { PublicUrlError, qrBase } from '../lib/publicUrl';
 
 interface DetailData {
   qr: QrListEntry | null;
@@ -64,10 +57,18 @@ export function QrCodeDetailPage() {
   const [reason, setReason] = useState('');
 
   const qr = state.status === 'ready' ? state.data.qr : null;
-  const url = useMemo(() => (qr ? qrUrl(qr.public_token, publicFormBaseUrl()) : ''), [qr]);
+  // QR generation is blocked unless a permanent public https base URL is configured.
+  const base = useMemo(() => {
+    try {
+      return { ok: true as const, ...qrBase() };
+    } catch (e) {
+      return { ok: false as const, problem: e instanceof PublicUrlError ? e.problem : 'invalid' };
+    }
+  }, []);
+  const url = useMemo(() => (qr && base.ok ? qrUrl(qr.public_token, base.url) : ''), [qr, base]);
   // The printable label is resident-facing: it uses the residents' default language (pt-BR).
   const svg = useMemo(() => {
-    if (!qr || state.status !== 'ready') return '';
+    if (!qr || !base.ok || state.status !== 'ready') return '';
     return labelSvg(qrMatrix(url), {
       product: translate('pt-BR', 'admin.qr.product'),
       environment: qr.environmentName,
@@ -86,10 +87,10 @@ export function QrCodeDetailPage() {
           .filter(Boolean)
           .join(' · ') || null,
       instruction: translate('pt-BR', 'admin.qr.labelInstruction'),
-      testMarker: translate('pt-BR', 'admin.qr.testMarker'),
+      testMarker: base.production ? null : translate('pt-BR', 'admin.qr.testMarker'),
       url,
     });
-  }, [qr, state, url]);
+  }, [qr, state, url, base]);
 
   const back = { to: '/admin/qr-codes', label: t('admin.qr.title') };
   if (state.status === 'loading') return <LoadingBlock />;
@@ -208,83 +209,97 @@ export function QrCodeDetailPage() {
           </Alert>
         )}
 
+        {!base.ok && (
+          <Alert kind="error">
+            <span data-testid="qr-base-error">
+              <strong>{t('admin.qr.baseUrl.title')}</strong>
+              <br />
+              {t(`admin.qr.baseUrl.${base.problem}`)}
+            </span>
+          </Alert>
+        )}
         <div className="qr-layout">
-          <section className="card" aria-labelledby="label-title">
-            <div className="card__head">
-              <h2 id="label-title" className="card__title">
-                {t('admin.qr.labelPreview')}
-              </h2>
-            </div>
-            <div
-              className="qr-label"
-              data-testid="qr-label"
-              // Generated locally by labelSvg(): every text node is XML-escaped.
-              dangerouslySetInnerHTML={{ __html: svg }}
-            />
-            <div className="qr-actions">
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={() => void download('png')}
-              >
-                <Icon name="download" />
-                {t('admin.qr.downloadPng')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => void download('svg')}
-              >
-                <Icon name="download" />
-                {t('admin.qr.downloadSvg')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--secondary btn--wide"
-                onClick={() => void share()}
-              >
-                <Icon name="share" />
-                {t('admin.qr.share')}
-              </button>
-            </div>
-          </section>
-
-          <div className="stack">
-            <section className="card stack" aria-labelledby="url-title">
-              <h2 id="url-title" className="section-title">
-                {t('admin.qr.publicUrl')}
-              </h2>
-              <div className="url-box">
-                <span className="mono" data-testid="qr-url">
-                  {url}
-                </span>
+          {base.ok && (
+            <section className="card" aria-labelledby="label-title">
+              <div className="card__head">
+                <h2 id="label-title" className="card__title">
+                  {t('admin.qr.labelPreview')}
+                </h2>
+              </div>
+              <div
+                className="qr-label"
+                data-testid="qr-label"
+                // Generated locally by labelSvg(): every text node is XML-escaped.
+                dangerouslySetInnerHTML={{ __html: svg }}
+              />
+              <div className="qr-actions">
                 <button
                   type="button"
-                  className="icon-btn"
-                  aria-label={t('admin.qr.copy')}
-                  title={t('admin.qr.copy')}
-                  onClick={() => void copy()}
+                  className="btn btn--primary"
+                  onClick={() => void download('png')}
                 >
-                  <Icon name="copy" />
+                  <Icon name="download" />
+                  {t('admin.qr.downloadPng')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={() => void download('svg')}
+                >
+                  <Icon name="download" />
+                  {t('admin.qr.downloadSvg')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--wide"
+                  onClick={() => void share()}
+                >
+                  <Icon name="share" />
+                  {t('admin.qr.share')}
                 </button>
               </div>
-              <p className="text-sm text-secondary">{t('admin.qr.permanentNote')}</p>
-              <div>
-                <a
-                  className="btn btn--secondary btn--sm"
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="qr-open-form"
-                >
-                  {t('admin.qr.openForm')}
-                </a>
-              </div>
-              <div>
-                <TestDataNote />
-              </div>
-              <p className="text-sm muted">{t('admin.qr.urlNote')}</p>
             </section>
+          )}
+          <div className="stack">
+            {base.ok && (
+              <section className="card stack" aria-labelledby="url-title">
+                <h2 id="url-title" className="section-title">
+                  {t('admin.qr.publicUrl')}
+                </h2>
+                <div className="url-box">
+                  <span className="mono" data-testid="qr-url">
+                    {url}
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('admin.qr.copy')}
+                    title={t('admin.qr.copy')}
+                    onClick={() => void copy()}
+                  >
+                    <Icon name="copy" />
+                  </button>
+                </div>
+                <p className="text-sm text-secondary">{t('admin.qr.permanentNote')}</p>
+                <div>
+                  <a
+                    className="btn btn--secondary btn--sm"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="qr-open-form"
+                  >
+                    {t('admin.qr.openForm')}
+                  </a>
+                </div>
+                {!base.production && (
+                  <div>
+                    <TestDataNote />
+                  </div>
+                )}
+                <p className="text-sm muted">{t('admin.qr.urlNote')}</p>
+              </section>
+            )}
 
             <section className="card" aria-labelledby="info-title">
               <h2 id="info-title" className="card__title">

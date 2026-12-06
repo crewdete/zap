@@ -4,6 +4,7 @@ import { isGeneralCoordinator } from '../auth/access';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon } from '../components/Icon';
 import { useDropdown } from '../components/useDropdown';
+import { APP_RELEASE, APP_VERSION } from '../lib/version';
 
 export function initials(name: string): string {
   // Words that start with a letter only: "Rafael Lima (teste)" → "RL".
@@ -74,6 +75,9 @@ export function AccountMenu() {
               {t('account.lastSignIn', { date: formatDateTime(lastSignIn) })}
             </p>
           )}
+          <p className="menu__meta" data-testid="app-version" title={APP_RELEASE}>
+            {t('account.version', { version: APP_VERSION })}
+          </p>
           <div className="menu__separator" />
           <button
             type="button"

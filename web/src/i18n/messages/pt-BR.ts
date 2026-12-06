@@ -57,6 +57,10 @@ const ptBR = {
       passwordRequired: 'Informe a senha.',
       invalidCredentials: 'E-mail ou senha incorretos.',
       rateLimited: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
+      accountLocked:
+        'Muitas tentativas de entrada sem sucesso nesta conta. Aguarde 15 minutos e tente novamente, ou redefina sua senha.',
+      captchaFailed: 'A verificação de segurança falhou. Tente novamente.',
+      captchaRequired: 'Conclua a verificação de segurança antes de continuar.',
       network: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
       userBanned: 'Esta conta está bloqueada. Fale com a administração.',
       weakPassword: 'A senha não atende aos requisitos de segurança.',
@@ -119,6 +123,7 @@ const ptBR = {
     role: 'Perfil',
     access: 'Acesso',
     lastSignIn: 'Sessão iniciada em {date}',
+    version: 'Versão {version}',
     signOut: 'Sair',
     signingOut: 'Saindo…',
   },
@@ -442,6 +447,15 @@ const ptBR = {
       product: 'Zap Pro Connect',
       labelInstruction: 'Aponte a câmera do celular para falar com a equipe',
       testMarker: 'TESTE — NÃO USAR EM CONDOMÍNIO REAL',
+      baseUrl: {
+        title: 'Geração de QR Code bloqueada',
+        missing:
+          'O endereço público permanente dos QR Codes não está configurado (VITE_PUBLIC_FORM_BASE_URL). QR Codes impressos devem apontar para o domínio definitivo; peça ao administrador do sistema para configurá-lo.',
+        invalid: 'O endereço público configurado para os QR Codes não é um endereço web válido.',
+        insecure: 'O endereço público dos QR Codes deve usar HTTPS.',
+        forbiddenHost:
+          'O endereço público dos QR Codes aponta para um endereço temporário, local ou de pré-visualização. Use o domínio público definitivo.',
+      },
       colLevel: 'Nível',
       level: 'Nível',
       form: 'Formulário',

@@ -1,4 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { authRedirectUrl } from './publicUrl';
 import type { MessageKey } from '../i18n/translate';
 import type { AppRole, CondominiumScope } from '../auth/types';
 import { getSupabase } from './supabase';
@@ -65,7 +66,10 @@ export async function callAdminUsers<T = Record<string, unknown>>(
   return { ok: false, error: 'auth.errors.network' };
 }
 
-/** Where the invitation / access link lands: this app's own password page. */
+/**
+ * Where the invitation / access link lands: the public website's password page (never the
+ * desktop app's internal origin — see lib/publicUrl.ts).
+ */
 export function accessRedirectUrl(): string {
-  return `${window.location.origin}/reset-password`;
+  return authRedirectUrl('/reset-password');
 }

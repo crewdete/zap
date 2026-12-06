@@ -8,6 +8,7 @@ import type { MessageKey } from '../i18n/translate';
 import { Alert } from '../components/Alert';
 import { AuthLayout } from '../components/AuthLayout';
 import { PasswordInput } from '../components/PasswordInput';
+import { Captcha, captchaEnabled } from '../components/Captcha';
 
 export function LoginPage() {
   const { t } = useI18n();
@@ -20,6 +21,8 @@ export function LoginPage() {
   const [error, setError] = useState<MessageKey | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: MessageKey; password?: MessageKey }>({});
   const [submitting, setSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -31,10 +34,17 @@ export function LoginPage() {
       : 'auth.errors.passwordRequired';
     setFieldErrors({ email: emailError ?? undefined, password: passwordError });
     if (emailError || passwordError) return;
+    if (captchaEnabled() && !captchaToken) {
+      setError('auth.errors.captchaRequired');
+      return;
+    }
     setSubmitting(true);
-    const result = await signIn(email, password);
+    const result = await signIn(email, password, captchaToken ?? undefined);
     setSubmitting(false);
-    if (result) setError(result);
+    if (result) {
+      setError(result);
+      setCaptchaReset((n) => n + 1); // a captcha token is single-use
+    }
     // On success the PublicOnly guard redirects once the profile has been validated.
   };
 
@@ -101,6 +111,7 @@ export function LoginPage() {
             </span>
           )}
         </div>
+        <Captcha onToken={setCaptchaToken} resetSignal={captchaReset} />
         <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
           {submitting ? t('auth.login.submitting') : t('auth.login.submit')}
         </button>
