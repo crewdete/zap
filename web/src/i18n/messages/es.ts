@@ -317,6 +317,9 @@ const es = {
       fullName: 'Nombre completo',
       email: 'Correo electrónico',
       phone: 'Teléfono',
+      locale: 'Idioma',
+      localeHint:
+        'El correo de invitación y la aplicación usarán este idioma. La persona puede cambiarlo después.',
       role: 'Perfil',
       roleHint: {
         admin: 'Acceso total a la administración y a todos los condominios.',

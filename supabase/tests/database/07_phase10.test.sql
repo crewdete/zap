@@ -104,5 +104,29 @@ select ok(not has_table_privilege('authenticated', 'private.auth_password_attemp
 select ok(not has_function_privilege('authenticated', 'private.end_session_after_refresh_family_revocation()', 'execute'),
   'the session-ending trigger function is not callable by API roles');
 
+-- ------------------------------------------------------------------------ 6. e-mail language mirror
+select is(
+  (select count(*)::int from auth.users u join public.profiles p on p.id = u.id
+    where (u.raw_user_meta_data ->> 'locale') is distinct from p.preferred_locale),
+  0, 'every user has the profile language in Auth metadata (backfill)');
+select lives_ok($$
+  update public.profiles set preferred_locale = 'es'
+   where id = (select id from public.profiles order by created_at limit 1)
+$$, 'a language change is accepted');
+select is(
+  (select u.raw_user_meta_data ->> 'locale' from auth.users u
+    where u.id = (select id from public.profiles order by created_at limit 1)),
+  'es', 'a language change is mirrored to Auth metadata for e-mail templates');
+update auth.users set raw_user_meta_data = raw_user_meta_data || '{"zpc_probe":"kept"}'::jsonb
+ where id = (select id from public.profiles order by created_at limit 1);
+update public.profiles set preferred_locale = 'en'
+ where id = (select id from public.profiles order by created_at limit 1);
+select is(
+  (select u.raw_user_meta_data ->> 'zpc_probe' || '/' || (u.raw_user_meta_data ->> 'locale') from auth.users u
+    where u.id = (select id from public.profiles order by created_at limit 1)),
+  'kept/en', 'other metadata keys are kept when the language is mirrored');
+select ok(not has_function_privilege('authenticated', 'private.sync_auth_locale()', 'execute'),
+  'the locale mirror function is not callable by API roles');
+
 select * from finish();
 rollback;

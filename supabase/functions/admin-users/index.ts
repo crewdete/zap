@@ -32,6 +32,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLES = ['admin', 'coordinator', 'supervisor'] as const;
 const SCOPES = ['all', 'assigned'] as const;
 const STATUSES = ['active', 'suspended', 'deactivated'] as const;
+const LOCALES = ['pt-BR', 'en', 'es'] as const;
 
 type Json = Record<string, unknown>;
 
@@ -176,6 +177,8 @@ async function actionInvite(body: Json, token: string) {
   const phone = str(body, 'phone', 40, false);
   const role = oneOf(body, 'role', ROLES)!;
   const scope = oneOf(body, 'condominium_scope', SCOPES, false);
+  // Language of the e-mails and of the app for the new person (Phase 10); pt-BR by default.
+  const locale = oneOf(body, 'locale', LOCALES, false) ?? 'pt-BR';
   const ids = Array.isArray(body.condominium_ids) ? body.condominium_ids : [];
   if (!ids.every((i) => typeof i === 'string' && UUID.test(i))) {
     throw new HttpError(422, 'invalid', 'condominium_ids is invalid.');
@@ -185,7 +188,7 @@ async function actionInvite(body: Json, token: string) {
   const createdUser = await call('/auth/v1/admin/users', {
     method: 'POST',
     service: true,
-    body: JSON.stringify({ email: addr, email_confirm: false }),
+    body: JSON.stringify({ email: addr, email_confirm: false, user_metadata: { locale } }),
   });
   const user = createdUser.data as Json | null;
   if (!createdUser.ok || typeof user?.id !== 'string') {
@@ -214,6 +217,17 @@ async function actionInvite(body: Json, token: string) {
     // Roll back the Auth account so no account exists without a profile; nothing was emailed.
     await call(`/auth/v1/admin/users/${user.id}`, { method: 'DELETE', service: true });
     throw dbError(created);
+  }
+
+  // 2b. The profile's language (users may only change their own; this trusted server step
+  //     sets the initial value chosen by the administrator). A trigger mirrors it into the
+  //     Auth metadata the e-mail templates read (migration 20261210100200).
+  if (locale !== 'pt-BR') {
+    await call(`/rest/v1/profiles?id=eq.${user.id}`, {
+      method: 'PATCH',
+      service: true,
+      body: JSON.stringify({ preferred_locale: locale }),
+    });
   }
 
   // 3. Only now send the invitation email (the person chooses their own password).

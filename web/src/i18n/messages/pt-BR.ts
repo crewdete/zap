@@ -314,6 +314,9 @@ const ptBR = {
       fullName: 'Nome completo',
       email: 'E-mail',
       phone: 'Telefone',
+      locale: 'Idioma',
+      localeHint:
+        'O e-mail de convite e o aplicativo usarão este idioma. A pessoa pode alterá-lo depois.',
       role: 'Perfil',
       roleHint: {
         admin: 'Acesso total à administração e a todos os condomínios.',

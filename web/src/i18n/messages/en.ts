@@ -314,6 +314,9 @@ const en = {
       fullName: 'Full name',
       email: 'Email',
       phone: 'Phone',
+      locale: 'Language',
+      localeHint:
+        'The invitation e-mail and the app will use this language. The person can change it later.',
       role: 'Role',
       roleHint: {
         admin: 'Full access to administration and to every condominium.',

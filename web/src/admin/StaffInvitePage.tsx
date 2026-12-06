@@ -15,6 +15,7 @@ import {
   type AccessValue,
 } from './StaffAccessFields';
 import { byName } from './types';
+import { LOCALE_NAMES, SUPPORTED_LOCALES, isLocale, type Locale } from '../i18n/locales';
 
 async function loadCondominiums() {
   return unwrap(await getSupabase().from('condominiums').select('id, name, is_active')).sort(
@@ -27,12 +28,15 @@ async function loadCondominiums() {
  * emails a one-time link; the person chooses their own password (no password is ever set here).
  */
 export function StaffInvitePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { state, reload } = useLoad(loadCondominiums, []);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  // Language of the invitation e-mail and of the app for the new person; defaults to the
+  // administrator's current language.
+  const [inviteLocale, setInviteLocale] = useState<Locale>(locale);
   const [access, setAccess] = useState<AccessValue>({
     role: 'supervisor',
     scope: 'assigned',
@@ -67,6 +71,7 @@ export function StaffInvitePage() {
       condominium_scope: scope,
       condominium_ids: scope === 'assigned' ? [...access.condominiumIds] : [],
       redirect_to: accessRedirectUrl(),
+      locale: inviteLocale,
     });
     setBusy(false);
     if (!result.ok) {
@@ -134,6 +139,27 @@ export function StaffInvitePage() {
                 autoComplete="off"
                 error={errors.phone ? t(errors.phone) : null}
               />
+              <div className="field">
+                <label className="field__label" htmlFor="staff-locale">
+                  {t('admin.staff.locale')}
+                </label>
+                <select
+                  id="staff-locale"
+                  className="input"
+                  value={inviteLocale}
+                  onChange={(e) => {
+                    if (isLocale(e.target.value)) setInviteLocale(e.target.value);
+                  }}
+                  data-testid="staff-locale"
+                >
+                  {SUPPORTED_LOCALES.map((l) => (
+                    <option key={l} value={l}>
+                      {LOCALE_NAMES[l]}
+                    </option>
+                  ))}
+                </select>
+                <span className="field__hint">{t('admin.staff.localeHint')}</span>
+              </div>
             </div>
           </section>
           <section className="card stack" aria-labelledby="invite-access">

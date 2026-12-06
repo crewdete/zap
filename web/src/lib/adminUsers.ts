@@ -22,6 +22,7 @@ export type AdminUsersRequest =
       condominium_scope: CondominiumScope;
       condominium_ids: string[];
       redirect_to: string;
+      locale?: 'pt-BR' | 'en' | 'es';
     }
   | { action: 'update_email'; user_id: string; email: string }
   | { action: 'set_status'; user_id: string; status: StaffStatus; reason?: string | null }
