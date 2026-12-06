@@ -112,8 +112,24 @@ test('the app works under the CSP: sign-in, admin pages, realtime, QR label (no 
   // Version shown in the account menu.
   await page.getByTestId('account-menu').click();
   await expect(page.getByTestId('app-version')).toContainText(/\d+\.\d+\.\d+/);
-  // Public form under the CSP.
-  await page.goto(`${WITH_QR}/q/${qr!.public_token}`);
+  // Public form under the CSP, on a QR whose place is open (earlier suites deactivate some).
+  const { data: open } = await serviceClient()
+    .from('qr_codes')
+    .select('public_token')
+    .eq('is_active', true)
+    .limit(200);
+  let token = '';
+  for (const row of open ?? []) {
+    const { data } = await serviceClient().rpc('public_form_resolve', {
+      p_token: row.public_token,
+    });
+    if (data) {
+      token = row.public_token as string;
+      break;
+    }
+  }
+  expect(token).not.toBe('');
+  await page.goto(`${WITH_QR}/q/${token}`);
   await expect(page.getByTestId('pf-submit')).toBeVisible();
   expect(violations).toEqual([]);
 });
