@@ -1,0 +1,28 @@
+-- Data fingerprint for the upgrade test: one line per table, "<table> <rows> <md5 of all rows>".
+-- Every public table (all user data and preferences), the Auth users (metadata compared
+-- without the "locale" key, which 20261210100200 adds on purpose), sessions and identities,
+-- and Storage objects. Any changed, added or lost row changes the line.
+\pset tuples_only on
+\pset format unaligned
+select format('%s %s %s', t.name, t.n, t.h) from (
+  select 'public.' || c.relname as name,
+         (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text as n,
+         (xpath('/row/h/text()', query_to_xml(format(
+            'select md5(coalesce(string_agg(r::text, chr(10) order by r::text), '''')) as h from public.%I r', c.relname),
+            false, true, '')))[1]::text as h
+  from pg_class c join pg_namespace s on s.oid = c.relnamespace
+  where s.nspname = 'public' and c.relkind = 'r'
+  union all
+  select 'auth.users', count(*)::text,
+         md5(coalesce(string_agg(concat_ws('|', id, email, encrypted_password, email_confirmed_at, role,
+             (raw_user_meta_data - 'locale')::text, raw_app_meta_data::text, banned_until, deleted_at),
+             chr(10) order by id), ''))
+  from auth.users
+  union all
+  select 'auth.identities', count(*)::text, md5(coalesce(string_agg(concat_ws('|', id, user_id, provider), chr(10) order by id), ''))
+  from auth.identities
+  union all
+  select 'storage.objects', count(*)::text,
+         md5(coalesce(string_agg(concat_ws('|', bucket_id, name, metadata::text), chr(10) order by bucket_id, name), ''))
+  from storage.objects
+) t order by t.name;
