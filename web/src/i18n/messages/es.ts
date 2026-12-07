@@ -12,6 +12,20 @@ const es = {
     goHome: 'Ir al inicio',
     backToLogin: 'Volver al inicio de sesión',
   },
+  desktop: {
+    label: 'Aplicación para Windows',
+    autostart: 'Iniciar con Windows',
+    updateConfirm:
+      'La versión {version} está disponible. ¿Instalar ahora? La aplicación se reiniciará; sus datos se conservan.',
+    update: {
+      idle: 'Buscar actualizaciones',
+      checking: 'Buscando…',
+      none: 'Ya tiene la versión más reciente',
+      installing: 'Instalando actualización…',
+      failed: 'No se pudo actualizar. Inténtelo de nuevo.',
+    },
+    download: 'Descargar la aplicación para Windows',
+  },
   theme: {
     label: 'Tema',
     change: 'Cambiar tema',

@@ -4,11 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { OCCURRENCE_LOCATION_COLUMNS, type OccurrenceLocation } from '../lib/location';
 import { useAuth } from '../auth/AuthProvider';
+import { useI18n } from '../i18n/I18nProvider';
+import { isDesktopApp } from '../lib/publicUrl';
 import { getSupabase } from '../lib/supabase';
 import { useLiveReload, type LiveStatus } from '../lib/realtime';
 import {
@@ -125,6 +128,34 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [fetchAll, apply]);
+
+  // Desktop app: a native Windows notification for each new unread batch while the window is
+  // not focused (docs/DESKTOP.md). Notifications already there at start-up are not repeated.
+  const { t } = useI18n();
+  const newestSeen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loaded || !isDesktopApp()) return;
+    const newest = items[0]?.created_at ?? '';
+    if (newestSeen.current === null) {
+      newestSeen.current = newest;
+      return;
+    }
+    const since = newestSeen.current;
+    const fresh = items.filter((n) => !n.read_at && n.created_at > since);
+    if (newest > since) newestSeen.current = newest;
+    if (!fresh.length || document.hasFocus()) return;
+    const first = fresh[0]!;
+    const meta = t('notifications.meta', {
+      protocol: first.occurrences?.protocol ?? '',
+      condominium: first.condominiums?.name ?? '',
+    });
+    void import('../desktop/bridge').then((m) =>
+      m.notifyNative(
+        t(`notifications.types.${first.type}`),
+        fresh.length > 1 ? `${meta} (+${fresh.length - 1})` : meta,
+      ),
+    );
+  }, [items, loaded, t]);
 
   const live = useLiveReload(
     userId ? [{ table: 'notifications', filter: `recipient_id=eq.${userId}` }] : null,

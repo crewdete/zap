@@ -4,7 +4,7 @@ import { authErrorMessage, validateEmail } from '../auth/errors';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/translate';
 import { getSupabase } from '../lib/supabase';
-import { authRedirectUrl } from '../lib/publicUrl';
+import { recoveryRedirectUrl } from '../lib/publicUrl';
 import { Alert } from '../components/Alert';
 import { AuthLayout } from '../components/AuthLayout';
 import { Captcha, captchaEnabled } from '../components/Captcha';
@@ -31,7 +31,7 @@ export function ForgotPasswordPage() {
     }
     setSubmitting(true);
     const { error: apiError } = await getSupabase().auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: authRedirectUrl('/reset-password'),
+      redirectTo: recoveryRedirectUrl(),
       ...(captchaToken ? { captchaToken } : {}),
     });
     setSubmitting(false);

@@ -5,6 +5,8 @@ import { useI18n } from '../i18n/I18nProvider';
 import { Icon } from '../components/Icon';
 import { useDropdown } from '../components/useDropdown';
 import { ThemeMenuItems } from '../components/ThemeSelector';
+import { DesktopMenuItems } from '../desktop/DesktopMenuItems';
+import { isDesktopApp } from '../lib/publicUrl';
 import { APP_RELEASE, APP_VERSION } from '../lib/version';
 
 export function initials(name: string): string {
@@ -82,6 +84,12 @@ export function AccountMenu() {
           <div className="menu__separator" />
           <p className="menu__group-label">{t('theme.label')}</p>
           <ThemeMenuItems />
+          {isDesktopApp() && (
+            <>
+              <div className="menu__separator" />
+              <DesktopMenuItems />
+            </>
+          )}
           <div className="menu__separator" />
           <button
             type="button"

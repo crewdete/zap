@@ -85,6 +85,15 @@
   padding: var(--space-3) var(--space-4);
 }
 
+.desktop-download {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-4);
+  color: var(--color-orange-600);
+  font-weight: 700;
+}
+
 .auth-layout__controls {
   display: flex;
   align-items: center;

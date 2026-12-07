@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeSelector } from './ThemeSelector';
+import { DesktopDownload } from '../desktop/DesktopDownload';
 import { Logo } from './Logo';
 import { APP_RELEASE, APP_VERSION } from '../lib/version';
 
@@ -23,8 +24,11 @@ export function AuthLayout({ title, children }: { title: string; children: React
           {children}
         </section>
       </main>
-      <footer className="auth-layout__footer" data-testid="app-version" title={APP_RELEASE}>
-        v{APP_VERSION}
+      <footer className="auth-layout__footer">
+        <DesktopDownload />
+        <span data-testid="app-version" title={APP_RELEASE}>
+          v{APP_VERSION}
+        </span>
       </footer>
     </div>
   );

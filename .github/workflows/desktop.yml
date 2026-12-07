@@ -1,0 +1,114 @@
+name: Desktop (Windows)
+
+# Builds the Tauri 2 Windows installer (NSIS) and tests it on a clean Windows runner:
+# install, launch, single instance, deep links, autostart default, upgrade v1 → v2 with data
+# kept, uninstall (desktop/scripts/windows-smoke.ps1). docs/DESKTOP.md.
+#
+# Signing of update packages: with the repository secret TAURI_SIGNING_PRIVATE_KEY (+ its
+# password) and the variables TAURI_UPDATER_PUBKEY / TAURI_UPDATER_ENDPOINT the release
+# keys are used. Without them a THROWAWAY key pair is generated for this run only, to prove
+# the signing step; its artifacts must never be published. No key is ever committed.
+on:
+  push:
+    paths: ['desktop/**', 'web/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # Backend and public URLs for the bundled web app. Placeholders when not configured:
+      # the installer is then a test build (sign-in cannot reach a server).
+      VITE_SUPABASE_URL: ${{ vars.DESKTOP_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DESKTOP_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_placeholder' }}
+      VITE_PUBLIC_FORM_BASE_URL: ${{ vars.PUBLIC_FORM_BASE_URL }}
+      VITE_PUBLIC_APP_URL: ${{ vars.PUBLIC_APP_URL }}
+      VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN_PUBLIC }}
+      VITE_APP_ENV: desktop-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            desktop/package-lock.json
+      - name: Rust toolchain
+        run: rustup default stable && rustc --version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Web app for the desktop bundle
+        working-directory: web
+        shell: bash
+        run: npm ci && npm run build:desktop && cat dist-desktop/version.json
+      - name: Tauri CLI
+        working-directory: desktop
+        run: npm ci
+      - name: Update signing key (release secret, or a throwaway pair for this run)
+        working-directory: desktop
+        shell: bash
+        env:
+          RELEASE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RELEASE_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          RELEASE_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+        run: |
+          if [ -n "$RELEASE_KEY" ] && [ -n "$RELEASE_PUBKEY" ] && [ -n "$RELEASE_ENDPOINT" ]; then
+            echo "Using the release signing key."
+            KEY="$RELEASE_KEY"; PASS="$RELEASE_KEY_PASSWORD"; PUB="$RELEASE_PUBKEY"; ENDPOINT="$RELEASE_ENDPOINT"
+          else
+            echo "::notice::No release key configured: throwaway key pair, artifacts are test-only."
+            npx tauri signer generate --ci -p "" -w "$RUNNER_TEMP/throwaway.key" >/dev/null
+            KEY="$(cat "$RUNNER_TEMP/throwaway.key")"; PASS=""; PUB="$(cat "$RUNNER_TEMP/throwaway.key.pub")"
+            ENDPOINT="https://updates.invalid/zap-pro-connect/latest.json"
+          fi
+          {
+            echo "TAURI_SIGNING_PRIVATE_KEY<<__KEY__"; echo "$KEY"; echo "__KEY__"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$PASS"
+          } >> "$GITHUB_ENV"
+          node -e '
+            const [pub, endpoint] = process.argv.slice(1);
+            const cfg = { bundle: { createUpdaterArtifacts: true },
+              plugins: { updater: { pubkey: pub, endpoints: [endpoint],
+                windows: { installMode: "passive" } } } };
+            require("fs").writeFileSync("ci-updater.json", JSON.stringify(cfg));
+            require("fs").writeFileSync("ci-v2.json", JSON.stringify({ ...cfg, version: "1.0.1" }));
+          ' "$PUB" "$ENDPOINT"
+      - name: Build installer v1.0.0
+        working-directory: desktop
+        shell: bash
+        run: |
+          npx tauri build --config ci-updater.json
+          mkdir -p "$RUNNER_TEMP/out"
+          cp src-tauri/target/release/bundle/nsis/*_1.0.0_x64-setup.exe "$RUNNER_TEMP/out/"
+          cp src-tauri/target/release/bundle/nsis/*_1.0.0_x64-setup.exe.sig "$RUNNER_TEMP/out/"
+          ls -la "$RUNNER_TEMP/out"
+      - name: Build installer v1.0.1 (upgrade test)
+        working-directory: desktop
+        shell: bash
+        run: |
+          npx tauri build --config ci-v2.json
+          cp src-tauri/target/release/bundle/nsis/*_1.0.1_x64-setup.exe "$RUNNER_TEMP/out/"
+          ls -la "$RUNNER_TEMP/out"
+      - name: Install, launch, single instance, deep link, upgrade, uninstall
+        shell: pwsh
+        run: |
+          $v1 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_1.0.0_x64-setup.exe").FullName
+          $v2 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_1.0.1_x64-setup.exe").FullName
+          ./desktop/scripts/windows-smoke.ps1 -V1 $v1 -V2 $v2 -OutDir "$env:RUNNER_TEMP\shots"
+      - name: Upload installer (test build) and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-and-screenshots
+          path: |
+            ${{ runner.temp }}/out/*_1.0.0_x64-setup.exe
+            ${{ runner.temp }}/out/*_1.0.0_x64-setup.exe.sig
+            ${{ runner.temp }}/shots/*.png
+          retention-days: 14

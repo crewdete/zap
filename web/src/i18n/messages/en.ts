@@ -11,6 +11,20 @@ const en = {
     goHome: 'Go to home',
     backToLogin: 'Back to sign in',
   },
+  desktop: {
+    label: 'Windows app',
+    autostart: 'Start with Windows',
+    updateConfirm:
+      'Version {version} is available. Install now? The app will restart; your data is kept.',
+    update: {
+      idle: 'Check for updates',
+      checking: 'Checking…',
+      none: 'You have the latest version',
+      installing: 'Installing update…',
+      failed: 'The update failed. Please try again.',
+    },
+    download: 'Download the Windows app',
+  },
   theme: {
     label: 'Theme',
     change: 'Change theme',

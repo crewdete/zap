@@ -25,10 +25,17 @@
     "demo:reset": "node scripts/demo.mjs reset",
     "demo:seed": "node scripts/demo.mjs seed",
     "demo:stop": "node scripts/demo.mjs stop",
-    "check:contrast": "node scripts/check-contrast.mjs"
+    "check:contrast": "node scripts/check-contrast.mjs",
+    "build:desktop": "vite build --mode desktop --outDir dist-desktop --emptyOutDir"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-autostart": "2.7.0",
+    "@tauri-apps/plugin-deep-link": "2.6.3",
+    "@tauri-apps/plugin-notification": "2.8.1",
+    "@tauri-apps/plugin-process": "2.4.0",
+    "@tauri-apps/plugin-updater": "2.14.1",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

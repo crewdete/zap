@@ -26,7 +26,8 @@ function isStandalone(): boolean {
 }
 
 export function pushSupport(): PushSupport {
-  if (!VAPID_PUBLIC_KEY) return 'unconfigured';
+  // The desktop app uses native Windows notifications instead (docs/DESKTOP.md).
+  if (!VAPID_PUBLIC_KEY || '__TAURI_INTERNALS__' in window) return 'unconfigured';
   if (isIos() && !isStandalone()) return 'ios-install';
   if (
     !('serviceWorker' in navigator) ||

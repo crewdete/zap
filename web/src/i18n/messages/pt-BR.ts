@@ -15,6 +15,20 @@ const ptBR = {
     goHome: 'Ir para o início',
     backToLogin: 'Voltar para o login',
   },
+  desktop: {
+    label: 'Aplicativo para Windows',
+    autostart: 'Iniciar com o Windows',
+    updateConfirm:
+      'A versão {version} está disponível. Instalar agora? O aplicativo será reiniciado; seus dados são mantidos.',
+    update: {
+      idle: 'Verificar atualizações',
+      checking: 'Verificando…',
+      none: 'Você já tem a versão mais recente',
+      installing: 'Instalando atualização…',
+      failed: 'Não foi possível atualizar. Tente novamente.',
+    },
+    download: 'Baixar o aplicativo para Windows',
+  },
   theme: {
     label: 'Tema',
     change: 'Alterar tema',

@@ -6,3 +6,4 @@ playwright-report
 dist-demo
 .demo-forms.json
 dist-prod-e2e*
+dist-desktop
