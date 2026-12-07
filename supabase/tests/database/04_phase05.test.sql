@@ -276,8 +276,10 @@ select throws_ok($$select public.occurrence_create_upload(current_setting('p5.oc
   '23514', null, 'invalid media type is refused');
 select throws_ok($$select public.occurrence_create_upload(current_setting('p5.occ')::uuid, 'photo', 'image/jpeg', 'jpg', 10485761)$$,
   '23514', null, 'a photo above 10 MB is refused');
-select throws_ok($$select public.occurrence_create_upload(current_setting('p5.occ')::uuid, 'video', 'video/mp4', 'mp4', 104857601)$$,
-  '23514', null, 'a video above 100 MB is refused');
+select throws_ok($$select public.occurrence_create_upload(current_setting('p5.occ')::uuid, 'video', 'video/mp4', 'mp4', 52428801)$$,
+  '23514', null, 'a video above 50 MB is refused');
+select lives_ok($$select public.occurrence_create_upload(current_setting('p5.occ')::uuid, 'video', 'video/mp4', 'mp4', 52428800)$$,
+  'a video of exactly 50 MB is accepted');
 select set_config('p5.up1', (public.occurrence_create_upload(current_setting('p5.occ')::uuid, 'photo', 'image/jpeg', 'jpg', 2000) ->> 'upload_id'), true);
 select set_config('p5.up2', (public.occurrence_create_upload(current_setting('p5.occ')::uuid, 'photo', 'image/png', 'png', 3000) ->> 'upload_id'), true);
 select throws_ok($$select public.occurrence_add_observation(current_setting('p5.occ')::uuid, 'foto', array[current_setting('p5.up1')::uuid])$$,

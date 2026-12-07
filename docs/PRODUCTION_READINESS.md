@@ -47,7 +47,7 @@ served with `Cache-Control: no-cache` so updates reach users. It does no offline
 
 ## 3. Media — confirmed limits and known limitation
 
-Unchanged (BR-64, owner-confirmed): up to 5 photos ≤ 10 MB and 1 video ≤ 100 MB and ≤ 120 s per
+BR-64, owner-confirmed: up to 5 photos ≤ 10 MB and 1 video ≤ 50 MB and ≤ 120 s per
 submission; staff use the same limits; abandoned uploads removed after 24 h; stored files kept
 indefinitely.
 

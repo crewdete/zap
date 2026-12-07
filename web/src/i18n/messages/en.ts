@@ -663,7 +663,8 @@ const en = {
       fileType:
         'Format not accepted. Use JPG, PNG, WEBP or HEIC for photos and MP4, MOV or WEBM for videos.',
       photoTooBig: 'The photo is larger than {mb} MB.',
-      videoTooBig: 'The video is larger than {mb} MB.',
+      videoTooBig:
+        'The video is over the {mb} MB limit. Record a shorter video or use a lower quality.',
       videoTooLong: 'The video is longer than {seconds} seconds.',
       tooManyPhotos: 'Limit of {max} photos per upload.',
       tooManyVideos: 'Limit of {max} video per upload.',
@@ -726,7 +727,8 @@ const en = {
     fileType:
       'Format not accepted. Use JPG, PNG, WEBP or HEIC for photos and MP4, MOV or WEBM for videos.',
     photoTooBig: 'The photo is larger than {mb} MB.',
-    videoTooBig: 'The video is larger than {mb} MB.',
+    videoTooBig:
+      'The video is over the {mb} MB limit. Record a shorter video or use a lower quality.',
     videoTooLong: 'The video is longer than {seconds} seconds.',
     tooManyPhotos: 'Limit of {max} photos reached.',
     tooManyVideos: 'Limit of {max} video reached.',

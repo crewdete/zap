@@ -167,8 +167,10 @@ username-based sign-in.
 
 ### 3.4 Storage, push, first administrator
 
-- Storage buckets and policies come from the migrations (private buckets). The Free plan's global
-  upload limit is 50 MB: larger videos are refused until the plan and limit are raised to 100 MB.
+- Storage buckets and policies come from the migrations (private buckets). Videos are limited to
+  50 MB (migration `20261212100000`), the Free plan's global upload limit: settings and buckets
+  match it. Keep Storage → Settings → global upload limit at **50 MB** (or higher) so it never
+  refuses a file the app has accepted.
 - Push dispatch URL (done on `wuoctfmpcxwanspeyxcb`):
   ```sql
   update private.push_settings set dispatch_url = 'https://<ref>.supabase.co/functions/v1/dispatch-push';

@@ -228,14 +228,14 @@ configurable in `private.public_form_settings`):
 | Photos per submission | 5 |
 | Photo size | 10 MB each (JPEG, PNG, WEBP, HEIC/HEIF) |
 | Videos per submission | 1 |
-| Video size | 100 MB (MP4, MOV, WEBM) |
+| Video size | 50 MB = 52,428,800 bytes (MP4, MOV, WEBM); the Supabase Free plan's upload limit |
 | Video duration | 120 s, **checked in the browser only** |
 | Unused upload slots | Removed after 24 h, together with their files |
 
 **Checks in order**
 1. **Browser** (convenience only): extension and MIME type agree, size, video duration.
 2. **Server, before issuing a slot:** kind, MIME type, extension and declared size.
-3. **Storage bucket:** `file_size_limit` 100 MB and an allowed MIME list.
+3. **Storage bucket:** `file_size_limit` 50 MB and an allowed MIME list (and the project's global upload limit, 50 MB).
 4. **Server, before storing the submission:** the real size and **file signature** of the
    uploaded object (`supabase/functions/_shared/fileSignature.ts`, unit-tested). SVG, HTML,
    scripts and any other content are refused even when renamed `.jpg` (E2E-tested).

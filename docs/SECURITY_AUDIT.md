@@ -139,7 +139,7 @@ areas marked "not tested" below.
 | Dashboard | `SECURITY INVOKER`, role gate, anon cannot execute, input validated. | pgTAP 05, phase06 |
 | Admin functions | Admin RPCs check `is_admin()`; `admin-users` Edge Function keeps the platform JWT check. | Phase 03 suites |
 | DB functions (catalogue) | **No function in `public` is executable by `anon`.** Every `SECURITY DEFINER` function in `public`/`private` pins `search_path`. Every table in `public` has RLS. No `anon` table grants. `private` is not an exposed API schema. | catalogue queries (this phase) |
-| Storage | `manifestation-attachments` and `occurrence-evidence` are private, 100 MB object cap. | catalogue query |
+| Storage | `manifestation-attachments` and `occurrence-evidence` are private, 50 MB object cap (migration `20261212100000`). | catalogue query |
 | Secrets | No service-role key or VAPID private key in the built bundle; `.env.local` and `supabase/.env` are gitignored; `npm audit --omit=dev`: 0 vulnerabilities. | `check:secrets`, `npm audit` |
 
 ## 3. Findings and fixes (this phase)

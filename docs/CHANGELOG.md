@@ -3,6 +3,32 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Unreleased] — Video limit 50 MB (package version unchanged, 1.0.0)
+
+Owner decision: stay on the Supabase Free plan, whose global upload limit is 50 MB.
+
+### Changed
+- Maximum video size **50 MB** (52,428,800 bytes), was 100 MB, for resident videos (QR form) and
+  staff evidence. Photo size and count, video count and duration, text length, upload-slot
+  lifetime, rate limits and media types are unchanged.
+- The "video too large" message names the limit and says what to do (record a shorter or
+  lower-quality video), in pt-BR, en and es.
+- Local stack: Storage `file_size_limit` 50 MiB (`supabase/config.jsonc`).
+
+### Migration notes
+- `20261212100000_video_limit_50mb.sql` (additive): defaults of `max_video_bytes` in
+  `private.public_form_settings` and `private.occurrence_media_settings` set to 52428800; existing
+  rows above 50 MB lowered to 52428800; buckets `manifestation-attachments` and
+  `occurrence-evidence` `file_size_limit` lowered to 52428800. Nothing is dropped or deleted;
+  stored files are untouched. The CHECK constraints (upper bound 100 MB) are kept, so a future
+  plan upgrade only needs new values.
+
+### Tests
+- pgTAP `09_video_limit` (values, defaults, buckets, other limits unchanged); `04_phase05`: a staff
+  video above 50 MB is refused and one of exactly 50 MB is accepted.
+- E2E `phase04`: resolved limits, slot refusal above 50 MB, and the browser message for a video
+  over 50 MB. Unit: `sizeProblem` at 50 MB.
+
 ## [Production launch] — 2026-12-07 — Username accounts, no e-mail (package version unchanged, 1.0.0)
 
 ### Migration notes

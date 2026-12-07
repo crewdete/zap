@@ -47,7 +47,7 @@ Every location reads **PARENT → CHILD**, e.g. `2º ANDAR → Hall social` (BR-
 |---|---|---|---|
 | 1 | **Assumir** | flow NOTIFICADO | ASSUMIDO; the occurrence is now yours only (others can view, not act). |
 | 2 | **Iniciar execução** | you assumed it **and** the coordination registered CIENTE | EXECUÇÃO. Until CIENTE the button is disabled with "Aguardando CIENTE da coordenação". |
-| 3 | **Enviar evidências** | EXECUÇÃO | Photos/video of the work (up to 5 photos ≤ 10 MB and 1 video ≤ 100 MB / 120 s per send) with an optional note. |
+| 3 | **Enviar evidências** | EXECUÇÃO | Photos/video of the work (up to 5 photos ≤ 10 MB and 1 video ≤ 50 MB / 120 s per send) with an optional note. |
 | 4 | **Concluir** | EXECUÇÃO | CONCLUÍDO, optionally with completion evidence. |
 | — | **Adicionar observação** | you assumed it | A note in the history (no status change). |
 

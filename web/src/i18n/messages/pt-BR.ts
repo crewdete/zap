@@ -666,7 +666,8 @@ const ptBR = {
       fileType:
         'Formato não aceito. Use JPG, PNG, WEBP ou HEIC para fotos e MP4, MOV ou WEBM para vídeos.',
       photoTooBig: 'A foto passa de {mb} MB.',
-      videoTooBig: 'O vídeo passa de {mb} MB.',
+      videoTooBig:
+        'O vídeo passa do limite de {mb} MB. Grave um vídeo mais curto ou com qualidade menor.',
       videoTooLong: 'O vídeo passa de {seconds} segundos.',
       tooManyPhotos: 'Limite de {max} fotos por envio.',
       tooManyVideos: 'Limite de {max} vídeo por envio.',
@@ -729,7 +730,8 @@ const ptBR = {
     fileType:
       'Formato não aceito. Use JPG, PNG, WEBP ou HEIC para fotos e MP4, MOV ou WEBM para vídeos.',
     photoTooBig: 'A foto passa de {mb} MB.',
-    videoTooBig: 'O vídeo passa de {mb} MB.',
+    videoTooBig:
+      'O vídeo passa do limite de {mb} MB. Grave um vídeo mais curto ou com qualidade menor.',
     videoTooLong: 'O vídeo passa de {seconds} segundos.',
     tooManyPhotos: 'Limite de {max} fotos atingido.',
     tooManyVideos: 'Limite de {max} vídeo atingido.',

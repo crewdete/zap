@@ -133,9 +133,9 @@
   "storage": {
     "enabled": true,
     // The maximum file size allowed (e.g. "5MB", "500KB").
-    // Raised for resident videos (Phase 04, docs/QR_CODE_SYSTEM.md § 7). A hosted project must
-    // raise its global upload limit to the same value.
-    "file_size_limit": "100MiB",
+    // Largest attachment: a 50 MB video (docs/QR_CODE_SYSTEM.md § 7). Matches the Supabase Free
+    // plan's global upload limit and the bucket limits (migration 20261212100000).
+    "file_size_limit": "50MiB",
 
     // The private bucket for resident attachments is created by migration
     // 20261206100200_public_form.sql (so hosted projects get the same definition).

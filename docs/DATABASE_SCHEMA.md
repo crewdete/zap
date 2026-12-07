@@ -343,7 +343,7 @@ All tables live in schema `private`. Grants are revoked from `public`, `anon` an
 
 | Table | Purpose |
 |---|---|
-| `public_form_settings` | One row of configurable limits:<br>• `max_photos` 5, `max_photo_bytes` 10 MB<br>• `max_videos` 1, `max_video_bytes` 100 MB, `max_video_seconds` 120<br>• `max_observation_chars` 2000<br>• `upload_slot_hours` 24<br>• rate limits: `resolve_per_ip_per_minute` 60, `upload_per_ip_per_10min` 30, `submit_per_ip_per_10min` 5, `submit_per_ip_per_day` 30, `submit_per_qr_per_10min` 30<br>Change with SQL until an admin screen exists. |
+| `public_form_settings` | One row of configurable limits:<br>• `max_photos` 5, `max_photo_bytes` 10 MB<br>• `max_videos` 1, `max_video_bytes` 50 MB (52428800), `max_video_seconds` 120<br>• `max_observation_chars` 2000<br>• `upload_slot_hours` 24<br>• rate limits: `resolve_per_ip_per_minute` 60, `upload_per_ip_per_10min` 30, `submit_per_ip_per_10min` 5, `submit_per_ip_per_day` 30, `submit_per_qr_per_10min` 30<br>Change with SQL until an admin screen exists. |
 | `public_form_secret` | Random pepper for hashing client addresses (never leaves the database). |
 | `public_upload_slots` | One signed-upload slot per file: QR Code, kind, MIME type, declared size, storage path, `used_at`. Unused slots older than `upload_slot_hours` are removed with their files by the Edge Function. |
 | `public_submission_attempts` | Rate-limit ledger: `fingerprint` (HMAC-SHA256 of the address with the pepper), `action` (`resolve` / `upload` / `submit`), `created_at`. No QR Code or manifestation link. Purged after 2 days. |
@@ -416,7 +416,7 @@ Staff evidence (resident files remain `manifestation_attachments`, § 11a).
 - `private.occurrence_upload_slots`: one signed-upload slot per file (user, occurrence, kind, MIME,
   declared size); `verified_at`/`verified_bytes` set by `occurrence-media` after the content
   check; `used_at` when attached. Only verified slots of the same user and occurrence attach.
-- `private.occurrence_media_settings`: limits (5 photos ≤ 10 MB, 1 video ≤ 100 MB / 120 s,
+- `private.occurrence_media_settings`: limits (5 photos ≤ 10 MB, 1 video ≤ 50 MB / 120 s,
   slot lifetime 24 h), same values as residents.
 - Bucket `occurrence-evidence`: private, no storage policies; files are read only through signed
   URLs issued by the `occurrence-media` Edge Function (5 min, `OCCURRENCE_MEDIA_URL_TTL`).

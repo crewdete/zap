@@ -12,7 +12,7 @@ const LIMITS: FormLimits = {
   max_photos: 5,
   max_photo_bytes: 10 * MB,
   max_videos: 1,
-  max_video_bytes: 100 * MB,
+  max_video_bytes: 50 * MB,
   max_video_seconds: 120,
   max_observation_chars: 2000,
 };
@@ -54,9 +54,13 @@ describe('attachment classification (browser hint only)', () => {
       key: 'publicForm.photoTooBig',
       params: { mb: 10 },
     });
-    expect(sizeProblem('video', 100 * MB + 1, LIMITS)?.key).toBe('publicForm.videoTooBig');
+    expect(sizeProblem('video', 50 * MB, LIMITS)).toBeNull();
+    expect(sizeProblem('video', 50 * MB + 1, LIMITS)).toEqual({
+      key: 'publicForm.videoTooBig',
+      params: { mb: 50 },
+    });
     expect(sizeProblem('video', 0, LIMITS)?.key).toBe('publicForm.fileInvalid');
-    expect(toMb(100 * MB)).toBe(100);
+    expect(toMb(50 * MB)).toBe(50);
   });
 
   it('accepts only well-formed public tokens', () => {

@@ -81,7 +81,7 @@ occurrence, with a full audit trail.
 
 **Implemented in Phase 04** ([QR_CODE_SYSTEM.md](QR_CODE_SYSTEM.md)):
 - `/q/<token>` public form: anonymous, mobile-first, available in pt-BR, en and es.
-- Attachments: up to 5 photos (≤ 10 MB) and 1 video (≤ 100 MB, ≤ 120 s), configurable, stored
+- Attachments: up to 5 photos (≤ 10 MB) and 1 video (≤ 50 MB, ≤ 120 s), configurable, stored
   privately, with content checks.
 - Protocol `ZP-YYMM-XXXXXX` on a confirmation screen. There is **no protocol lookup**.
 - Rate limits and duplicate protection.
@@ -291,7 +291,7 @@ partly answered question stays open with its remaining scope narrowed.
 | Q-P17 | Location hierarchy depth. | Condominium → Environment, towers not modelled (Phase 03, BR-57). Since Phase 04 there is a building structure; **Phase 08:** garages only below TÉRREO (GARAGEM -N), independent named leisure areas, and every environment has exactly one parent level (BR-67..BR-70, BR-87..BR-94). |
 | Q-P3 | Protocol format; status lookup. | Format `ZP-YYMM-XXXXXX`, random (owner decision, Phase 04). No protocol lookup (Phase 04 requirement). |
 | Q-P9 | Show the condominium name on the public form? | Yes: condominium + environment (+ level) in the header (owner decision, Phase 04). |
-| Q-P11 | Attachment limits. | Owner: "Up to 5 photos - larger videos." Applied: 5 photos ≤ 10 MB, 1 video ≤ 100 MB / ≤ 120 s (browser-checked duration), all configurable (Phase 04, BR-64). **Retention** remains open (Phase 06). |
+| Q-P11 | Attachment limits. | Owner: "Up to 5 photos - larger videos." Applied: 5 photos ≤ 10 MB, 1 video ≤ 50 MB / ≤ 120 s (browser-checked duration), all configurable (Phase 04, BR-64; video lowered from 100 MB on 2026-12-07, Supabase Free plan). **Retention** remains open (Phase 06). |
 | Q-P20 | May an encarregado have TODOS? | Yes, exactly like a coordinator, including future condominiums (owner decision, Phase 04, BR-02, BR-62). |
 | Q-P18 | Suspension vs deactivation of staff. | Suspension = temporary block with reason, assignments kept; deactivation = left the company; both reversible and both revoke access immediately (owner decision, Phase 03, BR-53). |
 | Q-P19 | How staff accounts are created. | Created by an ADM with a username; the system generates an 8-digit password shown once; no e-mail (final owner decision, BR-60; replaces the Phase 03 invitation). |

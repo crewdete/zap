@@ -669,7 +669,8 @@ const es = {
       fileType:
         'Formato no aceptado. Use JPG, PNG, WEBP o HEIC para fotos y MP4, MOV o WEBM para videos.',
       photoTooBig: 'La foto supera {mb} MB.',
-      videoTooBig: 'El video supera {mb} MB.',
+      videoTooBig:
+        'El video supera el límite de {mb} MB. Grabe un video más corto o con menor calidad.',
       videoTooLong: 'El video supera {seconds} segundos.',
       tooManyPhotos: 'Límite de {max} fotos por envío.',
       tooManyVideos: 'Límite de {max} video por envío.',
@@ -732,7 +733,8 @@ const es = {
     fileType:
       'Formato no aceptado. Use JPG, PNG, WEBP o HEIC para fotos y MP4, MOV o WEBM para videos.',
     photoTooBig: 'La foto supera los {mb} MB.',
-    videoTooBig: 'El video supera los {mb} MB.',
+    videoTooBig:
+      'El video supera el límite de {mb} MB. Grabe un video más corto o con menor calidad.',
     videoTooLong: 'El video supera los {seconds} segundos.',
     tooManyPhotos: 'Se alcanzó el límite de {max} fotos.',
     tooManyVideos: 'Se alcanzó el límite de {max} video.',

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, truncate, writeFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   assertLocalEnv,
@@ -714,6 +714,16 @@ test.describe('public QR form', () => {
     await expect(page.getByTestId('pf-pick-problem')).toContainText(
       'O vídeo passa de 120 segundos.',
     );
+    // A video over the 50 MB limit is refused in the browser, before any upload (sparse file:
+    // only its size matters here).
+    const bigVideo = test.info().outputPath('grande.mp4');
+    await writeFile(bigVideo, '');
+    await truncate(bigVideo, 50 * 1024 * 1024 + 1);
+    await page.getByTestId('pf-video-input').setInputFiles(bigVideo);
+    await expect(page.getByTestId('pf-pick-problem')).toContainText(
+      'O vídeo passa do limite de 50 MB. Grave um vídeo mais curto ou com qualidade menor.',
+    );
+    await expect(page.getByTestId('pf-file')).toHaveCount(0);
 
     // A real photo and a real video upload to private storage.
     await page.getByTestId('pf-photo-input').setInputFiles(path.join(ASSETS, 'photo.jpg'));
@@ -868,7 +878,7 @@ test.describe('public QR form', () => {
       max_photos: 5,
       max_photo_bytes: 10485760,
       max_videos: 1,
-      max_video_bytes: 104857600,
+      max_video_bytes: 52428800,
       max_video_seconds: 120,
       max_observation_chars: 2000,
     });
@@ -952,7 +962,7 @@ test.describe('public QR form', () => {
     expectSafeError((await slot({ kind: 'video' })).body, 'invalid');
     expectSafeError((await slot({ size: 10 * 1024 * 1024 + 1 })).body, 'invalid');
     expectSafeError(
-      (await slot({ kind: 'video', mime: 'video/mp4', name: 'v.mp4', size: 100 * 1024 * 1024 + 1 }))
+      (await slot({ kind: 'video', mime: 'video/mp4', name: 'v.mp4', size: 50 * 1024 * 1024 + 1 }))
         .body,
       'invalid',
     );
