@@ -8,6 +8,13 @@ const es = {
     goHome: 'Ir al inicio',
     backToLogin: 'Volver al inicio de sesión',
   },
+  theme: {
+    label: 'Tema',
+    change: 'Cambiar tema',
+    system: 'Sistema',
+    light: 'Claro',
+    dark: 'Oscuro',
+  },
   language: {
     label: 'Idioma',
     change: 'Cambiar idioma',

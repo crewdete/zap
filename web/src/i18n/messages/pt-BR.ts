@@ -11,6 +11,13 @@ const ptBR = {
     goHome: 'Ir para o início',
     backToLogin: 'Voltar para o login',
   },
+  theme: {
+    label: 'Tema',
+    change: 'Alterar tema',
+    system: 'Sistema',
+    light: 'Claro',
+    dark: 'Escuro',
+  },
   language: {
     label: 'Idioma',
     change: 'Alterar idioma',

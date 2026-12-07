@@ -37,8 +37,8 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-control);
-  background: var(--color-orange-600);
-  color: #ffffff;
+  background: var(--color-orange-solid);
+  color: var(--color-on-solid);
 }
 
 .pf__lang {
@@ -121,7 +121,7 @@
   gap: var(--space-3);
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid #f6c9ad;
+  border: 1px solid var(--color-orange-200);
   border-radius: var(--radius-control);
   background: var(--color-orange-50);
   color: var(--color-text);
@@ -253,13 +253,13 @@
 
 .pf__category:has(input:checked) .pf__category-check {
   border-color: var(--color-orange-600);
-  background: var(--color-orange-600);
-  color: #ffffff;
+  background: var(--color-orange-solid);
+  color: var(--color-on-solid);
 }
 
 .pf__category--compliment:has(input:checked) .pf__category-check {
-  border-color: var(--color-green-700);
-  background: var(--color-green-700);
+  border-color: var(--color-green-solid);
+  background: var(--color-green-solid);
 }
 
 .pf__help {
@@ -320,12 +320,12 @@
 }
 
 .pf__btn--primary {
-  background: var(--color-orange-600);
-  color: #ffffff;
+  background: var(--color-orange-solid);
+  color: var(--color-on-solid);
 }
 
 .pf__btn--primary:hover:not(:disabled) {
-  background: #9a3412;
+  background: var(--color-orange-solid-hover);
 }
 
 .pf__btn--secondary {
@@ -367,7 +367,7 @@
 }
 
 .pf__file--done {
-  border-color: #b9e3c6;
+  border-color: var(--color-green-200);
 }
 
 .pf__thumb {

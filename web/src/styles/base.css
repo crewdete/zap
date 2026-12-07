@@ -87,12 +87,12 @@ select {
 }
 
 .btn--primary {
-  background: var(--color-orange-600);
-  color: #ffffff;
+  background: var(--color-orange-solid);
+  color: var(--color-on-solid);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: #a8380a;
+  background: var(--color-orange-solid-hover);
 }
 
 .btn--secondary {

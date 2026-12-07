@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { LanguageSelector } from './LanguageSelector';
+import { ThemeSelector } from './ThemeSelector';
 import { Logo } from './Logo';
 import { APP_RELEASE, APP_VERSION } from '../lib/version';
 
@@ -9,7 +10,10 @@ export function AuthLayout({ title, children }: { title: string; children: React
     <div className="auth-layout">
       <header className="auth-layout__header">
         <Logo />
-        <LanguageSelector />
+        <div className="auth-layout__controls">
+          <LanguageSelector />
+          <ThemeSelector />
+        </div>
       </header>
       <main className="auth-layout__main">
         <section className="auth-card" aria-labelledby="auth-title">

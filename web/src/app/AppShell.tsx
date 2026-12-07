@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon } from '../components/Icon';
 import { LanguageSelector } from '../components/LanguageSelector';
+import { ThemeSelector } from '../components/ThemeSelector';
 import { Logo } from '../components/Logo';
 import { AccountMenu } from './AccountMenu';
 import { navigationFor } from './navigation';
@@ -60,6 +61,7 @@ export function AppShell() {
             </Suspense>
           )}
           <LanguageSelector />
+          <ThemeSelector />
           <NotificationBell />
           <AccountMenu />
         </div>

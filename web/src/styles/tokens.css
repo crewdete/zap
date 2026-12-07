@@ -1,5 +1,10 @@
-/* Zap Pro Connect design tokens — single source of truth (docs/DESIGN_SYSTEM.md). */
+/* Zap Pro Connect design tokens — single source of truth (docs/DESIGN_SYSTEM.md).
+ * Light is the base. Dark (§ Dark mode) overrides colour tokens only, when the person chose
+ * "Dark" (data-theme="dark") or chose "System" (no data-theme) on a dark operating system.
+ * The printable QR label is NOT themed: lib/qr.ts draws it black on white. */
 :root {
+  color-scheme: light;
+
   /* Neutrals */
   --color-bg: #fafaf7;
   --color-surface: #ffffff;
@@ -23,6 +28,24 @@
   --color-violet-700: #6d28d9;
   --color-violet-50: #f4f0fe;
   --color-focus: #c2410c;
+  --color-orange-200: #f6c9ad;
+  --color-green-200: #b9e3c6;
+
+  /* Solid fills carrying white text (buttons, badges, chips): the same in both themes, each
+     at least 4.5:1 against --color-on-solid. Plain -600/-700 above are text/icon accents. */
+  --color-on-solid: #ffffff;
+  --color-orange-solid: #c2410c;
+  --color-orange-solid-hover: #9a3412;
+  --color-green-solid: #15803d;
+  --color-red-solid: #b91c1c;
+  --color-red-solid-hover: #991b1b;
+  --color-blue-solid: #1d4ed8;
+  --color-violet-solid: #6d28d9;
+  /* Inverse chip (selected segment): dark on light, light on dark. */
+  --color-inverse-bg: #1c1c1a;
+  --color-inverse-text: #ffffff;
+  --color-scrim: rgb(28 28 26 / 0.36);
+  --color-logo-outline: transparent;
 
   /* Typography */
   --font-sans: Arial, 'Helvetica Neue', Helvetica, 'Liberation Sans', sans-serif;
@@ -53,4 +76,79 @@
   --sidebar-width: 256px;
   --content-max: 1280px;
   --touch-target: 44px;
+}
+
+/* Dark mode: chosen explicitly … */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #121211;
+  --color-surface: #1c1c1a;
+  --color-surface-muted: #282825;
+  --color-border: #3a3a36;
+  --color-border-strong: #85857e;
+  --color-text: #eeeeea;
+  --color-text-secondary: #bdbdb6;
+  --color-text-tertiary: #a8a8a1;
+  --color-orange-600: #fb923c;
+  --color-orange-500: #ea580c;
+  --color-orange-50: #3b2013;
+  --color-orange-200: #7c3a1c;
+  --color-green-700: #4ade80;
+  --color-green-50: #12291a;
+  --color-green-200: #1f5c34;
+  --color-blue-700: #93b4fd;
+  --color-blue-50: #172238;
+  --color-red-700: #fca5a5;
+  --color-red-50: #3b1616;
+  --color-violet-700: #c4b5fd;
+  --color-violet-50: #251f3b;
+  --color-red-solid: #dc2626;
+  --color-red-solid-hover: #b91c1c;
+  --color-blue-solid: #2563eb;
+  --color-focus: #fb923c;
+  --color-inverse-bg: #eeeeea;
+  --color-inverse-text: #121211;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --color-logo-outline: #4a4a45;
+  --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.4);
+}
+
+/* … or "System" on a dark operating system (no data-theme set). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-bg: #121211;
+    --color-surface: #1c1c1a;
+    --color-surface-muted: #282825;
+    --color-border: #3a3a36;
+    --color-border-strong: #85857e;
+    --color-text: #eeeeea;
+    --color-text-secondary: #bdbdb6;
+    --color-text-tertiary: #a8a8a1;
+    --color-orange-600: #fb923c;
+    --color-orange-500: #ea580c;
+    --color-orange-50: #3b2013;
+    --color-orange-200: #7c3a1c;
+    --color-green-700: #4ade80;
+    --color-green-50: #12291a;
+    --color-green-200: #1f5c34;
+    --color-blue-700: #93b4fd;
+    --color-blue-50: #172238;
+    --color-red-700: #fca5a5;
+    --color-red-50: #3b1616;
+    --color-violet-700: #c4b5fd;
+    --color-violet-50: #251f3b;
+    --color-red-solid: #dc2626;
+    --color-red-solid-hover: #b91c1c;
+    --color-blue-solid: #2563eb;
+    --color-red-solid: #dc2626;
+    --color-red-solid-hover: #b91c1c;
+    --color-blue-solid: #2563eb;
+    --color-focus: #fb923c;
+    --color-inverse-bg: #eeeeea;
+    --color-inverse-text: #121211;
+    --color-scrim: rgb(0 0 0 / 0.6);
+    --color-logo-outline: #4a4a45;
+    --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.4);
+  }
 }

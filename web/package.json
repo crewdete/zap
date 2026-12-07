@@ -24,7 +24,8 @@
     "demo": "node scripts/demo.mjs start",
     "demo:reset": "node scripts/demo.mjs reset",
     "demo:seed": "node scripts/demo.mjs seed",
-    "demo:stop": "node scripts/demo.mjs stop"
+    "demo:stop": "node scripts/demo.mjs stop",
+    "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

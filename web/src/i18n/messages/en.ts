@@ -8,6 +8,13 @@ const en = {
     goHome: 'Go to home',
     backToLogin: 'Back to sign in',
   },
+  theme: {
+    label: 'Theme',
+    change: 'Change theme',
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark',
+  },
   language: {
     label: 'Language',
     change: 'Change language',

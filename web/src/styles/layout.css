@@ -17,6 +17,12 @@
   flex: none;
 }
 
+/* Keeps the dark brand tile distinguishable on dark surfaces (transparent in light). */
+.logo__mark rect {
+  stroke: var(--color-logo-outline);
+  stroke-width: 3;
+}
+
 .icon--sm {
   width: 16px;
   height: 16px;
@@ -77,6 +83,12 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
+}
+
+.auth-layout__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .auth-layout__footer {
@@ -310,7 +322,7 @@
   position: fixed;
   inset: var(--topbar-height) 0 0 0;
   z-index: 14;
-  background: rgb(28 28 26 / 0.32);
+  background: var(--color-scrim);
 }
 
 @media (min-width: 1024px) {

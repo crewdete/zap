@@ -88,12 +88,12 @@
 }
 
 .btn--danger {
-  background: var(--color-red-700);
-  color: #ffffff;
+  background: var(--color-red-solid);
+  color: var(--color-on-solid);
 }
 
 .btn--danger:hover:not(:disabled) {
-  background: #991b1b;
+  background: var(--color-red-solid-hover);
 }
 
 .btn--sm {
@@ -451,7 +451,7 @@ a.table__primary:hover {
 }
 
 .dialog::backdrop {
-  background: rgb(28 28 26 / 0.4);
+  background: var(--color-scrim);
 }
 
 .dialog__head {

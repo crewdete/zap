@@ -122,6 +122,21 @@ textarea, select, file picker (photo/video), status badge, category tag, card, t
 responsive card fallback on mobile, tabs, dialog, toast, empty state, notification bell with
 counter (orange), pagination, timeline (occurrence history).
 
+## 6a. Dark mode (Phase 10)
+
+- **Choice:** System (default), Light or Dark. It is set in the top bar (`ThemeSelector`, also on the sign-in screens) and is a **device preference** in `localStorage` `zpc.theme`. "System" removes the key, and is never written to the database.
+- **Mechanism:** `src/styles/tokens.css` defines light values on `:root`. Dark overrides only the colour tokens, in two identical blocks: `:root[data-theme='dark']` (explicit) and `@media (prefers-color-scheme: dark) { :root:not([data-theme]) }` (System). `main.tsx` applies the saved choice before the first render, so there is no flash and no inline script (the CSP forbids one).
+- **Semantic tokens:**
+  - plain accents (`--color-orange-600`, `--color-green-700`…) are **text/icon** colours, lighter in dark;
+  - `--color-*-solid` are **filled** surfaces carrying `--color-on-solid` white text;
+  - `--color-inverse-*` is the selected-segment chip;
+  - `--color-scrim` is the drawer and dialog backdrop.
+
+  No component uses a hex value; only `tokens.css` does.
+- **WCAG AA:** `npm run check:contrast` (CI) computes 78 token pairs in both themes: text 4.5:1; focus ring, control borders and solid fills 3:1.
+- **QR label:** never themed. `lib/qr.ts` draws it black modules on white, with no gradients, so the downloaded PNG/SVG and the print are identical in every theme (tested in `e2e/phase10-theme.spec.ts`).
+- **Screenshots:** `docs/screenshots/phase-10/theme-{light,dark,system-dark-os}-*.png` (`CAPTURE_SCREENSHOTS=1`).
+
 ## 7. Implementation guidance [RECOMMENDED]
 
 - Tokens are implemented as **CSS custom properties** in one file (e.g. `src/styles/tokens.css`).

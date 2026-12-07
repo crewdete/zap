@@ -55,7 +55,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid #b9e3c6;
+  border: 1px solid var(--color-green-200);
   border-radius: var(--radius-card);
   background: var(--color-green-50);
   font-weight: 700;
