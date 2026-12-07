@@ -54,7 +54,8 @@ None of these can be created by the assistant. With them in place, and the check
 | Unit tests | 91/91 |
 | E2E (local; security, public form, monitoring) | 15/15 |
 | Production-build E2E (Part 1: real headers and CSP, QR on the official URL) | 4/4 |
-| Full CI (pgTAP 500, E2E, upgrade, restore, CAPTCHA) and Windows workflow | see § CI below |
+| Full CI on `bc6bae4`: lint, types, unit, build, scans; pgTAP 500; all E2E suites; upgrade 83ff846 → bc6bae4; restore drill; CAPTCHA 9/9 | **success** ([run 47729693907](https://github.com/crewdete/zap/actions/runs/47729693907)) |
+| Windows workflow on `bc6bae4`: install/upgrade/uninstall checks; both update signatures VALID; tampered package refused | **success** ([run 47729693836](https://github.com/crewdete/zap/actions/runs/47729693836)) |
 
 ## D. Data preservation
 
@@ -139,4 +140,6 @@ Details: SECURITY_AUDIT.md (Part 2).
 
 ## CI
 
-To be filled with the run results of `bc6bae4`.
+- CI [47729693907](https://github.com/crewdete/zap/actions/runs/47729693907): success, 3/3 jobs.
+- Windows [47729693836](https://github.com/crewdete/zap/actions/runs/47729693836): success.
+- Later commits change documentation only.
