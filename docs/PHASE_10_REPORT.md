@@ -40,8 +40,8 @@ Legenda de status:
 | 17 | Supabase | IAE | Configuração local completa (`config.jsonc`). Projeto de produção **não criado** (decisão e custo do proprietário); passo a passo em DEPLOYMENT.md § 3. |
 | 18 | Backup e restauração | IV (local) / IAE | `scripts/restore-drill.sh`: dump lógico → destruição → restauração em stack nova, com dados idênticos e login funcionando (**APROVADO**, CI). Estratégia de produção (Pro + PITR, dump semanal, cópia do Storage) em BACKUPS.md: aguarda o projeto. |
 | 19 | Preservação de dados | IV | `scripts/upgrade-test.sh`: a release anterior com dados reais, atualizada pelas migrações novas, fica com fingerprint idêntico, preferências preservadas e login funcionando (**APROVADO**, job CI). Base de desenvolvimento intacta (237 usuários / 366 ocorrências / 220 QR). |
-| 20 | Suítes de teste | IV | Unitários 85/85; pgTAP 500/500; lint e tipos ok; E2E principal 97 + mobile 15; produção 4/4; demo 14 (+5 opt-in); Windows 20/20; upgrade e restauração aprovados. Nenhum teste foi desativado. |
-| 21 | Links do CI | IV | Windows: [47722884742](https://github.com/crewdete/zap/actions/runs/47722884742). CI principal: ver § CI abaixo. |
+| 20 | Suítes de teste | IV | Unitários 85/85; pgTAP 500/500; lint e tipos ok; E2E principal no CI 112 aprovados (inclui 15 mobile) + 1 opt-in; produção 4/4; demo 14 (+5 opt-in); Windows 20/20; upgrade e restauração aprovados. Nenhum teste foi desativado. |
+| 21 | Links do CI | IV | Windows: [47722884742](https://github.com/crewdete/zap/actions/runs/47722884742). CI principal: [47724565374](https://github.com/crewdete/zap/actions/runs/47724565374) (3/3 jobs). |
 | 22 | Capturas | IV | `docs/screenshots/phase-10/` (38 imagens): temas claro/escuro, mobile emulado, janelas reais do Windows. |
 | 23 | Credenciais / infraestrutura externas faltando | BL | Bloqueado por falta de: domínio final; projeto Supabase de produção; provedor SMTP com DNS; chaves Turnstile; DSN Sentry/GlitchTip; chaves VAPID de produção; chave de assinatura do atualizador e host de download; certificado Authenticode (opcional); token/acesso às configurações do Vercel `zappro`. |
 | 24 | Itens antes da publicação oficial | — | Lista de verificação em DEPLOYMENT.md § 4: configurar o Vercel e as variáveis; criar o Supabase e rodar `db push`, funções e segredos; ativar o hook de senha; confirmar um e-mail real de cada tipo; ver um evento no monitoramento; ativar o domínio e ler um QR num celular real; fazer testes em aparelhos reais (formulário, câmera, push); gerar o instalador com variáveis de produção, assinado e hospedado; ativar os backups e ensaiar a restauração num projeto hospedado descartável. |
@@ -49,4 +49,8 @@ Legenda de status:
 ## CI
 
 - Windows desktop: run 47722884742, **success** (20/20).
-- CI principal: veja o resumo da conversa para o run final.
+- CI principal no commit `1bcd931`: run [47724565374](https://github.com/crewdete/zap/actions/runs/47724565374), **success**:
+  - web: lint, tipos, unitários, build, varreduras;
+  - pgTAP 500 + E2E 112/4/14;
+  - atualização e restauração aprovadas.
+- Os commits seguintes alteram apenas documentação.
