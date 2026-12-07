@@ -49,8 +49,11 @@ create temp table t (k text primary key, v text);
 grant all on t to authenticated;
 
 -- ---------------------------------------------------------------- existing rows
-select is((select structure_layout::text from public.condominiums limit 1),
-  '{garage,ground,floor,leisure}', 'existing condominiums get the standard section layout');
+select is((select column_default from information_schema.columns
+            where table_schema = 'public' and table_name = 'condominiums'
+              and column_name = 'structure_layout'),
+  '''{garage,ground,floor,leisure}''::level_kind[]',
+  'existing and new condominiums get the standard section layout (column default)');
 
 -- ---------------------------------------------------------------- create with layout
 select pg_temp.login_as('00000000-0000-4000-8000-000000000da1');
@@ -142,7 +145,8 @@ select is((select count(*) from public.qr_codes q join public.environments e on 
 select throws_ok($$select public.admin_create_environment(
   pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:1'), 'Sala', null, true, repeat('x', 121))$$,
   '23514', null, 'environment + QR: invalid QR label refuses the whole operation');
-select is((select count(*) from public.environments where name = 'Sala'), 0::bigint,
+select is((select count(*) from public.environments
+             where name = 'Sala' and condominium_id = (select v::uuid from t where k = 'c')), 0::bigint,
   'environment + QR: nothing created when the QR part fails');
 select throws_ok($$select public.admin_create_environment(gen_random_uuid(), 'X')$$,
   '23503', null, 'environment: unknown parent refused');
@@ -156,7 +160,8 @@ insert into t select 'e3', (public.admin_create_environment(
 insert into t select 'e4', (public.admin_create_environment(
   pg_temp.lid((select v::uuid from t where k = 'c'), 'ground'), 'Inativo') ->> 'environment_id');
 update public.environments set is_active = false, archived_at = now() where id = (select v::uuid from t where k = 'e4');
-insert into t select 'e2env', id::text from public.environments where name = 'Portão';
+insert into t select 'e2env', id::text from public.environments
+  where name = 'Portão' and condominium_id = (select v::uuid from t where k = 'c');
 
 create temp table r as
 select * from public.admin_generate_qr_codes(array[
