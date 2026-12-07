@@ -142,6 +142,9 @@ test.describe('no account management in the demo', () => {
     await expect(
       page.getByRole('heading', { name: 'Condomínio Vila Serena (DEMO)' }),
     ).toBeVisible();
+    // The condominium opens on Estrutura (levels have their own "Remover"); check the team tab.
+    await page.getByRole('tab', { name: 'Equipe' }).click();
+    await expect(page.getByTestId('demo-accounts-disabled')).toBeVisible();
     await expect(page.getByRole('button', { name: /atribuir|adicionar membro/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /remover/i })).toHaveCount(0);
   });
