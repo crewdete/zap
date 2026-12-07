@@ -5,12 +5,22 @@ recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMA
 
 ## [Unreleased] — Condominium editor reorganisation
 
+### Fixed (correction)
+- **Structure shown upside down.** The editor listed GARAGENS above TÉRREO and floors below it
+  (the default section order was garage, ground, floor). It now shows the building top to
+  bottom: floors, TÉRREO, garages, then leisure areas; the saved order is rendered as is on
+  first load, after moves and after saving and reopening (nothing is reversed).
+- **Numbers follow the actual position**: positive above TÉRREO, negative below it, gap-free,
+  for floors and garages alike; a garage section moved above TÉRREO stays garages and is
+  numbered positively. Categories never change.
+- **One active QR Code per environment**, enforced by the database for every path (single,
+  with the environment, batch, re-activation, concurrent requests), with a clear message.
+
 ### Changed
 - **Estrutura tab** (now the default tab): compact sections GARAGENS, TÉRREO, ANDARES and ÁREAS DE
   LAZER. Whole sections can be dragged (or moved with arrows) above or below TÉRREO, which stays
-  fixed; the order is saved per condominium and survives reloads. Numbers are counted outward
-  from TÉRREO (floors 1º…, garages -1…), so moving a whole section never renumbers a level;
-  reordering inside a section renumbers it without gaps or duplicates.
+  fixed; the order is saved per condominium and survives reloads. Numbers follow the position
+  relative to TÉRREO; reordering renumbers without gaps or duplicates.
 - **Environments** are managed inside the Estrutura tab under their parent level: "+ Ambiente"
   opens "Novo ambiente — ⟨level⟩" (no parent selector; name, optional location, optional first
   QR Code, default no); edit, activate/deactivate and sibling order stay available. The separate

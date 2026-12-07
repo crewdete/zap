@@ -104,11 +104,12 @@ function indicatorY(drag: DragState): number | null {
 }
 
 /**
- * Building-structure editor (docs/CONDOMINIUM_MANAGEMENT.md § 2). Compact sections — GARAGENS,
- * the fixed TÉRREO, ANDARES and ÁREAS DE LAZER — in the order the administrator chooses:
- * a whole section is dragged by the grip in its header (or moved with its arrows / ↑↓ on the
- * grip) above or below TÉRREO, which never moves. Cards are reordered the same way inside their
- * own section; numbers (floors 1º…, garages -1…, counted outward from TÉRREO) follow the order.
+ * Building-structure editor (docs/CONDOMINIUM_MANAGEMENT.md § 2). Compact sections — ANDARES,
+ * the fixed TÉRREO, GARAGENS and ÁREAS DE LAZER by default — rendered top to bottom exactly in
+ * the saved order: a whole section is dragged by the grip in its header (or moved with its
+ * arrows / ↑↓ on the grip) above or below TÉRREO, which never moves. Cards are reordered the
+ * same way inside their own section; numbers follow the actual position (positive above
+ * TÉRREO, negative below it) and a card never changes category.
  * Saved levels list their child environments, each level with an "Ambiente" action. The
  * database re-checks every rule on save.
  */

@@ -5,7 +5,7 @@
 -- Everything runs in one transaction that is rolled back.
 -- =============================================================================
 begin;
-select plan(83);  -- Phase 04: versioning assertions replaced by template-retirement assertions
+select plan(84);  -- Phase 04: versioning assertions replaced by template-retirement assertions
 
 -- ---------------------------------------------------------------- fixtures --
 insert into auth.users (id, email, aud, role) values
@@ -320,8 +320,10 @@ select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
 select lives_ok($$insert into public.qr_codes (environment_id, label) values
   ('44444444-0000-4000-8000-0000000000e1', 'P3 Portão'),
-  ('44444444-0000-4000-8000-0000000000e1', 'P3 Rampa')$$,
-  'admin creates two QR Codes for the same environment (fixed form, no template)');
+  ('44444444-0000-4000-8000-0000000000e2', 'P3 Rampa')$$,
+  'admin creates QR Codes (fixed form, no template)');
+select throws_ok($$insert into public.qr_codes (environment_id, label) values ('44444444-0000-4000-8000-0000000000e1', 'P3 Segundo')$$,
+  '23505', null, 'one active QR Code per environment: a second active code is refused');
 select throws_ok($$insert into public.qr_codes (environment_id, public_token) values ('44444444-0000-4000-8000-0000000000e1', 'AAAAAAAAAAAAAAAAAAAAAA')$$,
   '42501', null, 'clients cannot choose the public token');
 reset role;
@@ -345,7 +347,7 @@ select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 select set_config('p3.t1', public.admin_create_template('P3 Legado', null,
   '{"schema_version":1,"title":"Legado","observation_label":"Obs","confirmation_message":"Ok"}')::text, true);
 insert into public.qr_template_environments (template_id, environment_id)
-  values (current_setting('p3.t1')::uuid, '44444444-0000-4000-8000-0000000000e1');
+  values (current_setting('p3.t1')::uuid, '44444444-0000-4000-8000-0000000000e2');
 alter table public.qr_codes disable trigger qr_codes_guard;
 update public.qr_codes q set template_id = t.id, template_version_id = t.current_version_id
   from public.qr_templates t where t.id = current_setting('p3.t1')::uuid and q.id = current_setting('p3.q2')::uuid;

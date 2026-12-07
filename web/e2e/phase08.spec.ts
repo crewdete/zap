@@ -150,12 +150,12 @@ test.describe('structure and hierarchy', () => {
     await expect
       .poll(() => cardLabels(panel))
       .toEqual([
-        'GARAGEM -2',
-        'GARAGEM -1',
-        'TÉRREO',
-        '1º ANDAR',
-        '2º ANDAR',
         '3º ANDAR',
+        '2º ANDAR',
+        '1º ANDAR',
+        'TÉRREO',
+        'GARAGEM -1',
+        'GARAGEM -2',
         'ÁREA DE LAZER — COBERTURA',
         'ÁREA DE LAZER — EXTERNA',
       ]);
@@ -228,14 +228,15 @@ test.describe('structure and hierarchy', () => {
     await page.goto(`/admin/condominiums/${condo.id}`);
     await page.getByRole('tab', { name: 'Estrutura' }).click();
     const panel = page.getByTestId('structure-panel');
-    // Floors: 3º ANDAR up twice → becomes 1º ANDAR (it keeps its child).
+    // Floors (top of the screen first): 3º ANDAR down twice → becomes 1º ANDAR, next to
+    // TÉRREO (it keeps its child).
     await item(panel, '3º ANDAR').getByTestId('structure-grip').focus();
-    await page.keyboard.press('ArrowUp');
-    await item(panel, '2º ANDAR').getByTestId('structure-grip').focus();
-    await page.keyboard.press('ArrowUp');
-    // Garages: GARAGEM -2 down → becomes GARAGEM -1.
-    await item(panel, 'GARAGEM -2').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowDown');
+    await item(panel, '2º ANDAR').getByTestId('structure-grip').focus();
+    await page.keyboard.press('ArrowDown');
+    // Garages: GARAGEM -2 up → becomes GARAGEM -1.
+    await item(panel, 'GARAGEM -2').getByTestId('structure-grip').focus();
+    await page.keyboard.press('ArrowUp');
     // Leisure: EXTERNA up → first leisure area; numbers do not change.
     await item(panel, 'ÁREA DE LAZER — EXTERNA').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowUp');
@@ -245,12 +246,12 @@ test.describe('structure and hierarchy', () => {
     await expect
       .poll(() => cardLabels(panel))
       .toEqual([
-        'GARAGEM -2',
-        'GARAGEM -1',
-        'TÉRREO',
-        '1º ANDAR',
-        '2º ANDAR',
         '3º ANDAR',
+        '2º ANDAR',
+        '1º ANDAR',
+        'TÉRREO',
+        'GARAGEM -1',
+        'GARAGEM -2',
         'ÁREA DE LAZER — EXTERNA',
         'ÁREA DE LAZER — COBERTURA',
       ]);

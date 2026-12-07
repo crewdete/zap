@@ -284,8 +284,13 @@ configurable in `private.public_form_settings`):
 - **With a new environment.** "+ Ambiente" in the Estrutura tab can create the first QR Code
   together with the environment (`admin_create_environment(..., p_with_qr => true)`): both or
   neither.
-- The single "Gerar QR Code" dialog is unchanged; it now marks environments that already have
-  an active code (a second code for the same environment stays possible there, as before).
+- **One active QR Code per environment** (database: partial unique index
+  `qr_codes_one_active_per_environment`). The single "Gerar QR Code" dialog marks and disables
+  environments that already have an active code; any second active code — single creation,
+  batch, re-activation of an old code, concurrent requests — is refused by the database
+  (`23505`) with "Este ambiente já possui um QR Code ativo. O QR Code existente foi mantido sem
+  alterações." (the batch reports it as `existing`). Inactive codes are kept as history; once
+  the active code is deactivated a new one may be generated.
 
 ## 9. Open questions and deferred items
 

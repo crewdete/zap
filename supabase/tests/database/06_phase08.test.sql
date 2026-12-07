@@ -143,8 +143,12 @@ select is(pg_temp.stack('88880000-0000-4000-8000-00000000000a'),
   array['floor:3', 'floor:2', 'floor:1', 'ground', 'garage:-1', 'garage:-2', 'garage:-3',
         'leisure:ÁREA DE LAZER — COBERTURA', 'leisure:ÁREA DE LAZER — EXTERNA'],
   'refused saves leave the structure untouched');
+-- The vertical order is checked against the saved section layout by the deferred structure
+-- trigger (at commit); made immediate here so the refusal is visible to the test.
+set constraints condominium_levels_check immediate;
 select throws_ok($$update public.condominium_levels set position = 1 where id = current_setting('p8.g1')::uuid$$,
-  '23514', null, 'even server-side a garage row cannot take a position above TÉRREO');
+  '23514', null, 'even server-side a garage row cannot leave its section''s place (garages are below TÉRREO in this layout)');
+set constraints condominium_levels_check deferred;
 select throws_ok($$update public.condominium_levels set position = 1 where id = current_setting('p8.gr')::uuid$$,
   '23514', null, 'TÉRREO cannot be moved, even server-side');
 select throws_ok($$update public.condominium_levels set position = 9, sort_order = null where id = current_setting('p8.lc')::uuid$$,

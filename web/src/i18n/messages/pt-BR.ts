@@ -468,6 +468,8 @@ const ptBR = {
       clearSelection: 'Limpar seleção',
       selectedCount: '{count} selecionado(s)',
       hasActiveQr: 'já tem QR Code ativo',
+      alreadyActive:
+        'Este ambiente já possui um QR Code ativo. O QR Code existente foi mantido sem alterações.',
       inactiveEnvironment: 'ambiente desativado',
       batchGenerate: 'Gerar {count} QR Code(s)',
       batchNothing: 'Selecione ao menos um ambiente sem QR Code ativo.',

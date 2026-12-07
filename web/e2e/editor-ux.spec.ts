@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { loginAndWait, serviceClient, user } from './helpers';
+import { loginAndWait, restAs, serviceClient, user } from './helpers';
 import { accessToken, condominiumWithQr, rpcAs } from './phase05helpers';
 
 /**
@@ -112,7 +112,7 @@ async function save(page: Page, panel: Locator) {
 }
 
 test.describe('structure: sections around TÉRREO', () => {
-  test('drag whole sections above/below TÉRREO; numbers stay sequential; order persists after reload', async ({
+  test('top-to-bottom order of the building; sections move around TÉRREO; numbers follow the position; order persists', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 1500 });
@@ -120,96 +120,109 @@ test.describe('structure: sections around TÉRREO', () => {
     await loginAndWait(page, 'admin');
     const panel = await openStructure(page, condo.id);
     const editor = panel.getByTestId('structure-editor');
+    // A. Initial order = the real building, top of the screen first: floors above TÉRREO,
+    // TÉRREO, garages below it.
     const standard = [
-      'GARAGEM -2',
-      'GARAGEM -1',
-      'TÉRREO',
-      '1º ANDAR',
-      '2º ANDAR',
       '3º ANDAR',
+      '2º ANDAR',
+      '1º ANDAR',
+      'TÉRREO',
+      'GARAGEM -1',
+      'GARAGEM -2',
       'PISCINA',
     ];
     await expect.poll(() => cardLabels(editor)).toEqual(standard);
+    await expect.poll(() => blocks(editor)).toEqual(['floors', 'ground', 'garages', 'leisure']);
     await expect(section(editor, 'garages').getByTestId('section-count')).toHaveText('2');
     await expect(section(editor, 'floors').getByTestId('section-count')).toHaveText('3');
     const idsBefore = new Map(
       (await levelIds(editor)).map((x) => x.split('=') as [string, string]),
     );
+    // The screen order is the DOM order: the first card is at the top.
+    const tops = await editor
+      .locator('[data-testid="structure-item"]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
     // TÉRREO is fixed: no grip on its block or card, no remove.
     await expect(section(editor, 'ground').getByTestId('section-grip')).toHaveCount(0);
     await expect(item(editor, 'TÉRREO').getByTestId('structure-grip')).toHaveCount(0);
     await expect(item(editor, 'TÉRREO').getByTestId('structure-remove')).toHaveCount(0);
 
-    // Drag ANDARES above TÉRREO (and above GARAGENS): listed 3º, 2º, 1º; no number changes.
-    await dragSection(page, section(editor, 'floors'), section(editor, 'garages'), 'above');
-    await expect.poll(() => blocks(editor)).toEqual(['floors', 'garages', 'ground', 'leisure']);
-    expect(await cardLabels(editor)).toEqual([
-      '3º ANDAR',
-      '2º ANDAR',
-      '1º ANDAR',
-      'GARAGEM -2',
-      'GARAGEM -1',
-      'TÉRREO',
-      'PISCINA',
-    ]);
-    // Drag GARAGENS below TÉRREO (below the leisure areas): listed -1, -2.
-    await dragSection(page, section(editor, 'garages'), section(editor, 'leisure'), 'below');
-    await expect.poll(() => blocks(editor)).toEqual(['floors', 'ground', 'leisure', 'garages']);
-    // Leisure above everything, with the arrows.
-    await section(editor, 'leisure').getByTestId('section-up').click();
-    await section(editor, 'leisure').getByTestId('section-up').click();
-    await expect.poll(() => blocks(editor)).toEqual(['leisure', 'floors', 'ground', 'garages']);
-    await expect(section(editor, 'leisure').getByTestId('section-up')).toBeDisabled();
-    const moved = [
-      'PISCINA',
+    // C/D. Drag GARAGENS from below TÉRREO to the top of the building: the same cards, in the
+    // same top-to-bottom order, still garages, now numbered positively above the floors.
+    await dragSection(page, section(editor, 'garages'), section(editor, 'floors'), 'above');
+    await expect.poll(() => blocks(editor)).toEqual(['garages', 'floors', 'ground', 'leisure']);
+    const garagesAbove = [
+      'GARAGEM 5',
+      'GARAGEM 4',
       '3º ANDAR',
       '2º ANDAR',
       '1º ANDAR',
       'TÉRREO',
-      'GARAGEM -1',
-      'GARAGEM -2',
+      'PISCINA',
     ];
-    expect(await cardLabels(editor)).toEqual(moved);
-    // Moving sections never renumbered a level: every label still names the same level.
-    for (const [label, id] of (await levelIds(editor)).map((x) => x.split('=')))
-      expect(idsBefore.get(label!), label).toBe(id);
-    // A card still cannot leave its own section.
+    expect(await cardLabels(editor)).toEqual(garagesAbove);
+    const idsAbove = new Map((await levelIds(editor)).map((x) => x.split('=') as [string, string]));
+    expect(idsAbove.get('GARAGEM 5')).toBe(idsBefore.get('GARAGEM -1'));
+    expect(idsAbove.get('GARAGEM 4')).toBe(idsBefore.get('GARAGEM -2'));
+    expect(idsAbove.get('1º ANDAR')).toBe(idsBefore.get('1º ANDAR'));
+    // E. A card never leaves its own section (category): 1º ANDAR cannot go below TÉRREO.
     await item(editor, '1º ANDAR').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowDown');
     await expect(editor.getByTestId('structure-problem')).toHaveText(OWN_SECTION);
+    await expect.poll(() => cardLabels(editor)).toEqual(garagesAbove);
 
+    // B. Save, close and reopen: exactly the same top-to-bottom order.
     await save(page, panel);
     expect((await version(condo.id)).structure_layout).toEqual([
-      'leisure',
+      'garage',
       'floor',
       'ground',
-      'garage',
+      'leisure',
     ]);
-    await page.reload();
-    await expect.poll(() => cardLabels(panel.getByTestId('structure-editor'))).toEqual(moved);
+    const { data: moved } = await svc()
+      .from('condominium_level_labels')
+      .select('id, kind, number')
+      .in('id', [idsBefore.get('GARAGEM -1')!, idsBefore.get('GARAGEM -2')!]);
+    expect(moved!.map((l) => `${l.kind}:${l.number}`).sort()).toEqual(['garage:4', 'garage:5']);
+    await page.goto('/admin');
+    const reopened = await openStructure(page, condo.id);
+    await expect
+      .poll(() => cardLabels(reopened.getByTestId('structure-editor')))
+      .toEqual(garagesAbove);
 
-    // Repeated reorders: numbers stay 1..n / -1..-n without gaps or duplicates; persisted.
-    const ed = panel.getByTestId('structure-editor');
+    // Back below TÉRREO with the keyboard: negative again, same levels.
+    const ed = reopened.getByTestId('structure-editor');
+    await section(ed, 'garages').getByTestId('section-grip').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => blocks(ed)).toEqual(['floors', 'ground', 'garages', 'leisure']);
+    expect(await cardLabels(ed)).toEqual(standard);
+    for (const [label, id] of (await levelIds(ed)).map((x) => x.split('=')))
+      expect(idsBefore.get(label!), label).toBe(id);
+    // Leisure above everything, with the arrows; never numbered.
+    await section(ed, 'leisure').getByTestId('section-up').click();
+    await section(ed, 'leisure').getByTestId('section-up').click();
+    await section(ed, 'leisure').getByTestId('section-up').click();
+    await expect.poll(() => blocks(ed)).toEqual(['leisure', 'floors', 'ground', 'garages']);
+    await expect(section(ed, 'leisure').getByTestId('section-up')).toBeDisabled();
+    // Reorders inside sections renumber them without gaps.
     await item(ed, '3º ANDAR').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowDown'); // 3º ↔ 2º
     await item(ed, 'GARAGEM -2').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowUp'); // -2 ↔ -1
-    await section(ed, 'floors').getByTestId('section-grip').focus();
-    await page.keyboard.press('ArrowDown'); // floors below TÉRREO
-    await page.keyboard.press('ArrowDown');
-    await expect.poll(() => blocks(ed)).toEqual(['leisure', 'ground', 'garages', 'floors']);
     const labels = await cardLabels(ed);
     expect(labels).toEqual([
       'PISCINA',
+      '3º ANDAR',
+      '2º ANDAR',
+      '1º ANDAR',
       'TÉRREO',
       'GARAGEM -1',
       'GARAGEM -2',
-      '1º ANDAR',
-      '2º ANDAR',
-      '3º ANDAR',
     ]);
-    await save(page, panel);
+    await save(page, reopened);
     await page.reload();
     await expect.poll(() => cardLabels(panel.getByTestId('structure-editor'))).toEqual(labels);
     const { data: db } = await svc()
@@ -343,10 +356,10 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
       dialog.locator('[data-place="TÉRREO → Hall de entrada"] input[type="checkbox"]'),
     ).toBeDisabled();
     await expect(dialog.locator('fieldset legend')).toHaveText([
-      'GARAGEM -1',
-      'TÉRREO',
-      '1º ANDAR',
       '2º ANDAR',
+      '1º ANDAR',
+      'TÉRREO',
+      'GARAGEM -1',
     ]);
     await dialog.getByTestId('qr-batch-select-all').click();
     await expect(dialog.getByTestId('qr-batch-count')).toHaveText('4 selecionado(s)');
@@ -395,10 +408,10 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     const groups = page.getByTestId('qr-group');
     await expect(groups).toHaveCount(4);
     await expect(groups.getByTestId('qr-group-toggle')).toContainText([
-      'GARAGEM -1',
-      'TÉRREO',
-      '1º ANDAR',
       '2º ANDAR',
+      '1º ANDAR',
+      'TÉRREO',
+      'GARAGEM -1',
     ]);
     await expect(page.locator('[data-group="1º ANDAR"]').getByTestId('qr-group-count')).toHaveText(
       '1 QR Code(s)',
@@ -434,5 +447,118 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     await expect(dialog.getByTestId('qr-batch-count')).toHaveText('1 selecionado(s)');
     await expect(dialog.locator('[data-place="2º ANDAR → Depósito"] input')).toBeChecked();
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  });
+});
+
+test.describe('one active QR Code per environment', () => {
+  test('single creation, creation with the environment, batch and concurrent requests never duplicate; re-activation refused with a clear message', async ({
+    page,
+  }) => {
+    const { condo, envId, token: existingToken } = await condominiumWithQr('UX Unico');
+    const admin = await accessToken(user('admin').email);
+    const { data: existing } = await svc()
+      .from('qr_codes')
+      .select('id')
+      .eq('public_token', existingToken)
+      .single();
+    const activeOf = async (environmentId: string) =>
+      (
+        await svc()
+          .from('qr_codes')
+          .select('id, public_token')
+          .eq('environment_id', environmentId)
+          .eq('is_active', true)
+      ).data!;
+    const insertQr = (environmentId: string) =>
+      restAs(admin, 'qr_codes', {
+        method: 'POST',
+        body: JSON.stringify({ environment_id: environmentId, label: 'Extra' }),
+      });
+
+    // Individual creation (the API the "Gerar QR Code" dialog uses): refused by the database,
+    // the existing code is kept unchanged.
+    expect((await insertQr(envId)).status).toBe(409);
+    expect(await activeOf(envId)).toEqual([{ id: existing!.id, public_token: existingToken }]);
+
+    // Creation together with a new environment, then concurrent attempts for it: a batch and
+    // several single creations at the same time. Only the first code stays the active one.
+    const { data: ground } = await svc()
+      .from('condominium_levels')
+      .select('id')
+      .eq('condominium_id', condo.id)
+      .eq('kind', 'ground')
+      .single();
+    const created = await rpcAs(admin, 'admin_create_environment', {
+      p_level_id: ground!.id,
+      p_name: 'Sala',
+      p_with_qr: true,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    const salaId = created.body!.environment_id as string;
+    const salaQr = created.body!.qr_code_id as string;
+    const [a, b, c, batch] = await Promise.all([
+      insertQr(salaId),
+      insertQr(salaId),
+      insertQr(salaId),
+      rpcAs(admin, 'admin_generate_qr_codes', { p_environment_ids: [salaId] }),
+    ]);
+    expect([a.status, b.status, c.status]).toEqual([409, 409, 409]);
+    expect((batch.body as unknown as { status: string }[])[0]!.status).toBe('existing');
+    expect((await activeOf(salaId)).map((q) => q.id)).toEqual([salaQr]);
+
+    // A new environment without a code: concurrent single creations + batch → exactly one.
+    const bare = await rpcAs(admin, 'admin_create_environment', {
+      p_level_id: ground!.id,
+      p_name: 'Copa',
+    });
+    const copaId = bare.body!.environment_id as string;
+    const race = await Promise.all([
+      insertQr(copaId),
+      insertQr(copaId),
+      rpcAs(admin, 'admin_generate_qr_codes', { p_environment_ids: [copaId] }),
+      rpcAs(admin, 'admin_generate_qr_codes', { p_environment_ids: [copaId] }),
+    ]);
+    const singles = race.slice(0, 2).map((r) => (r as Response).status);
+    const batches = race
+      .slice(2)
+      .map((r) => ((r as { body: unknown }).body as { status: string }[])[0]!.status);
+    const wins =
+      singles.filter((st) => st === 201).length + batches.filter((st) => st === 'created').length;
+    expect(wins).toBe(1);
+    expect(singles.every((st) => st === 201 || st === 409)).toBe(true);
+    expect(batches.every((st) => st === 'created' || st === 'existing')).toBe(true);
+    expect(await activeOf(copaId)).toHaveLength(1);
+
+    // UI: the environment that already has an active code cannot be chosen again.
+    await loginAndWait(page, 'admin');
+    await page.goto(`/admin/condominiums/${condo.id}`);
+    await page.getByRole('tab', { name: 'QR Codes' }).click();
+    await page.getByRole('button', { name: 'Gerar QR Code' }).click();
+    const create = page.getByTestId('create-qr-dialog');
+    await expect(create.locator('option', { hasText: 'Hall de entrada' })).toBeDisabled();
+    await create.getByRole('button', { name: 'Cancelar' }).click();
+
+    // Re-activating an old code while another one is active: refused with a clear message;
+    // both codes stay as they were (the inactive one is kept as history).
+    await svc()
+      .from('qr_codes')
+      .update({ is_active: false, deactivated_at: new Date().toISOString() })
+      .eq('id', existing!.id);
+    const replacement = await insertQr(envId);
+    expect(replacement.status).toBe(201);
+    const [{ id: newId }] = (await replacement.json()) as { id: string }[];
+    await page.goto(`/admin/qr-codes/${existing!.id}`);
+    await page.getByRole('button', { name: 'Ativar' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Ativar' }).click();
+    await expect(page.getByRole('dialog')).toContainText(
+      'Este ambiente já possui um QR Code ativo. O QR Code existente foi mantido sem alterações.',
+    );
+    expect((await activeOf(envId)).map((q) => q.id)).toEqual([newId]);
+    const { data: old } = await svc()
+      .from('qr_codes')
+      .select('is_active, public_token')
+      .eq('id', existing!.id)
+      .single();
+    expect(old).toEqual({ is_active: false, public_token: existingToken });
   });
 });

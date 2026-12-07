@@ -199,8 +199,9 @@ async function mouseDrag(page: Page, from: Locator, target: Locator, where: 'abo
 }
 
 // --------------------------------------------------------------------------- structure editor
-// Phase 08 model: garages GARAGEM -N … -1 (always below TÉRREO), the fixed TÉRREO, floors 1º …
-// (always above), then independent leisure areas. Cards move only inside their own section.
+// Top of the screen first: floors … 1º above TÉRREO, the fixed TÉRREO, garages GARAGEM -1 …
+// below it (default layout), then independent leisure areas. Cards move only inside their own
+// section; numbers follow the actual position.
 const keys = (scope: Page | Locator) =>
   cards(scope).evaluateAll((els) => els.map((e) => e.getAttribute('data-key')));
 
@@ -232,13 +233,14 @@ test.describe('building structure editor', () => {
     await editor.getByTestId('add-garage').click();
     await editor.getByTestId('add-garage').click();
     await editor.getByTestId('add-leisure').click();
+    // Top of the screen first: floors above TÉRREO, garages below it.
     const initial = [
-      'GARAGEM -2',
-      'GARAGEM -1',
-      'TÉRREO',
-      '1º ANDAR',
-      '2º ANDAR',
       '3º ANDAR',
+      '2º ANDAR',
+      '1º ANDAR',
+      'TÉRREO',
+      'GARAGEM -1',
+      'GARAGEM -2',
       'ÁREA DE LAZER',
     ];
     expect(await cardLabels(editor)).toEqual(initial);
@@ -246,7 +248,7 @@ test.describe('building structure editor', () => {
     const labelsNow = initial.map((l) => (l === 'ÁREA DE LAZER' ? 'PISCINA' : l));
 
     // A garage dragged past TÉRREO into the floors: invalid while dragging, refused on drop.
-    let d = await mouseDrag(page, card(editor, 'GARAGEM -1'), card(editor, '1º ANDAR'), 'below');
+    let d = await mouseDrag(page, card(editor, 'GARAGEM -1'), card(editor, '1º ANDAR'), 'above');
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await expect(editor.getByTestId('structure-problem')).toHaveText(
       'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
@@ -258,7 +260,7 @@ test.describe('building structure editor', () => {
     expect(await cardLabels(editor)).toEqual(labelsNow);
 
     // A floor dragged past TÉRREO into the garages: refused.
-    d = await mouseDrag(page, card(editor, '1º ANDAR'), card(editor, 'GARAGEM -1'), 'above');
+    d = await mouseDrag(page, card(editor, '1º ANDAR'), card(editor, 'GARAGEM -1'), 'below');
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await d.drop();
     await expect(editor.getByTestId('structure-problem')).toHaveText(
@@ -274,22 +276,22 @@ test.describe('building structure editor', () => {
       'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
 
-    // Valid: the top floor dragged to the bottom of the floors becomes 1º ANDAR.
+    // Valid: the floor next to TÉRREO dragged to the top of the floors becomes 3º ANDAR.
     const before = await keys(editor);
-    const topFloorKey = before[5];
-    d = await mouseDrag(page, card(editor, '3º ANDAR'), card(editor, '1º ANDAR'), 'above');
+    const firstFloorKey = before[2];
+    d = await mouseDrag(page, card(editor, '1º ANDAR'), card(editor, '3º ANDAR'), 'above');
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'true');
     await d.drop();
     expect(await cardLabels(editor)).toEqual(labelsNow);
-    expect((await keys(editor))[3]).toBe(topFloorKey);
+    expect((await keys(editor))[0]).toBe(firstFloorKey);
 
-    // Valid: GARAGEM -2 dragged below GARAGEM -1 becomes GARAGEM -1 (numbers follow position).
-    const deepestKey = (await keys(editor))[0];
-    d = await mouseDrag(page, card(editor, 'GARAGEM -2'), card(editor, 'GARAGEM -1'), 'below');
+    // Valid: GARAGEM -2 dragged above GARAGEM -1 becomes GARAGEM -1 (numbers follow position).
+    const deepestKey = (await keys(editor))[5];
+    d = await mouseDrag(page, card(editor, 'GARAGEM -2'), card(editor, 'GARAGEM -1'), 'above');
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'true');
     await d.drop();
     expect(await cardLabels(editor)).toEqual(labelsNow);
-    expect((await keys(editor))[1]).toBe(deepestKey);
+    expect((await keys(editor))[4]).toBe(deepestKey);
 
     // Going back to edit the basic information keeps the structure.
     const draftKeys = await keys(editor);
@@ -360,7 +362,7 @@ test.describe('building structure editor', () => {
     await panel.getByTestId('add-garage').click();
     await panel.getByTestId('add-leisure').click();
     await expect(page.getByTestId('structure-savebar')).toBeVisible();
-    const order = ['GARAGEM -1', 'TÉRREO', '1º ANDAR', '2º ANDAR', 'ÁREA DE LAZER'];
+    const order = ['2º ANDAR', '1º ANDAR', 'TÉRREO', 'GARAGEM -1', 'ÁREA DE LAZER'];
     expect(await cardLabels(panel)).toEqual(order);
     // New levels have no children yet: child actions wait for the save.
     await expect(panel.getByTestId('structure-children-locked')).toBeVisible();
@@ -371,21 +373,21 @@ test.describe('building structure editor', () => {
     await expect(panel.getByTestId('structure-problem')).toHaveText(
       'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
-    // ↓ on GARAGEM -1 would cross TÉRREO → refused.
+    // ↑ on GARAGEM -1 would cross TÉRREO → refused.
     await card(panel, 'GARAGEM -1').getByTestId('structure-grip').focus();
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
     await expect(panel.getByTestId('structure-problem')).toHaveText(
       'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
     expect(await cardLabels(panel)).toEqual(order);
     // Arrow buttons stop at the section bounds.
-    await expect(panel.getByRole('button', { name: 'Mover GARAGEM -1 para baixo' })).toBeDisabled();
-    await expect(panel.getByRole('button', { name: 'Mover 1º ANDAR para cima' })).toBeDisabled();
-    // ↑ on 2º ANDAR swaps the floors (numbers follow the position).
+    await expect(panel.getByRole('button', { name: 'Mover GARAGEM -1 para cima' })).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Mover 1º ANDAR para baixo' })).toBeDisabled();
+    // ↓ on 2º ANDAR swaps the floors (numbers follow the position).
     const k = await keys(panel);
     await card(panel, '2º ANDAR').getByTestId('structure-grip').focus();
-    await page.keyboard.press('ArrowUp');
-    expect(await keys(panel)).toEqual([k[0], k[1], k[3], k[2], k[4]]);
+    await page.keyboard.press('ArrowDown');
+    expect(await keys(panel)).toEqual([k[1], k[0], k[2], k[3], k[4]]);
     expect(await cardLabels(panel)).toEqual(order);
 
     // The unsaved draft survives switching tabs.
@@ -445,7 +447,8 @@ test.describe('building structure editor', () => {
     expect((await call([...ids, { id: null, kind: 'ground' }])).status).toBe(400);
     expect((await call([...vertical, { id: null, kind: 'floor' }, ...leisure])).status).toBe(400);
     expect((await call([{ id: null, kind: 'garage' }, ...ids])).status).toBe(400);
-    // The existing garage moved above TÉRREO (by id) is refused.
+    // The existing garage moved above TÉRREO (by id) contradicts the saved section layout
+    // (garages below TÉRREO) and is refused; moving sections goes through the layout save.
     const g = vertical.find((l) => l.kind === 'garage')!;
     const floors = vertical.filter((l) => l.kind === 'floor');
     const ground = vertical.find((l) => l.kind === 'ground')!;
@@ -517,9 +520,9 @@ test.describe('building structure editor', () => {
     await panel.getByTestId('leisure-name').nth(0).fill('COBERTURA');
     await panel.getByTestId('leisure-name').nth(1).fill('EXTERNA');
     expect(await cardLabels(panel)).toEqual([
-      'GARAGEM -1',
-      'TÉRREO',
       '1º ANDAR',
+      'TÉRREO',
+      'GARAGEM -1',
       'COBERTURA',
       'EXTERNA',
     ]);
@@ -546,9 +549,9 @@ test.describe('building structure editor', () => {
     await expect(panel.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'true');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect(await cardLabels(panel)).toEqual([
-      'GARAGEM -1',
-      'TÉRREO',
       '1º ANDAR',
+      'TÉRREO',
+      'GARAGEM -1',
       'EXTERNA',
       'COBERTURA',
     ]);

@@ -121,7 +121,7 @@ Column grant for `authenticated` excludes `id`, `email`, `created_*`; UPDATE on
 | `address` | text null | ≤ 500 chars. Structured address fields are OPEN. |
 | `is_active` | boolean not null default true | |
 | `archived_at` | timestamptz null | Check: `is_active = (archived_at is null)`. |
-| `structure_layout` | level_kind[] not null default `{garage,ground,floor,leisure}` | `20261213100000`: display order of the structure sections (permutation, check `condominiums_structure_layout_rule`). Written only by `admin_save_condominium_layout` / `admin_create_condominium` (same guard trigger as `structure_version`). Never affects numbering. |
+| `structure_layout` | level_kind[] not null default `{floor,ground,garage,leisure}` | `20261213100000`: top-to-bottom order of the structure sections (permutation, check `condominiums_structure_layout_rule`). Written only by `admin_save_condominium_layout` / `admin_create_condominium` (same guard trigger as `structure_version`). Level positions must follow it (checked at commit). |
 | `structure_version` | bigint not null default 1 | Phase 08: optimistic-concurrency token of the building structure. Changes only inside the structure save (guard trigger checks GUC `zpc.structure_save`). |
 | `created_at`, `updated_at`, `created_by` | | |
 
@@ -500,8 +500,18 @@ Non-destructive: ids, foreign keys, QR tokens, audit rows and submission snapsho
 
 ## 25. Editor reorganisation — **Implemented** (`20261213100000_structure_layout_and_qr_batch.sql`)
 
-Additive; no row deleted, no token regenerated; existing condominiums get the standard layout.
+Additive; no row deleted or updated, no token regenerated; existing condominiums get the
+standard layout (floors, TÉRREO, garages, leisure), which their levels already match.
 - `condominiums.structure_layout` (see § 2) and `private.parse_structure_layout(text[])`.
+- `condominium_levels.position` is the signed place relative to TÉRREO whatever the category:
+  `condominium_levels_side_rule` dropped; `private.check_condominium_structure` (replaced)
+  requires each category to be one contiguous block in the layout's order;
+  `private.write_condominium_structure` (replaced) no longer checks sides per category; the view
+  `condominium_level_labels` (replaced) numbers floors and garages by position (1..n above,
+  -1..-n below).
+- `qr_codes_one_active_per_environment`: partial unique index `(environment_id) where
+  is_active` — at most one active QR Code per environment (the migration stops and reports if
+  any environment already had two).
 - `private.condominiums_guard_structure_version` (replaced): also guards `structure_layout`.
 - `public.admin_save_condominium_layout(condominium, levels, layout, expected_version) → bigint`
   (security definer, ADM only, `ZP409` on a stale version; same level payload as
@@ -512,4 +522,4 @@ Additive; no row deleted, no token regenerated; existing condominiums get the st
   `{environment_id, qr_code_id}` (security invoker; one transaction).
 - `public.admin_generate_qr_codes(environment_ids uuid[], label) → table(environment_id, status,
   qr_code_id, error_code)` (security invoker; ≤ 300 ids; `created` / `existing` / `failed`).
-- Tests: `supabase/tests/database/10_structure_layout.test.sql` (39 assertions).
+- Tests: `supabase/tests/database/10_structure_layout.test.sql`.

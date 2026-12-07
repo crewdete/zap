@@ -4,18 +4,21 @@ import type { MessageKey } from '../i18n/translate';
  * Condominium building structure (docs/CONDOMINIUM_MANAGEMENT.md § 2). Mirrors the rules of
  * migrations 20261209100000 and 20261213100000 (the database is authoritative and re-checks
  * everything):
- *   - exactly one TÉRREO, never moved, duplicated or removed;
- *   - floors are numbered 1º, 2º, … and garages GARAGEM -1, -2, … counted OUTWARD from TÉRREO
- *     (the reference point), gap-free and without duplicates;
+ *   - exactly one TÉRREO, never moved, duplicated or removed; it is level 0, the reference;
+ *   - everything is shown in the building's real vertical order, TOP OF THE SCREEN FIRST:
+ *     what is above TÉRREO, then TÉRREO, then what is below it (default: floors, TÉRREO,
+ *     garages, then the leisure areas);
+ *   - floors and garages are numbered by their ACTUAL position: positive (1, 2, …) counted
+ *     upward from TÉRREO, negative (-1, -2, …) counted downward, gap-free and without
+ *     duplicates. The category never changes; only the number follows the position, so a
+ *     garage section moved above TÉRREO is still garages, numbered 1, 2, …;
  *   - leisure areas are independent levels with their own name and order; they never take a
- *     number and reordering them never changes floor or garage numbers.
+ *     number and never change floor or garage numbers.
  *
  * The editor shows four sections whose order (`layout`) the administrator chooses freely by
- * dragging whole sections, above or below TÉRREO. Each section keeps its cards in DISPLAY
- * order (top of the screen first): a numbered section placed before TÉRREO lists its cards
- * inward (… 2º, 1º | GARAGEM -2, -1), one placed after TÉRREO lists them outward (1º, 2º … |
- * GARAGEM -1, -2 …). Moving a whole section across TÉRREO therefore never renumbers anything;
- * reordering cards inside a section renumbers them. A card never leaves its own section.
+ * dragging whole sections, above or below TÉRREO. Every list is in DISPLAY order (top of the
+ * screen first) and is rendered as is: nothing is reversed when loading, moving, saving or
+ * rendering. A card never leaves its own section (its category).
  */
 
 export type LevelKind = 'ground' | 'floor' | 'garage' | 'leisure';
@@ -45,7 +48,7 @@ export interface Structure {
 }
 
 export const SECTIONS: readonly Section[] = ['garages', 'floors', 'leisure'];
-export const DEFAULT_LAYOUT: readonly SectionId[] = ['garages', 'ground', 'floors', 'leisure'];
+export const DEFAULT_LAYOUT: readonly SectionId[] = ['floors', 'ground', 'garages', 'leisure'];
 export const SECTION_KIND: Record<SectionId, LevelKind> = {
   garages: 'garage',
   ground: 'ground',
@@ -95,12 +98,32 @@ export function beforeGround(layout: readonly SectionId[], section: SectionId): 
   return layout.indexOf(section) < layout.indexOf('ground');
 }
 
+/** Floors and garages of the blocks `ids`, in display order (top of the screen first). */
+function numberedCards(structure: Structure, ids: readonly SectionId[]): StructureLevel[] {
+  return ids.flatMap((id) => (id === 'floors' || id === 'garages' ? structure[id] : []));
+}
+
+/**
+ * Signed number of every floor and garage by its actual place on the screen: the cards above
+ * TÉRREO are 1, 2, … counted upward from it, the cards below are -1, -2, … counted downward.
+ */
+export function verticalNumbers(structure: Structure): Map<string, number> {
+  const g = structure.layout.indexOf('ground');
+  const numbers = new Map<string, number>();
+  numberedCards(structure, structure.layout.slice(0, g))
+    .reverse()
+    .forEach((l, i) => numbers.set(l.key, i + 1));
+  numberedCards(structure, structure.layout.slice(g + 1)).forEach((l, i) =>
+    numbers.set(l.key, -(i + 1)),
+  );
+  return numbers;
+}
+
 /** Number of the card at display index `i` of a section (null for leisure areas). */
 export function sectionNumber(structure: Structure, section: Section, i: number): number | null {
   if (section === 'leisure') return null;
-  const n = structure[section].length;
-  const distance = beforeGround(structure.layout, section) ? n - i : i + 1;
-  return section === 'floors' ? distance : -distance;
+  const card = structure[section][i];
+  return card ? (verticalNumbers(structure).get(card.key) ?? null) : null;
 }
 
 export type StructureProblem =
@@ -164,27 +187,20 @@ export function moveInSection(
 
 /**
  * The structure with a whole section moved to block index `to` of the layout (TÉRREO itself
- * never moves; the other sections may go above or below it). A numbered section that crosses
- * TÉRREO is mirrored so that every level keeps its number. Out-of-range targets are refused.
+ * never moves; the other sections may go above or below it). The section keeps its cards in
+ * the same top-to-bottom order; numbers follow the new position. Out-of-range targets are
+ * refused.
  */
 export function moveSection(structure: Structure, section: Section, to: number): Structure | null {
   const from = structure.layout.indexOf(section);
   if (from < 0 || to < 0 || to >= structure.layout.length) return null;
-  const layout = moveItem(structure.layout, from, to);
-  const next: Structure = { ...structure, layout };
-  for (const s of ['garages', 'floors'] as const) {
-    if (beforeGround(structure.layout, s) !== beforeGround(layout, s)) {
-      next[s] = [...structure[s]].reverse();
-    }
-  }
-  return next;
+  return { ...structure, layout: moveItem(structure.layout, from, to) };
 }
 
 /**
- * Adds a card where it is always valid:
- *  - garage: the new deepest garage (GARAGEM -N-1), existing numbers unchanged;
- *  - floor: the new top floor, existing numbers unchanged;
- *  - leisure area: last, with a default name the administrator can change.
+ * Adds a card at the far end of its section, away from TÉRREO (on top of a section above
+ * TÉRREO, at the bottom of a section below it); a leisure area goes last, with a default name
+ * the administrator can change.
  */
 export function addLevel(
   structure: Structure,
@@ -228,17 +244,14 @@ export function levelCounts(structure: Structure) {
 }
 
 /**
- * Levels payload for admin_save_condominium_layout / admin_create_condominium, in the numbering
- * model whatever the layout: top floor … 1º, TÉRREO, GARAGEM -1 … -N, then the leisure areas in
- * their order (their array position only sets the leisure order).
+ * Levels payload for admin_save_condominium_layout / admin_create_condominium: the floors,
+ * garages and TÉRREO exactly as shown, TOP TO BOTTOM (the database gives each its signed
+ * position from that order), then the leisure areas in their order.
  */
 export function structurePayload(structure: Structure) {
-  // Farthest from TÉRREO first for floors (top floor … 1º), nearest first for garages (-1 … -N).
-  const outward = (section: 'floors' | 'garages') =>
-    beforeGround(structure.layout, section)
-      ? [...structure[section]].reverse()
-      : [...structure[section]];
-  const vertical = [...outward('floors').reverse(), structure.ground, ...outward('garages')];
+  const vertical = structure.layout.flatMap((id) =>
+    id === 'ground' ? [structure.ground] : numberedCards(structure, [id]),
+  );
   return [
     ...vertical.map((l) => ({ id: l.id, kind: l.kind })),
     ...structure.leisure.map((l) => ({ id: l.id, kind: l.kind, name: l.name.trim() })),
@@ -281,19 +294,20 @@ export function fromRows(
     name: r.name ?? '',
   });
   const ground = rows.find((r) => r.kind === 'ground');
-  const by = (kind: LevelKind, key: 'position' | 'sort_order') =>
+  // Top of the screen first: highest position first; leisure areas in their own order.
+  const topDown = (kind: LevelKind) =>
     rows
       .filter((r) => r.kind === kind)
-      .sort((a, b) => (a[key] ?? 0) - (b[key] ?? 0))
+      .sort((a, b) => (b.position ?? 0) - (a.position ?? 0))
       .map(card);
-  // Sorted by position: garages -N … -1 (inward), floors 1º … nº (outward).
-  const garages = by('garage', 'position');
-  const floors = by('floor', 'position');
   return {
     ground: ground ? card(ground) : initialStructure().ground,
-    garages: beforeGround(layout, 'garages') ? garages : garages.reverse(),
-    floors: beforeGround(layout, 'floors') ? floors.reverse() : floors,
-    leisure: by('leisure', 'sort_order'),
+    garages: topDown('garage'),
+    floors: topDown('floor'),
+    leisure: rows
+      .filter((r) => r.kind === 'leisure')
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      .map(card),
     layout,
   };
 }
@@ -307,20 +321,6 @@ export function levelDisplayRank(
   layoutKinds?: readonly string[] | null,
 ): number {
   const layout = parseLayout(layoutKinds);
-  const section = KIND_SECTION[l.kind];
-  const before = beforeGround(layout, section);
-  const p = l.position ?? 0;
-  const within =
-    l.kind === 'leisure'
-      ? (l.sort_order ?? 0)
-      : l.kind === 'floor'
-        ? before
-          ? -p
-          : p
-        : l.kind === 'garage'
-          ? before
-            ? p
-            : -p
-          : 0;
-  return layout.indexOf(section) * 1_000_000 + within;
+  const within = l.kind === 'leisure' ? (l.sort_order ?? 0) : -(l.position ?? 0);
+  return layout.indexOf(KIND_SECTION[l.kind]) * 1_000_000 + within;
 }

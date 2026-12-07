@@ -349,7 +349,9 @@ function CreateQrDialog({
       .select('id')
       .single<{ id: string }>();
     setBusy(false);
-    if (e) setError(dbErrorKey(e));
+    // 23505: the environment already has an active QR Code (one per environment, enforced by
+    // the database); the existing code is left unchanged.
+    if (e) setError(e.code === '23505' ? 'admin.qr.alreadyActive' : dbErrorKey(e));
     else navigate(`/admin/qr-codes/${row.id}`, { state: { created: true } });
   };
 
@@ -412,7 +414,7 @@ function CreateQrDialog({
             >
               <option value="">{t('admin.common.select')}</option>
               {envs.map((e) => (
-                <option key={e.id} value={e.id}>
+                <option key={e.id} value={e.id} disabled={e.hasActiveQr}>
                   {e.hasActiveQr
                     ? `${locationLabel(t, e.level, e.name)} (${t('admin.qr.hasActiveQr')})`
                     : locationLabel(t, e.level, e.name)}

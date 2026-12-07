@@ -259,11 +259,12 @@ test.describe('environments', () => {
       .select('name')
       .eq('condominium_id', condo.id)
       .order('sort_order');
+    // Display order, top to bottom: 1º ANDAR, TÉRREO, GARAGEM -1.
     expect(ordered!.map((e) => e.name)).toEqual([
-      'Garagem G1',
+      'Salão de festas',
       'Academia',
       'Salão de festas',
-      'Salão de festas',
+      'Garagem G1',
     ]);
 
     // Deactivate one environment (kept, marked inactive), then the same name can be reused.

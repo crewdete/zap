@@ -6,8 +6,10 @@
 > - **Phase 08:** structure corrected (garages always below TÉRREO, independent leisure areas,
 >   optimistic concurrency) and the **structural level → environment** hierarchy made strict
 >   (every environment has exactly one parent level; no "Todo o condomínio").
+>   (The Phase 08 "garages always below" rule was replaced by the editor correction below.)
 > - **Editor reorganisation (`20261213100000`):** whole sections can be dragged above or below
->   the fixed TÉRREO (stored as `condominiums.structure_layout`, display only); environments are
+>   the fixed TÉRREO (stored as `condominiums.structure_layout`); the structure is shown top to
+>   bottom like the real building and numbers follow the actual position; environments are
 >   managed inside the Estrutura tab (the separate Ambientes tab was removed, no record lost),
 >   created from their parent level with an optional first QR Code (one transaction).
 >
@@ -65,27 +67,29 @@ Environments are the places where QR Codes are installed.
     Code in the same transaction: both or neither. The new environment appears under its parent
     immediately (the panel reloads its data; no page refresh).
 
-**Sections.** Four compact blocks: GARAGENS, TÉRREO, ANDARES, ÁREAS DE LAZER. The standard order
-(also for every existing condominium) is:
+**Sections.** Four compact blocks, shown **top of the screen first, exactly like the building**:
+what is above TÉRREO, then TÉRREO, then what is below it. The standard order (also for every
+existing condominium) is:
 
 ```
-GARAGENS          GARAGEM -2, GARAGEM -1
+ANDARES           …, 2º ANDAR, 1º ANDAR
 TÉRREO            TÉRREO (fixed)
-ANDARES           1º ANDAR, 2º ANDAR, …
+GARAGENS          GARAGEM -1, GARAGEM -2, …
 ÁREAS DE LAZER    each with its own name and order
 ```
 
 - **Whole sections move freely**, above or below TÉRREO, by the grip in the section header
   (mouse, pen or touch), its ↑/↓ buttons, or ↑/↓ on the focused header grip. TÉRREO itself never
   moves. The order is saved in `condominiums.structure_layout` and survives reloads.
-- **Numbering is counted outward from TÉRREO** and does not depend on the side a section is
-  shown on: floors 1º, 2º, … and garages GARAGEM -1, -2, … (garages are never positive, as in
-  the existing data model). A numbered section shown **above** TÉRREO lists its cards towards
-  TÉRREO (… 2º ANDAR, 1º ANDAR | GARAGEM -2, GARAGEM -1); shown **below**, away from it
-  (1º ANDAR, 2º ANDAR … | GARAGEM -1, GARAGEM -2 …). Moving a whole section therefore never
-  renumbers a level.
+- **Numbers follow the actual position** relative to TÉRREO (level 0): every floor or garage
+  above it is 1, 2, … counted upward, every one below it is -1, -2, … counted downward,
+  gap-free, for both categories. **The category never changes**: a garage section moved above
+  TÉRREO is still garages, numbered GARAGEM 1, 2, …; moved back below it is GARAGEM -1, -2, ….
+  Moving a section keeps its cards in the same top-to-bottom order and renumbers by position.
+- Nothing is reversed anywhere: the order on screen is the saved order (layout + positions),
+  on first load, after a move, and after saving and reopening.
 - Each header has its **Adicionar garagem / andar / área de lazer** button and a count:
-  - garage / floor: the new level farthest from TÉRREO (existing numbers unchanged);
+  - garage / floor: the new level at the far end of its section, away from TÉRREO;
   - leisure area: added last, default name ÁREA DE LAZER (editable, ≤ 60 characters).
 - **Cards move inside their own section**: drag the card grip, the ↑/↓ buttons, or ↑/↓ on the
   focused grip; numbers follow the new order (gap-free, no duplicates). A card dragged out of its
@@ -96,9 +100,8 @@ ANDARES           1º ANDAR, 2º ANDAR, …
 | Rule | Detail |
 |---|---|
 | TÉRREO (BR-67) | Exactly one, created with the condominium. Never moved, duplicated or removed. `position = 0`. |
-| Garages (BR-87) | `position < 0`, numbered GARAGEM -1, -2, -3… outward from TÉRREO, gap-free. A positive garage is impossible (check constraint). The section may be **shown** above or below TÉRREO (BR-95). |
-| Floors (BR-68) | `position > 0`, numbered 1º, 2º… outward from TÉRREO, gap-free. The section may be shown above or below TÉRREO (BR-95). |
-| Section layout (BR-95) | `condominiums.structure_layout`: permutation of garage, ground, floor, leisure (check constraint), written only by the structure RPCs (guard trigger), saved with the same `structure_version`. Display only: never changes a number. |
+| Floors and garages (BR-68, BR-87, BR-95) | `position` = signed place relative to TÉRREO (positive above, negative below), whatever the category; numbered by that position, gap-free on each side (`condominium_level_labels`). Each category is one contiguous block in the order of the layout (checked at commit by `check_condominium_structure`). A level never changes category. |
+| Section layout (BR-95) | `condominiums.structure_layout`: top-to-bottom order of the four sections, a permutation of garage, ground, floor, leisure (check constraint); default floor, ground, garage, leisure. Written only by the structure RPCs (guard trigger), saved with the same `structure_version`. |
 | Leisure areas (BR-69) | Independent levels: `position` NULL, own `sort_order`, own name. Never numbered; reordering them never changes a floor or garage number. |
 | Numbering | Derived from the position by the view `condominium_level_labels`, never stored. |
 | Removal (BR-70) | Refused while the level has active environments (UI disabled, database `23503`). Removed levels are **archived**, never deleted. |

@@ -471,6 +471,8 @@ const es = {
       clearSelection: 'Limpiar selección',
       selectedCount: '{count} seleccionado(s)',
       hasActiveQr: 'ya tiene código QR activo',
+      alreadyActive:
+        'Este ambiente ya tiene un código QR activo. El código QR existente se mantuvo sin cambios.',
       inactiveEnvironment: 'ambiente desactivado',
       batchGenerate: 'Generar {count} código(s) QR',
       batchNothing: 'Seleccione al menos un ambiente sin código QR activo.',

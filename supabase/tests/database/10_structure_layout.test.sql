@@ -1,6 +1,7 @@
 -- =============================================================================
 -- Zap Pro Connect — condominium editor reorganisation (migration 20261213100000)
--- Section layout (display only, never renumbers), versioned layout save, environment creation
+-- Section layout (top to bottom; numbers follow the actual position), versioned layout save,
+-- environment creation
 -- with an optional QR Code (atomic), batch QR generation (no duplicates, per-row results).
 -- Everything runs in one transaction that is rolled back.
 -- =============================================================================
@@ -52,8 +53,11 @@ grant all on t to authenticated;
 select is((select column_default from information_schema.columns
             where table_schema = 'public' and table_name = 'condominiums'
               and column_name = 'structure_layout'),
-  '''{garage,ground,floor,leisure}''::level_kind[]',
-  'existing and new condominiums get the standard section layout (column default)');
+  '''{floor,ground,garage,leisure}''::level_kind[]',
+  'default layout is the real building, top to bottom: floors, TÉRREO, garages, leisure');
+select is((select count(*) from public.condominium_levels
+            where is_active and ((kind = 'floor' and position <= 0) or (kind = 'garage' and position >= 0))),
+  0::bigint, 'existing rows already match the default layout (no level moved by the migration)');
 
 -- ---------------------------------------------------------------- create with layout
 select pg_temp.login_as('00000000-0000-4000-8000-000000000da1');
@@ -65,11 +69,22 @@ insert into t select 'c', public.admin_create_condominium('L Condo', null,
 select is((select structure_layout::text from public.condominiums where id = (select v::uuid from t where k = 'c')),
   '{floor,ground,leisure,garage}', 'create: the requested layout is stored');
 select is(pg_temp.stack((select v::uuid from t where k = 'c')),
-  array['floor:2','floor:1','ground','garage:-1','leisure:Piscina'], 'create: numbering model unchanged');
+  array['floor:2','floor:1','ground','garage:-1','leisure:Piscina'],
+  'create: floors above TÉRREO are positive, the garage below it is negative');
 select is((select structure_version from public.condominiums where id = (select v::uuid from t where k = 'c')),
   1::bigint, 'create: version 1');
 select ok((select public.admin_create_condominium('L Condo 3', null, null) is not null),
   'the 3-argument admin_create_condominium still works (deployed frontend)');
+
+insert into t select 'c2', public.admin_create_condominium('L Condo 2', null,
+  '[{"kind":"garage"},{"kind":"floor"},{"kind":"ground"},{"kind":"leisure","name":"Salão"}]'::jsonb,
+  array['garage','floor','ground','leisure'])::text;
+select is(pg_temp.stack((select v::uuid from t where k = 'c2')),
+  array['garage:2','floor:1','ground','leisure:Salão'],
+  'create: a garage section above TÉRREO stays a garage and is numbered positively');
+select throws_ok($$select public.admin_create_condominium('X', null,
+  '[{"kind":"floor"},{"kind":"ground"},{"kind":"garage"}]'::jsonb, array['garage','ground','floor','leisure'])$$,
+  '23514', null, 'create: levels in an order that contradicts the layout are refused');
 
 select throws_ok($$select public.admin_create_condominium('X', null, null, array['floor','ground','leisure'])$$,
   '23514', 'Invalid structure layout.', 'create: a layout must list the four sections');
@@ -79,33 +94,51 @@ select throws_ok($$select public.admin_create_condominium('X', null, null, array
   '23514', 'Invalid structure layout.', 'create: unknown section refused');
 
 -- ---------------------------------------------------------------- layout save (versioned)
-select is(public.admin_save_condominium_layout((select v::uuid from t where k = 'c'),
-  format('[{"id":"%s","kind":"floor"},{"id":"%s","kind":"floor"},{"kind":"ground"},{"id":"%s","kind":"garage"},{"id":"%s","kind":"leisure","name":"Piscina"}]',
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:2'),
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:1'),
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'garage:-1'),
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'leisure:Piscina'))::jsonb,
-  array['garage','leisure','ground','floor'], 1), 2::bigint, 'save layout: returns the next version');
-select is((select structure_layout::text from public.condominiums where id = (select v::uuid from t where k = 'c')),
-  '{garage,leisure,ground,floor}', 'save layout: sections moved around TÉRREO');
-select is(pg_temp.stack((select v::uuid from t where k = 'c')),
-  array['floor:2','floor:1','ground','garage:-1','leisure:Piscina'], 'save layout: moving sections never renumbers');
+insert into t values
+  ('f2', pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:2')::text),
+  ('f1', pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:1')::text),
+  ('g1', pg_temp.lid((select v::uuid from t where k = 'c'), 'garage:-1')::text),
+  ('lp', pg_temp.lid((select v::uuid from t where k = 'c'), 'leisure:Piscina')::text);
 
--- Floors reordered (swap): ids keep their rows, numbers follow the new order.
-insert into t values ('f2', pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:2')::text);
+-- Garages moved from below TÉRREO to the top of the building.
+select is(public.admin_save_condominium_layout((select v::uuid from t where k = 'c'),
+  format('[{"id":"%s","kind":"garage"},{"id":"%s","kind":"floor"},{"id":"%s","kind":"floor"},{"kind":"ground"},{"id":"%s","kind":"leisure","name":"Piscina"}]',
+         (select v from t where k = 'g1'), (select v from t where k = 'f2'),
+         (select v from t where k = 'f1'), (select v from t where k = 'lp'))::jsonb,
+  array['garage','floor','ground','leisure'], 1), 2::bigint, 'save layout: returns the next version');
+select is((select structure_layout::text from public.condominiums where id = (select v::uuid from t where k = 'c')),
+  '{garage,floor,ground,leisure}', 'save layout: garage section stored above TÉRREO');
+select is(pg_temp.stack((select v::uuid from t where k = 'c')),
+  array['garage:3','floor:2','floor:1','ground','leisure:Piscina'],
+  'save layout: numbers follow the actual position (the former GARAGEM -1 is now 3)');
+select is((select kind::text from public.condominium_levels where id = (select v::uuid from t where k = 'g1')),
+  'garage', 'save layout: the moved level is still a garage (same row, category unchanged)');
+
+-- Moved back below TÉRREO, floors swapped and a second garage added.
 select public.admin_save_condominium_layout((select v::uuid from t where k = 'c'),
   format('[{"id":"%s","kind":"floor"},{"id":"%s","kind":"floor"},{"kind":"ground"},{"id":"%s","kind":"garage"},{"kind":"garage"},{"id":"%s","kind":"leisure","name":"Piscina"}]',
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:1'),
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:2'),
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'garage:-1'),
-         pg_temp.lid((select v::uuid from t where k = 'c'), 'leisure:Piscina'))::jsonb,
-  array['ground','garage','floor','leisure'], 2);
+         (select v from t where k = 'f1'), (select v from t where k = 'f2'),
+         (select v from t where k = 'g1'), (select v from t where k = 'lp'))::jsonb,
+  array['floor','ground','garage','leisure'], 2);
 select is(pg_temp.lid((select v::uuid from t where k = 'c'), 'floor:1'), (select v::uuid from t where k = 'f2'),
   'reorder: the former 2º is now 1º');
+select is(pg_temp.lid((select v::uuid from t where k = 'c'), 'garage:-1'), (select v::uuid from t where k = 'g1'),
+  'save layout: back below TÉRREO the garage is negative again');
 select is(pg_temp.stack((select v::uuid from t where k = 'c')),
   array['floor:2','floor:1','ground','garage:-1','garage:-2','leisure:Piscina'],
-  'reorder: numbers sequential, no gaps or duplicates');
+  'reorder: numbers sequential on each side of TÉRREO, no gaps or duplicates');
 
+-- Category never changes; the order must match the layout.
+select throws_ok(format($$select public.admin_save_condominium_layout(%L,
+  '[{"id":"%s","kind":"floor"},{"kind":"ground"}]'::jsonb, array['floor','ground','garage','leisure'], 3)$$,
+  (select v from t where k = 'c'), (select v from t where k = 'g1')),
+  'P0002', null, 'save layout: a garage cannot be saved as a floor (category never changes)');
+select throws_ok(format($$select public.admin_save_condominium_layout(%L,
+  '[{"id":"%s","kind":"floor"},{"id":"%s","kind":"floor"},{"kind":"ground"},{"id":"%s","kind":"garage"},{"id":"%s","kind":"leisure","name":"Piscina"}]'::jsonb,
+  array['garage','ground','floor','leisure'], 3)$$,
+  (select v from t where k = 'c'), (select v from t where k = 'f1'), (select v from t where k = 'f2'),
+  (select v from t where k = 'g1'), (select v from t where k = 'lp')),
+  '23514', null, 'save layout: levels in an order that contradicts the layout are refused');
 select throws_ok($$select public.admin_save_condominium_layout((select v::uuid from t where k = 'c'),
   '[{"kind":"ground"}]'::jsonb, array['ground','garage','floor','leisure'], 2)$$,
   'ZP409', null, 'save layout: a stale version is refused (concurrency)');
@@ -114,8 +147,10 @@ select throws_ok($$select public.admin_save_condominium_layout((select v::uuid f
   '23514', 'Invalid structure layout.', 'save layout: invalid layout refused');
 select is((select structure_version from public.condominiums where id = (select v::uuid from t where k = 'c')),
   3::bigint, 'refused saves change nothing');
+select is((select structure_layout::text from public.condominiums where id = (select v::uuid from t where k = 'c')),
+  '{floor,ground,garage,leisure}', 'refused saves leave the layout untouched');
 
-select throws_ok($$update public.condominiums set structure_layout = '{floor,ground,garage,leisure}'
+select throws_ok($$update public.condominiums set structure_layout = '{garage,ground,floor,leisure}'
                     where id = (select v::uuid from t where k = 'c')$$,
   '42501', null, 'the layout cannot be written directly');
 
@@ -189,6 +224,36 @@ select is((select count(*) from public.admin_generate_qr_codes(array[(select v::
 select is((select count(*) from public.admin_generate_qr_codes('{}'::uuid[])), 0::bigint, 'batch: empty request');
 select throws_ok($$select * from public.admin_generate_qr_codes(array_fill(gen_random_uuid(), array[301]))$$,
   '23514', null, 'batch: size limit');
+
+-- ---------------------------------------------------------------- one active QR Code per environment
+insert into t select 'q2', qr_code_id::text from public.qr_codes q, lateral (select q.id as qr_code_id) x
+  where q.environment_id = (select v::uuid from t where k = 'e2env') and q.is_active;
+insert into t select 'tok2', public_token from public.qr_codes where id = (select v::uuid from t where k = 'q2');
+select throws_ok($$insert into public.qr_codes (environment_id, label)
+                   values ((select v::uuid from t where k = 'e2env'), 'Segundo')$$,
+  '23505', null, 'single creation: a second active QR Code for the environment is refused');
+select is((select (count(*), bool_and(public_token = (select v from t where k = 'tok2')))::text
+             from public.qr_codes where environment_id = (select v::uuid from t where k = 'e2env')),
+  '(1,t)', 'single creation: the existing QR Code is unchanged and still the only one');
+-- History is kept: once deactivated, a new active code may be created; re-activating the old
+-- one while the new one is active is refused.
+select lives_ok($$update public.qr_codes set is_active = false, deactivated_at = now()
+                   where id = (select v::uuid from t where k = 'q2')$$, 'deactivate the existing code');
+select lives_ok($$insert into public.qr_codes (environment_id, label)
+                   values ((select v::uuid from t where k = 'e2env'), 'Novo')$$,
+  'a new active code after the old one was deactivated');
+select throws_ok($$update public.qr_codes set is_active = true, deactivated_at = null
+                   where id = (select v::uuid from t where k = 'q2')$$,
+  '23505', null, 're-activation: refused while another code of the environment is active');
+select is((select count(*) from public.qr_codes where environment_id = (select v::uuid from t where k = 'e2env')),
+  2::bigint, 'the inactive (historical) code is kept');
+select is((select count(*) from public.qr_codes
+            where environment_id = (select v::uuid from t where k = 'e2env') and is_active),
+  1::bigint, 'exactly one active code');
+select is((select status from public.admin_generate_qr_codes(array[(select v::uuid from t where k = 'e2env')])),
+  'existing', 'batch: an environment with an active code reports it, never duplicates');
+select is((select count(*) from pg_indexes where indexname = 'qr_codes_one_active_per_environment'),
+  1::bigint, 'enforced by the database: partial unique index on active codes');
 
 -- ---------------------------------------------------------------- non-admins
 reset role;

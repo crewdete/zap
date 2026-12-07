@@ -117,7 +117,8 @@ export function QrCodeDetailPage() {
     const { error: e } = await op();
     setBusy(false);
     if (e) {
-      setError(dbErrorKey(e));
+      // 23505: re-activation refused, the environment already has another active QR Code.
+      setError(e.code === '23505' ? 'admin.qr.alreadyActive' : dbErrorKey(e));
       return false;
     }
     setDialog(null);
