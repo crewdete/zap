@@ -2,9 +2,13 @@
  * Wraps a Deno.serve handler: applies the function's CORS headers and the origin policy
  * (./corsPolicy.ts, secret ALLOWED_ORIGINS) to EVERY response, preflight included.
  */
-import { allowOriginFor, parseAllowedOrigins } from './corsPolicy.ts';
+import { allowOriginFor, effectiveAllowedOrigins } from './corsPolicy.ts';
 
-const ALLOWED = parseAllowedOrigins(Deno.env.get('ALLOWED_ORIGINS'));
+const ALLOWED = effectiveAllowedOrigins(
+  Deno.env.get('ALLOWED_ORIGINS'),
+  Deno.env.get('ZPC_ENVIRONMENT'),
+  Deno.env.get('SUPABASE_URL'),
+);
 
 export function withCors(
   base: Record<string, string>,

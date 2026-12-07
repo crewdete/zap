@@ -95,7 +95,25 @@ jobs:
         run: |
           npx tauri build --config ci-v2.json
           cp src-tauri/target/release/bundle/nsis/*_1.0.1_x64-setup.exe "$RUNNER_TEMP/out/"
+          cp src-tauri/target/release/bundle/nsis/*_1.0.1_x64-setup.exe.sig "$RUNNER_TEMP/out/"
           ls -la "$RUNNER_TEMP/out"
+      - name: Update integrity (signatures verified with the public key built into the app)
+        working-directory: desktop
+        shell: bash
+        run: |
+          PUB=$(node -p 'require("./ci-updater.json").plugins.updater.pubkey')
+          for v in 1.0.0 1.0.1; do
+            f=$(ls "$RUNNER_TEMP"/out/*_${v}_x64-setup.exe)
+            node scripts/verify-update-signature.mjs "$f" "$f.sig" "$PUB"
+          done
+          # A tampered package must be refused.
+          f=$(ls "$RUNNER_TEMP"/out/*_1.0.1_x64-setup.exe)
+          cp "$f" "$RUNNER_TEMP/tampered.exe"
+          printf 'X' | dd of="$RUNNER_TEMP/tampered.exe" bs=1 seek=4096 conv=notrunc 2>/dev/null
+          if node scripts/verify-update-signature.mjs "$RUNNER_TEMP/tampered.exe" "$f.sig" "$PUB"; then
+            echo "::error::a tampered update package passed verification"; exit 1
+          fi
+          echo "PASS  tampered update package refused"
       - name: Install, launch, single instance, deep link, upgrade, uninstall
         shell: pwsh
         run: |

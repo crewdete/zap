@@ -44,6 +44,36 @@ Supabase's built-in mailer is only for testing: it sends to team members only an
 - **Alternatives:** Postmark (excellent transactional deliverability, paid after the trial) and Amazon SES (cheapest at volume, needs AWS account set-up and a sandbox exit).
 - **No account has been created**, and nothing paid has been used. Creating the account is the owner's decision.
 
+### Can production e-mail be sent without a custom domain? (Part 2 evaluation, 2026-12-07)
+
+**No reliable option exists.** The official app URL `zappro-beige.vercel.app` is a Vercel subdomain, and only Vercel controls its DNS. Nobody else can publish the SPF/DKIM/DMARC records for it, so no provider can send authenticated mail as `@zappro-beige.vercel.app`.
+
+| Option | Result |
+|---|---|
+| Supabase built-in mailer | Testing only: delivers to project team members, about 2 e-mails/hour ([Supabase rate limits](https://supabase.com/docs/guides/platform/rate-limits), [SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp)). It cannot deliver invitations to staff. |
+| Resend shared domain `onboarding@resend.dev` | Delivers **only to the account owner's own address**; anyone else gets 403 ([Resend docs](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)). |
+| "Single sender" with a Gmail/Outlook address (Brevo, SendGrid…) | Free-mail domains cannot be authenticated by a third party. Brevo replaces such senders with its own address ([Brevo help](https://help.brevo.com/hc/en-us/articles/14925263522578)), and Gmail's DMARC policy is `quarantine`, so mail claiming to be `@gmail.com` from another server goes to spam. Not suitable. |
+| **A domain you control + Resend (recommended)** | Resend's free plan covers 3,000 e-mails a month and 100 a day. Verify `mail.<domain>`, add the DNS records below, and send as `no-reply@mail.<domain>`. |
+
+**Least complicated reliable path:**
+1. Use a domain you already own, or register one (≈ US$10–15/year; owner's purchase). A subdomain (`mail.<domain>`) keeps the root domain's existing mail untouched.
+2. Add it in Resend.
+3. Publish the 3–4 DNS records it shows.
+4. Paste the SMTP settings into Supabase (steps below).
+
+The app itself can keep running on `zappro-beige.vercel.app`: the e-mail domain and the app URL are independent.
+
+**What e-mail the system sends** (all from Supabase Auth, all with the branded pt-BR/en/es templates):
+- invitation (`invite`);
+- password recovery (`recovery`);
+- e-mail change, confirmed by **both** addresses (`email_change`);
+- reauthentication code (`reauthentication`).
+
+These are not sent:
+- sign-up confirmation: self sign-up is off, and invitations replace it;
+- "password/e-mail changed" security notifications: not part of the approved scope; they can be enabled later in Supabase without code changes;
+- occurrence notifications: in-app/push only.
+
 ### Set-up, once the final domain exists
 
 1. In the provider, add and verify the domain `<final-domain>` (or a subdomain such as `mail.<final-domain>`).

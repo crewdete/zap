@@ -98,7 +98,7 @@ jobs:
             npx playwright test -c playwright.demo.config.ts --trace off
 
   upgrade-and-restore:
-    name: Upgrade from the previous release (data kept) and backup restore drill
+    name: Upgrade from the previous release (data kept), backup restore drill, CAPTCHA enforcement
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -111,3 +111,8 @@ jobs:
         run: scripts/upgrade-test.sh 83ff846
       - name: Restore drill (backup → destroy → restore on a disposable stack)
         run: scripts/restore-drill.sh
+      - name: Web dependencies and browser (for the CAPTCHA browser step)
+        working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: CAPTCHA enforced by Supabase Auth (Cloudflare Turnstile test keys, disposable stack)
+        run: scripts/captcha-test.sh

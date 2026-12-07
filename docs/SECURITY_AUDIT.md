@@ -1,3 +1,36 @@
+# Production infrastructure audit — Part 2 (2026-12-07)
+
+Read-only review plus targeted tests, on the local stack and disposable stacks. **No hosted Supabase project exists**, so no hosted behaviour was observed.
+
+| Severity | Finding | Status |
+|---|---|---|
+| Critical | none found | — |
+| High | none found in code. **Operational:** the production URL serves nothing (`main` holds only `README.md`) and no production backend exists. A release blocker, not a vulnerability. | blocked on owner |
+| Medium | Edge CORS fell back to `*` when `ALLOWED_ORIGINS` was forgotten. | **fixed:** on a hosted project, or with `ZPC_ENVIRONMENT=production`, it falls back to the official URL + Windows app only (`_shared/corsPolicy.ts`, unit-tested) |
+| Medium | Public-form rate limiting trusts the last `X-Forwarded-For` entry. Correct only if the hosted gateway appends the client address there (D-04). | verify on the hosted project (DEPLOYMENT.md § 3.2) |
+| Medium | CAPTCHA enforcement depends on two settings agreeing: Supabase secret + Vercel site key. Site key without the Supabase secret → no server check; secret without the site key → sign-in impossible. | documented pairing rule; `prod-readonly-check.sh` reports the Supabase side |
+| Low | Windows native notification shows the occurrence type, protocol and condominium name (no occurrence text). Web push shows type + protocol only. | accepted (no resident data or descriptions) |
+| Low | Windows installer not Authenticode-signed (SmartScreen warning). | blocked on a signing certificate (DESKTOP.md) |
+| Low | `cargo audit` of the desktop crates not run (tool unavailable); dependencies pinned in `Cargo.lock`. | open |
+
+**Verified in this pass:**
+- **CAPTCHA:** the real Supabase Auth server and the real Cloudflare API reject a missing, empty or failed token for sign-in and recovery, and accept a valid token, including from the real sign-in page in a browser (`scripts/captcha-test.sh`, disposable stack, Cloudflare test keys).
+- **Update integrity:** signatures checked independently, and a tampered package is refused (`desktop/scripts/verify-update-signature.mjs`, Windows CI).
+- **Notifications:**
+  - recipients only ever read their own notifications (RLS, pgTAP 04/05);
+  - residents are anonymous and receive nothing;
+  - push payloads carry no occurrence text;
+  - the test-only push origins secret must not exist in production.
+- **Unchanged since Phase 10:**
+  - RLS on every public table;
+  - no `anon` function or table grants;
+  - private buckets;
+  - refresh-token reuse ends the session (H-1);
+  - per-account lockout (M-1);
+  - no ADM MFA and no session time-box, as decided.
+
+---
+
 # Security and privacy audit — Phase 10 (final pre-production audit)
 
 Date: 2026-12-07. Scope: the repository at the end of Phase 10, on the **local** Supabase stack (CLI 3.5.0), the local production build served with the real `vercel.json` headers, and the Windows installer on a GitHub `windows-latest` runner. **No hosted environment was tested**: production security on Vercel/Supabase is *not* proven by this audit. It is not a penetration test.

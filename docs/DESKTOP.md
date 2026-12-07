@@ -50,7 +50,48 @@ Build-time values, set as GitHub variables for `.github/workflows/desktop.yml`:
 
 Without the release key, CI generates a **throwaway** key pair for that run only. This proves the signing step; such artifacts must never be published.
 
-**Code signing (Authenticode)** of the installer is separate from update signing and needs a certificate. Without it, Windows SmartScreen warns on first download. Not configured.
+**Update integrity:**
+- Every update package is signed (minisign: Ed25519 over the BLAKE2b-512 hash of the file). The updater installs nothing whose signature does not verify against the public key built into the app.
+- CI checks the same thing independently with `desktop/scripts/verify-update-signature.mjs`:
+  - both installers verify against the key embedded in the build;
+  - a copy with one byte changed is refused.
+- **The private key is the root of trust.** If it is lost, installed apps can never accept a new update; if it leaks, an attacker who also controls the download host could push software. Keep it offline and in GitHub secrets only.
+
+### Code signing (Authenticode): requirements (not configured)
+
+Update signing does **not** sign the installer for Windows. Without Authenticode, SmartScreen shows "Windows protected your PC" on first download, and users must click "More info → Run anyway". Options:
+
+| Option | What it needs | Notes |
+|---|---|---|
+| **Azure Artifact Signing** (formerly Trusted Signing) | Azure subscription, identity validation of the publisher (individual or organisation), a monthly fee | Recommended where the publisher is eligible: no hardware token, works from GitHub Actions. Eligibility depends on country and entity type; check before relying on it. |
+| OV code-signing certificate from a CA | Company or individual validation; since 2023 the key must live on a hardware token or a cloud HSM (e.g. Azure Key Vault, SSL.com eSigner) | SmartScreen reputation builds up with downloads. |
+| No signing | — | Works, with the SmartScreen warning; acceptable only for an internal pilot. |
+
+Tauri integration once a signer exists: `bundle.windows.signCommand` in a CI-only config overlay, e.g.
+- `trusted-signing-cli -e <endpoint> -a <account> -c <profile> %1` (Artifact Signing), or
+- a `relic`/`signtool` command for Key Vault/HSM.
+
+Credentials go in GitHub secrets; nothing is committed. See the [Tauri Windows signing guide](https://v2.tauri.app/distribute/sign/windows/).
+
+### Distribution (not done; needs authorization)
+
+1. Build with production variables and the release key (`desktop.yml`, `workflow_dispatch`).
+2. Upload `Zap Pro Connect_<v>_x64-setup.exe`, its `.sig`, and a `latest.json` to an HTTPS host the owner controls (e.g. a GitHub Release of a public repository, or object storage). `latest.json`:
+   ```json
+   {
+     "version": "1.0.1",
+     "notes": "…",
+     "pub_date": "<ISO date>",
+     "platforms": {
+       "windows-x86_64": {
+         "signature": "<contents of the .sig file>",
+         "url": "https://<host>/Zap.Pro.Connect_1.0.1_x64-setup.exe"
+       }
+     }
+   }
+   ```
+3. Set `TAURI_UPDATER_ENDPOINT` to that `latest.json` URL **before** building the first public version: the endpoint is compiled into the app.
+4. Set `VITE_DESKTOP_DOWNLOAD_URL` in Vercel Production to the installer URL. The website then offers the download (Windows desktop browsers only).
 
 ## Website download entry
 
@@ -75,4 +116,8 @@ Until a signed installer is hosted, leave the variable empty. Then the entry doe
 
   Results and screenshots are attached to each run.
 - **Linux (development sanity only, not a Windows test)**: the same shell builds and starts under Xvfb, renders the sign-in screen under the CSP, and enforces single instance. The updater-enabled build starts and produces a signed update package.
-- **Not verified:** native notifications on a real Windows desktop session (CI runners have no interactive notification centre); an over-the-air update from a hosted `latest.json`; SmartScreen behaviour of an unsigned installer.
+- **Update integrity** (Windows CI): both installers' signatures verify against the embedded public key; a tampered package is refused.
+- **Not verified:**
+  - native notifications on a real Windows desktop session (CI runners have no interactive notification centre);
+  - an over-the-air update from a hosted `latest.json` (no host or release key yet);
+  - SmartScreen behaviour of an unsigned installer.

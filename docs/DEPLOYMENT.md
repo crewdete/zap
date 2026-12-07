@@ -116,41 +116,90 @@ Do not add `https://*.vercel.app/**`: it would let any Vercel deployment receive
 
 Alternative: promote a verified preview deployment to production in the Vercel dashboard. That is also a publication.
 
-## 3. Supabase production project (instructions; nothing created)
+## 3. Supabase production project (exact configuration; nothing created)
 
-No production project exists yet. To create one without resets or surprise charges:
+**Status (2026-12-07):** no production project exists, and this environment has no Supabase access token. Nothing was created, linked or changed.
 
-1. supabase.com → New project: region close to the users (e.g. `sa-east-1` São Paulo) and a strong database password kept in a password manager.
-   - Plan: **Pro** is recommended for production (daily backups, no pausing). The Free plan pauses after inactivity and has no backups.
-   - Creating it is the owner's decision (it is billed).
-2. Link and push the schema **incrementally**. Never `db reset`, never seed:
+**Separation:**
+- development = the local stack (`supabase/config.jsonc`, `supabase/.env`, gitignored);
+- preview builds use a staging project or none, never production data;
+- production = a separate hosted project whose keys exist only in Vercel **Production** variables and Supabase secrets.
+
+### 3.1 Create and migrate (owner; billed)
+
+1. supabase.com → New project:
+   - region close to the users (e.g. `sa-east-1` São Paulo);
+   - a strong database password in a password manager;
+   - **Pro** plan recommended (daily backups, no pausing; BACKUPS.md).
+2. Schema, **incrementally**, never `db reset` or seed (there is no seed file, and `db push` never seeds):
    ```bash
    npx supabase link --project-ref <ref>
-   npx supabase db push          # applies supabase/migrations in order; shows the list first
+   npx supabase db push          # lists the 16 migrations, then applies them in order
    ```
-3. Edge Functions and secrets:
-   ```bash
-   npx supabase functions deploy admin-users occurrence-media public-form dispatch-push health
-   npx supabase secrets set ALLOWED_ORIGINS="https://zappro-beige.vercel.app,http://tauri.localhost" \
-     VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=mailto:… \
-     SENTRY_DSN=… ZPC_RELEASE=<version+commit> ZPC_ENVIRONMENT=production
-   ```
-   `public-form`, `dispatch-push` and `health` need **Verify JWT off** (as in `config.jsonc`).
-4. Authentication settings: mirror `supabase/config.jsonc` → `auth`:
-   - sign-up off, confirm e-mail on, secure e-mail change on, secure password change on, OTP expiry 3600;
-   - minimum password length and requirements;
-   - Site URL `https://zappro-beige.vercel.app`; redirect URLs `https://zappro-beige.vercel.app/reset-password` and `zappro://reset-password` (§ 2.6);
-   - templates and subjects from `supabase/templates` (see [EMAIL.md](EMAIL.md)), and custom SMTP;
-   - **Auth Hooks → Password verification attempt** → Postgres function `public.zpc_password_verification_attempt`, for per-account lockout;
-   - **Bot protection (CAPTCHA)**, only together with `VITE_TURNSTILE_SITE_KEY`.
-5. Storage: buckets are created by the migrations. Raise the project's global upload limit to 100 MB (resident videos).
-6. Database → Webhooks/cron: the `dispatch-push` wake-up uses `pg_net` with the secret stored by the migrations (docs/NOTIFICATION_SYSTEM.md).
-7. The **first admin** is created by hand: Authentication → Add user (auto-confirm), then insert the `admin` profile in SQL. Demo data must never be loaded into production (`npm run check:demo` guards the build).
+   Every migration is additive. A released migration is never edited (enforced by `scripts/upgrade-test.sh`). Destructive statements exist only inside business functions (session revocation, expiry of private temporary rows).
+3. Edge Functions: `npx supabase functions deploy admin-users occurrence-media public-form dispatch-push health`.
+   - **Verify JWT** off for `public-form`, `dispatch-push` and `health`; on for the others (as in `config.jsonc`).
+
+### 3.2 Edge Function secrets (Dashboard → Edge Functions → Secrets)
+
+| Secret | Value | Required |
+|---|---|---|
+| `ALLOWED_ORIGINS` | `https://zappro-beige.vercel.app,http://tauri.localhost` | yes. If missing on a hosted project, the functions fall back to exactly this list, never `*` (`_shared/corsPolicy.ts`). |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | a **new** production key pair (`node web/scripts/generate-vapid.mjs`), subject `mailto:<monitored address>` | yes, for push |
+| `ZPC_ENVIRONMENT` | `production` | yes |
+| `ZPC_RELEASE` | `<version>+<commit12>` of the deployed functions | yes |
+| `SENTRY_DSN` | the DSN (MONITORING.md) | optional |
+| `PUBLIC_FORM_CLIENT_IP` | leave unset (`xff-right`), **after checking** on the hosted project which `X-Forwarded-For` entry holds the client address (decision D-04). The public-form rate limit depends on it. | verify |
+| `OCCURRENCE_MEDIA_URL_TTL` | unset (300 s) | no |
+| `PUSH_TEST_ENDPOINT_ORIGINS` | **must not exist** in production | — |
+
+`SUPABASE_URL`, the service key and the anon key are provided by the platform. The VAPID public key also goes into Vercel as `VITE_VAPID_PUBLIC_KEY`.
+
+### 3.3 Authentication (Dashboard → Authentication), mirroring `config.jsonc`
+
+| Setting | Value |
+|---|---|
+| Site URL | `https://zappro-beige.vercel.app` |
+| Redirect URLs | `https://zappro-beige.vercel.app/reset-password`, `zappro://reset-password`. **No wildcard.** |
+| Sign-ups | disabled (accounts are created by administrators) |
+| Confirm e-mail | on; **Secure e-mail change** on (both addresses confirm); secure password change on |
+| Password | minimum 10, lower + upper letters + digits |
+| Refresh token rotation | on (reuse interval 10 s, as locally) |
+| Sessions | no time-box and no inactivity timeout (product decision) |
+| Auth Hooks → Password verification attempt | Postgres → `public.zpc_password_verification_attempt` (per-account lockout) |
+| Attack Protection → CAPTCHA | Turnstile + secret key, **only together** with `VITE_TURNSTILE_SITE_KEY` in Vercel Production. Server-side enforcement is verified by `scripts/captcha-test.sh`. |
+| SMTP and templates | EMAIL.md § 3 (blocked on a sending domain) |
+
+There is deliberately no ADM MFA (product decision).
+
+### 3.4 Storage, push, first administrator
+
+- Storage buckets and policies come from the migrations (private buckets, 100 MB objects). Raise the project's global upload limit to 100 MB.
+- Push dispatch: once the functions are deployed, run once in the SQL editor:
+  ```sql
+  update private.push_settings set dispatch_url = 'https://<ref>.supabase.co/functions/v1/dispatch-push';
+  ```
+  While it is null, no push is sent (in-app notifications still work). The shared secret is generated by the migration.
+- First administrator:
+  1. Authentication → Add user (auto-confirm);
+  2. insert its `admin` profile in SQL.
+
+  Demo data never goes to production (`npm run check:demo` guards the build).
+
+### 3.5 Read-only verification
+
+Once a project exists, run `SUPABASE_ACCESS_TOKEN=… scripts/prod-readonly-check.sh <ref>`. It uses **GET requests only** (Management API) and compares:
+- Site URL and redirect allowlist;
+- sign-up, e-mail and password settings, rotation, lockout hook, CAPTCHA and SMTP;
+- deployed functions and their JWT setting;
+- secret **names** (never values) and the health endpoint.
+
+It has not yet run against a real project. Treat its first run as part of the verification.
 
 ## 4. Pre-release checklist (for the owner's go-live decision)
 
 - [ ] Vercel settings match § 2; previews protected; production env vars set
-- [ ] Supabase production project created, `db push` applied, functions deployed, secrets set
+- [ ] Supabase production project created, `db push` applied, functions deployed, secrets set; `scripts/prod-readonly-check.sh` passes
 - [ ] One real e-mail of each kind received from the production sender (EMAIL.md § 3.7)
 - [ ] A monitoring event seen in the hosted project; uptime variables set (MONITORING.md)
 - [ ] `https://zappro-beige.vercel.app` serves the app (§ 2.7); a test QR scanned on a real phone
