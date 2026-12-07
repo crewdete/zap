@@ -3,6 +3,44 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [1.0.0 — Phase 10] — 2026-12-07 — Security, infrastructure, Windows app (not published)
+
+Production **preparation** only: nothing was published, no production project was created, and no data was reset. All migrations are additive.
+
+### Migration notes
+- `20261210100000_refresh_token_reuse_hardening.sql`: a deferred trigger on Auth refresh tokens. No data change.
+- `20261210100100_password_attempt_lockout.sql`: a new table plus an Auth hook function. The hook must be enabled in the hosted dashboard (DEPLOYMENT.md § 3).
+- `20261210100200_auth_locale_metadata.sql`: mirrors each profile's language into Auth user metadata (backfill keeps other keys) and keeps it in sync.
+- Upgrade from the previous release verified by `scripts/upgrade-test.sh` (identical data fingerprint).
+
+### Added
+- Security:
+  - refresh-token reuse ends the session (H-1);
+  - per-account sign-in lockout (M-1);
+  - Edge CORS allowlist (L-2);
+  - optional Turnstile CAPTCHA;
+  - `vercel.json` with CSP/HSTS/frame/permissions headers, SPA fallback and caching.
+- QR codes require a permanent absolute https base URL.
+- Version 1.0.0, release id `<version>+<commit>`, `/version.json`.
+- Branded "ZAP PRO | CONNECT" invite, recovery, e-mail-change and reauthentication e-mails in pt-BR/en/es, following the recipient's language. Confirmation of both addresses on e-mail change.
+- Dark mode (System / Light / Dark), WCAG AA token check, i18n coverage check.
+- Error monitoring:
+  - Sentry-compatible, PII-scrubbed, web + Edge;
+  - `health` Edge Function;
+  - uptime workflow (inactive until configured).
+- Windows desktop app (Tauri 2):
+  - NSIS installer;
+  - single instance, `zappro://` deep links, native notifications;
+  - start with Windows (off by default);
+  - signed updater;
+  - Windows CI install/upgrade/uninstall test;
+  - website download entry (Windows desktop only, once a hosted installer exists).
+- Upgrade test and backup restore drill (CI); emulated-device responsive suite.
+- Docs: DEPLOYMENT, EMAIL, MONITORING, DESKTOP, RELEASES, BACKUPS; SECURITY_AUDIT Phase 10.
+
+### Fixed
+- Sign-in header overflow on 320 px screens.
+
 ## [Phase 08 — UI simplification] — 2026-12-06 — Single occurrence location
 
 Presentation only. No migration, data, audit, history or location-tracking change.

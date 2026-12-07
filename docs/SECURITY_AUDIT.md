@@ -1,3 +1,51 @@
+# Security and privacy audit — Phase 10 (final pre-production audit)
+
+Date: 2026-12-07. Scope: the repository at the end of Phase 10, on the **local** Supabase stack (CLI 3.5.0), the local production build served with the real `vercel.json` headers, and the Windows installer on a GitHub `windows-latest` runner. **No hosted environment was tested**: production security on Vercel/Supabase is *not* proven by this audit. It is not a penetration test.
+
+## P10-1. Findings carried into Phase 10 and their fixes
+
+| Id | Finding (Phase 09 audit) | Fix | Evidence |
+|---|---|---|---|
+| H-1 | Refresh-token reuse: Supabase Auth's legacy token path revoked the family but kept the session alive, re-opening the reuse window. | Migration `20261210100000_refresh_token_reuse_hardening.sql`: a deferred trigger ends the session when its whole token family is revoked. The one-step rotation tolerance is kept. | E2E `phase10-security` H-1; pgTAP `07_phase10` |
+| M-1 | No per-account brute-force protection on sign-in (only Auth's per-IP rate limit). | Auth hook `public.zpc_password_verification_attempt` (`20261210100100`): 10 failures in 15 min lock the account; attempts during a lock are not counted; unknown e-mails behave the same. The hook is not executable by `anon`/`authenticated`. | E2E M-1 (2 tests), pgTAP |
+| L-2 | Edge Function CORS was `*`. | `ALLOWED_ORIGINS` allowlist, checked in the runtime itself (wildcard only when unset locally). | E2E L-2 |
+| — | No HTTP security headers. | `vercel.json`: CSP (no inline/eval), HSTS, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, nosniff, Referrer-Policy, Permissions-Policy, COOP/CORP, caching. | `prod/production-build` (headers; the full app under the CSP with no violations) |
+| — | CAPTCHA | Cloudflare Turnstile wired on sign-in and recovery, **off** until real keys exist (no fake key shipped). | config `auth.captcha`; DEPLOYMENT.md § 3 |
+| — | QR codes could be generated with a non-permanent base URL. | An absolute `https` public base is required; localhost, IPs, Vercel preview hosts and desktop origins are refused. | `prod/production-build` (blocked label); unit tests |
+
+## P10-2. Re-audit of the whole system (this phase)
+
+| Check | Result |
+|---|---|
+| Functions in `public` executable by `anon` | **0** |
+| `SECURITY DEFINER` functions in `public`/`private` without a pinned `search_path` | **0** |
+| Tables in `public` without RLS | **0** |
+| `anon` table grants in `public` | **0** |
+| Public Storage buckets | **0** |
+| `npm audit --omit=dev` (web), `npm audit` (desktop CLI) | 0 vulnerabilities each |
+| Privileged keys in the built bundle (`check:secrets`), demo code in the production build (`check:demo`) | none (CI) |
+| Secrets in the repository | none. The updater signing key and SMTP/VAPID/DSN values are external; CI uses a throwaway update key. |
+| Monitoring privacy | Events carry no user id, e-mail, body, headers or query strings; QR tokens, JWTs, bearer tokens and long secrets are scrubbed (unit + E2E) |
+| E-mail flows | E-mail change needs confirmation on **both** addresses (`enable_confirmations`); links carry one-time hashes only (E2E `phase10-email`, Mailpit, **local only**) |
+| Desktop shell | Bundled assets only; same CSP plus the IPC origin; capabilities limited to deep-link, notification, autostart, updater, process restart; deep links allowlisted to the app's own screens; single instance; autostart off by default; updates signature-verified (Windows CI) |
+| Data preservation | Upgrade from the previous release keeps every record and preference (`scripts/upgrade-test.sh`); a logical backup restores identically on a new stack (`scripts/restore-drill.sh`) |
+
+New issue found and fixed in this phase: the sign-in header overflowed 320 px screens by 3 px (found by the emulated-device suite). This was a layout issue, not a security issue.
+
+## P10-3. Not verified (do not treat as done)
+
+- **Hosted infrastructure**:
+  - the headers actually served by the Vercel project `zappro` (previews are SSO-protected, and the project settings, including Root Directory, were not visible);
+  - TLS, real-domain CORS, Auth redirect allowlist;
+  - Supabase Attack Protection settings, and the password hook enabled in the hosted dashboard.
+- **CAPTCHA** in real use (no Turnstile keys).
+- **Production e-mail** delivery, SPF/DKIM/DMARC (no domain or provider yet).
+- **Real-device** checks (phones, Web Push on iOS/Android), native notifications on an interactive Windows session, Authenticode signing / SmartScreen.
+- `cargo audit` of the desktop Rust dependencies (tool not installed; dependencies are the official Tauri plugins at exact versions in `Cargo.lock`).
+- Load/abuse testing and a third-party penetration test (recommended before launch).
+
+---
+
 # Security and privacy audit — Phase 06
 
 Date: 2026-12-05. Scope: the repository at the Phase 06 commit, running on the **local** Supabase

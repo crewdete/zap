@@ -6,7 +6,7 @@ import { loginAndWait, serviceClient } from './helpers';
 /**
  * Responsive layout under DEVICE EMULATION (Chromium with each device's viewport, scale
  * factor, touch and user agent). This is not a real-device test: Safari/WebKit rendering,
- * real cameras, keyboards and push on phones are verified separately (docs/TESTING.md).
+ * real cameras, keyboards and push on phones are real-device items (docs/DEPLOYMENT.md § 4).
  *
  * For each device: no horizontal overflow and the main controls reachable on the screens a
  * phone user meets (public form, sign-in, occurrence list and detail, admin screens).
