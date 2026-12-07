@@ -46,8 +46,8 @@ cd "$WT"
 sed -i "s/\"project_id\": \"zap-pro-connect\"/\"project_id\": \"${PROJECT}\"/" supabase/config.jsonc
 node web/scripts/generate-vapid.mjs > supabase/.env
 start
-run_sql < "$ROOT/supabase/tests/upgrade/seed-baseline.sql"
-psql_ < "$ROOT/supabase/tests/upgrade/fingerprint.sql" > "$WORK/before.txt"
+run_sql < "$ROOT/supabase/upgrade-test/seed-baseline.sql"
+psql_ < "$ROOT/supabase/upgrade-test/fingerprint.sql" > "$WORK/before.txt"
 cat "$WORK/before.txt"
 
 echo "== 2. backup (roles, schema, data)"
@@ -75,7 +75,7 @@ echo "restoring $(echo "$tables" | tr ',' '\n' | wc -l) tables"
   | docker exec -i "$DB" psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -q -o /dev/null --single-transaction
 
 echo "== 5. compare"
-psql_ < "$ROOT/supabase/tests/upgrade/fingerprint.sql" > "$WORK/after.txt"
+psql_ < "$ROOT/supabase/upgrade-test/fingerprint.sql" > "$WORK/after.txt"
 diff -u "$WORK/before.txt" "$WORK/after.txt" || { echo "FAIL: restored data differs"; exit 1; }
 echo "PASS  restored data identical to the data before the backup"
 code=$(signin); [ "$code" = 200 ] || { echo "FAIL: sign-in after restore (HTTP $code)"; exit 1; }

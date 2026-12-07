@@ -6,7 +6,7 @@
 #   1. a DISPOSABLE Supabase stack (own project id → own containers and volumes) is started
 #      from the previous release (git worktree at BASE_REF), with that release's migrations;
 #   2. realistic records are created through that release's own functions
-#      (supabase/tests/upgrade/seed-baseline.sql) and fingerprinted;
+#      (supabase/upgrade-test/seed-baseline.sql) and fingerprinted;
 #   3. this commit's migrations are applied INCREMENTALLY (`supabase migration up`, the local
 #      equivalent of `supabase db push` in production) — no reset, no seed;
 #   4. the fingerprint must be identical, preferences must be intact, users must still sign in.
@@ -64,8 +64,8 @@ signin() {
 }
 
 echo "== 2. records created by the previous release"
-run_sql < "$ROOT/supabase/tests/upgrade/seed-baseline.sql"
-psql_ < "$ROOT/supabase/tests/upgrade/fingerprint.sql" > "$WORK/before.txt"
+run_sql < "$ROOT/supabase/upgrade-test/seed-baseline.sql"
+psql_ < "$ROOT/supabase/upgrade-test/fingerprint.sql" > "$WORK/before.txt"
 cat "$WORK/before.txt"
 code=$(signin); [ "$code" = 200 ] || { echo "FIXTURE ERROR: sign-in fails before the upgrade (HTTP $code)"; exit 1; }
 echo "existing user signs in before the upgrade: HTTP $code"
@@ -76,7 +76,7 @@ $CLI migration up
 psql_ -tAc "select count(*) from supabase_migrations.schema_migrations" | sed 's/^/applied migrations: /'
 
 echo "== 4. data, preferences and sign-in after the upgrade"
-psql_ < "$ROOT/supabase/tests/upgrade/fingerprint.sql" > "$WORK/after.txt"
+psql_ < "$ROOT/supabase/upgrade-test/fingerprint.sql" > "$WORK/after.txt"
 if ! diff -u "$WORK/before.txt" "$WORK/after.txt"; then echo "FAIL: data changed by the upgrade"; exit 1; fi
 echo "PASS  every table identical (rows and content), Auth users, identities and Storage objects"
 mismatch=$(psql_ -tAc "select count(*) from auth.users u join public.profiles p on p.id = u.id
