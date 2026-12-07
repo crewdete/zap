@@ -23,7 +23,9 @@ try {
   );
   console.log('PASS  Turnstile widget rendered and produced a token (test site key)');
   const [request] = await Promise.all([
-    page.waitForRequest((r) => r.url().includes('/functions/v1/auth-login') && r.method() === 'POST'),
+    page.waitForRequest(
+      (r) => r.url().includes('/functions/v1/auth-login') && r.method() === 'POST',
+    ),
     page.getByRole('button', { name: 'Entrar' }).click(),
   ]);
   const body = request.postDataJSON();
