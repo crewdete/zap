@@ -2,13 +2,18 @@
 -- Every public table (all user data and preferences), the Auth users (metadata compared
 -- without the "locale" key, which 20261210100200 adds on purpose), sessions and identities,
 -- and Storage objects. Any changed, added or lost row changes the line.
+-- Columns that a migration ADDS on purpose are left out of the row hash (their new values are
+-- checked by the migration's own constraints and pgTAP): profiles.username (20261211100000,
+-- NOT NULL + format check + unique index, backfilled from the e-mail's local part).
 \pset tuples_only on
 \pset format unaligned
 select format('%s %s %s', t.name, t.n, t.h) from (
   select 'public.' || c.relname as name,
          (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text as n,
          (xpath('/row/h/text()', query_to_xml(format(
-            'select md5(coalesce(string_agg(r::text, chr(10) order by r::text), '''')) as h from public.%I r', c.relname),
+            'select md5(coalesce(string_agg(j, chr(10) order by j), '''')) as h
+               from (select (to_jsonb(r) - %L::text[])::text as j from public.%I r) x',
+            case c.relname when 'profiles' then '{username}' else '{}' end, c.relname),
             false, true, '')))[1]::text as h
   from pg_class c join pg_namespace s on s.oid = c.relnamespace
   where s.nspname = 'public' and c.relkind = 'r'

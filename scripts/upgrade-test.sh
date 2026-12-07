@@ -85,6 +85,9 @@ mismatch=$(psql_ -tAc "select count(*) from auth.users u join public.profiles p 
 kept=$(psql_ -tAc "select raw_user_meta_data ->> 'custom' from auth.users where email = 'up-sup@upgrade.test'")
 [ "$kept" = kept ] || { echo "FAIL: other metadata keys were not kept"; exit 1; }
 echo "PASS  languages mirrored for e-mails, other metadata kept"
+uname=$(psql_ -tAc "select p.username from public.profiles p join auth.users u on u.id = p.id where u.email = 'up-sup@upgrade.test'")
+[ "$uname" = up-sup ] || { echo "FAIL: existing account got username '$uname' (expected up-sup)"; exit 1; }
+echo "PASS  existing accounts received a username from their e-mail (20261211100000)"
 code=$(signin)
 [ "$code" = 200 ] || { echo "FAIL: an existing user cannot sign in after the upgrade (HTTP $code)"; exit 1; }
 echo "PASS  existing users still sign in"
