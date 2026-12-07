@@ -14,12 +14,7 @@ The desktop app is a **Tauri 2 shell around the same web app** (`web/`, built in
 
 ## Deep links
 
-`zappro://<screen>?<query>` opens (or focuses) the app on that screen. Only the app's own screens are accepted: `/reset-password`, `/login`, `/forgot-password`, `/admin/…`, `/app/…`. Anything else is ignored (`web/src/desktop/deepLink.ts`, unit-tested).
-
-- **Password recovery from the app:** "Esqueceu a senha?" inside the app asks Supabase to send the link to `zappro://reset-password`. The e-mail button then opens the app, which verifies the one-time token itself.
-  - Hosted Supabase → Authentication → URL configuration → **Redirect URLs** must contain `zappro://reset-password`. Otherwise Supabase falls back to the website, which also works.
-- Some webmail clients do not open custom schemes. The e-mail also prints the link as text, and the website remains a fallback.
-- **Invitations** always open the website (the invitee usually has no app yet).
+`zappro://<screen>?<query>` opens (or focuses) the app on that screen. Only the app's own screens are accepted: `/login`, `/admin/…`, `/app/…`. Anything else is ignored (`web/src/desktop/deepLink.ts`, unit-tested). No e-mail links exist (username sign-in, [AUTHENTICATION.md](AUTHENTICATION.md)), so no redirect URL needs to be registered in Supabase.
 
 ## Data and updates (what is kept)
 

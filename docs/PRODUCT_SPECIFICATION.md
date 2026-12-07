@@ -156,9 +156,9 @@ Detailed rules: [BUSINESS_RULES.md § 4](BUSINESS_RULES.md#4-occurrence-lifecycl
 - Hierarchy **Condominium → Environment** (owner decision; towers and floors are not modelled, a
   free-text location is used instead). Environment names are free; manual order. (Per-environment
   resident guidance existed until Phase 05 and is permanently retired in Phase 06, BR-83.)
-- Staff: invitation by e-mail (the person sets their own password), edit, role, scope ("Todos"
-  for coordinators), assignments, suspension (temporary, with reason), deactivation, reactivation,
-  end sessions, resend access e-mail. Immediate revocation. Nobody changes their own access.
+- Staff: account creation by ADM (username + random 8-digit password shown once; no e-mail),
+  edit, role, scope ("Todos"), assignments, suspension (temporary, with reason), deactivation,
+  reactivation, end sessions, generate a new password. Immediate revocation. Nobody changes their own access.
 - QR templates (retired in Phase 04): fixed set of texts, versioned, with an explicit "apply to
   all existing / only new QR Codes" choice.
 - QR Codes: permanent tokens per environment, PNG/SVG label (marked TESTE), native sharing with
@@ -294,7 +294,7 @@ partly answered question stays open with its remaining scope narrowed.
 | Q-P11 | Attachment limits. | Owner: "Up to 5 photos - larger videos." Applied: 5 photos ≤ 10 MB, 1 video ≤ 100 MB / ≤ 120 s (browser-checked duration), all configurable (Phase 04, BR-64). **Retention** remains open (Phase 06). |
 | Q-P20 | May an encarregado have TODOS? | Yes, exactly like a coordinator, including future condominiums (owner decision, Phase 04, BR-02, BR-62). |
 | Q-P18 | Suspension vs deactivation of staff. | Suspension = temporary block with reason, assignments kept; deactivation = left the company; both reversible and both revoke access immediately (owner decision, Phase 03, BR-53). |
-| Q-P19 | How staff accounts are created. | Invitation e-mail; the person sets their own password; ADM never sees a password (owner decision, Phase 03, BR-60). |
+| Q-P19 | How staff accounts are created. | Created by an ADM with a username; the system generates an 8-digit password shown once; no e-mail (final owner decision, BR-60; replaces the Phase 03 invitation). |
 | Q-P10 | Production domain for QR Code URLs. | **Deliberately deferred** to the final deployment phase (Phase 06), before production QR Codes are generated and distributed. No production QR Code, printed material or permanent URL may be assumed before then (Phase 01.1). Tracked as deployment decision **D-01** in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#deferred-deployment-decisions). |
 | Q-P5 | Is an assumed occurrence exclusive to that encarregado? | Yes: only the encarregado who assumed may continue; no transfer in this phase (owner decision, Phase 05, BR-73). |
 | Q-P7 | Which status changes notify which role? | Owner matrix (Phase 05, BR-46): new → ADM, coordinators, encarregados with access; ASSUMIDO/EXECUÇÃO/CONCLUÍDO → coordinators; CIENTE → assignee (or all encarregados if none); closed and reopened → assignee + coordinators; MONITORAMENTO/observations → nobody; never the actor. |

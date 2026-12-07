@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import jsQR from 'jsqr';
 import { labelFilename, labelSvg, qrMatrix, qrUrl } from './qr';
-import { PublicUrlError, publicAppBaseUrl, resolveQrBase } from './publicUrl';
+import { PublicUrlError, resolveQrBase } from './publicUrl';
 import { OFFICIAL_PUBLIC_URL } from '../config/officialUrl';
 import { MANIFESTATION_CATEGORIES, isCategoryCode } from './categories';
 import { dbErrorKey } from './dbErrors';
@@ -104,18 +104,6 @@ describe('QR URLs', () => {
     expect(problem(() => resolveQrBase(undefined, 'http://192.168.0.9:3000', true))).toBe(
       'insecure',
     );
-  });
-
-  it('never uses a desktop origin for e-mail links', () => {
-    expect(publicAppBaseUrl(undefined, undefined, 'https://zap.example.com', false)).toBe(
-      'https://zap.example.com',
-    );
-    expect(publicAppBaseUrl('https://app.example.com/', 'https://f.example.com', 'x', true)).toBe(
-      'https://app.example.com',
-    );
-    expect(
-      problem(() => publicAppBaseUrl(undefined, undefined, 'http://tauri.localhost', true)),
-    ).toBe('missing');
   });
 
   it('rejects malformed tokens', () => {

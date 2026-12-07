@@ -1,16 +1,14 @@
 /**
  * Public URLs (docs/QR_CODE_SYSTEM.md § 2, docs/DEPLOYMENT.md § 3).
  *
- * Two different questions:
- *  1. QR base URL — what a PRINTED QR Code encodes. It must be permanent: an absolute https URL
+ * QR base URL — what a PRINTED QR Code encodes. It must be permanent: an absolute https URL
  *     on the official public URL (VITE_PUBLIC_FORM_BASE_URL; config/officialUrl.ts). localhost,
  *     IP addresses, Vercel preview/temporary hosts (every *.vercel.app host except the official
  *     production one) and desktop-app origins are refused, and QR generation is blocked
  *     with a clear error instead of producing a QR that will break later.
  *     Only development and local demo builds may use a loopback http(s) URL, and those labels
  *     keep the visible TEST marker.
- *  2. Auth redirect URL — where invite / recovery e-mail links land. It must be a web URL that
- *     an e-mail client can open, never the desktop app's internal origin.
+ * (No e-mail links exist: staff sign in with a username, docs/AUTHENTICATION.md.)
  */
 
 import { OFFICIAL_PUBLIC_HOST } from '../config/officialUrl';
@@ -98,31 +96,4 @@ export function qrBase(): QrBase {
     isDesktopApp() ? '' : window.location.origin,
     loopbackAllowed(),
   );
-}
-
-/**
- * Base URL for links sent by e-mail (invite, recovery). Prefers VITE_PUBLIC_APP_URL, then the
- * public form base, then — on the website only — the page origin. Never a desktop origin.
- */
-export function publicAppBaseUrl(
-  appUrl: string | undefined = import.meta.env.VITE_PUBLIC_APP_URL as string | undefined,
-  formUrl: string | undefined = import.meta.env.VITE_PUBLIC_FORM_BASE_URL as string | undefined,
-  origin: string = typeof window === 'undefined' ? '' : window.location.origin,
-  desktop: boolean = isDesktopApp(),
-): string {
-  for (const candidate of [appUrl, formUrl, desktop ? '' : origin]) {
-    const raw = candidate?.trim();
-    if (!raw) continue;
-    try {
-      const url = new URL(raw);
-      if (url.protocol === 'https:' || url.protocol === 'http:') return normalise(url);
-    } catch {
-      // try the next candidate
-    }
-  }
-  throw new PublicUrlError('missing');
-}
-
-export function authRedirectUrl(path: string): string {
-  return `${publicAppBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
 }

@@ -10,7 +10,7 @@
 | Auth users (passwords hashed) | `auth` schema in the same database | same |
 | Files (manifestation attachments, evidence) | Supabase Storage (S3) | **Not** included in database backups. See § 2.3. |
 | Code, migrations, templates, configuration | This Git repository | GitHub |
-| Secrets (VAPID private key, SMTP, signing keys, DSN) | Supabase / GitHub secrets, owner's password manager | Owner. Losing the VAPID key forces every push subscription to re-subscribe; losing the updater key means installed apps can't verify new updates. |
+| Secrets (VAPID private key, signing keys, DSN) | Supabase / GitHub secrets, owner's password manager | Owner. Losing the VAPID key forces every push subscription to re-subscribe; losing the updater key means installed apps can't verify new updates. |
 
 ## 2. Strategy for production
 

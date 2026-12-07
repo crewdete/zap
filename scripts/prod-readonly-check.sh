@@ -9,8 +9,7 @@
 # The token stays in the environment of this shell; it is never written to disk or logged.
 # Field names follow the Management API (GET /v1/projects/{ref}/config/auth). A field the API
 # does not return is reported as UNKNOWN (check it in the dashboard), never as a pass.
-# Written before any production project existed: run it once access exists and read the
-# output; it has not yet been exercised against a real project.
+# Not yet exercised with a Management API token (none is available in the build environment).
 # =============================================================================
 set -uo pipefail
 REF="${1:?usage: prod-readonly-check.sh <project-ref>}"
@@ -40,31 +39,27 @@ echo "== authentication"
 AUTH=$(get /config/auth) || { echo "cannot read auth config"; exit 2; }
 check "Site URL" '.site_url' "$URL"
 allow=$(jq -r '.uri_allow_list // ""' <<<"$AUTH")
-for u in "$URL/reset-password" "zappro://reset-password"; do
-  if tr ',' '\n' <<<"$allow" | grep -qxF "$u"; then pass "redirect URL $u"; else bad "redirect URL $u missing"; fi
-done
-if tr ',' '\n' <<<"$allow" | grep -q '\*'; then bad "redirect allowlist contains a wildcard: $allow"; else pass "no wildcard redirect URL"; fi
+if [ -z "$allow" ]; then pass "no redirect URLs (no e-mail links exist)"; else bad "redirect allowlist should be empty: $allow"; fi
 check "self sign-up disabled" '.disable_signup' true
-check "e-mail auto-confirm off" '.mailer_autoconfirm' false
-check "secure e-mail change (both addresses)" '.mailer_secure_email_change_enabled' true
 check "refresh token rotation" '.refresh_token_rotation_enabled' true
-check "minimum password length" '.password_min_length' 10
-echo "INFO     password requirements: $(jq -r '.password_required_characters // "not returned"' <<<"$AUTH") (expected: lower + upper letters + digits)"
-check "per-account lockout hook enabled" '.hook_password_verification_attempt_enabled' true
-check "lockout hook target" '.hook_password_verification_attempt_uri' 'pg-functions://postgres/public/zpc_password_verification_attempt'
-check "CAPTCHA enabled" '.security_captcha_enabled' true
-check "CAPTCHA provider" '.security_captcha_provider' turnstile
+check "minimum password length" '.password_min_length' 8
+req=$(jq -r '.password_required_characters // ""' <<<"$AUTH")
+if [ -z "$req" ]; then pass "no password character-class requirement (8-digit passwords)"; else bad "password requirements '$req' would refuse 8-digit passwords"; fi
+check "secure password change off" '.security_update_password_require_reauthentication' false
+check "Send Email hook enabled" '.hook_send_email_enabled' true
+check "Send Email hook discards" '.hook_send_email_uri' 'pg-functions://postgres/public/zpc_send_email_discard'
+echo "INFO     CAPTCHA: $(jq -r '.security_captcha_enabled // "not returned"' <<<"$AUTH") (optional; needs VITE_TURNSTILE_SITE_KEY too)"
 smtp=$(jq -r '.smtp_host // ""' <<<"$AUTH")
-if [ -n "$smtp" ]; then pass "custom SMTP host set ($smtp), sender $(jq -r '.smtp_admin_email // "?"' <<<"$AUTH")"; else bad "custom SMTP not configured (built-in mailer cannot reach staff)"; fi
+[ -z "$smtp" ] && pass "no SMTP (the system sends no e-mail)" || echo "INFO     SMTP host set ($smtp): unused, the Send Email hook discards every message"
 
 echo "== Edge Functions"
 FN=$(get /functions) || FN='[]'
-for f in admin-users occurrence-media public-form dispatch-push health; do
+for f in auth-login admin-users occurrence-media public-form dispatch-push health; do
   row=$(jq -c --arg f "$f" '.[] | select(.slug == $f)' <<<"$FN")
   if [ -z "$row" ]; then bad "function $f not deployed"; continue; fi
   jwt=$(jq -r '.verify_jwt' <<<"$row")
   case "$f" in
-    public-form|dispatch-push|health) want=false ;;
+    auth-login|public-form|dispatch-push|health) want=false ;;
     *) want=true ;;
   esac
   [ "$jwt" = "$want" ] && pass "function $f (verify_jwt=$jwt)" || bad "function $f verify_jwt=$jwt (expected $want)"
@@ -72,8 +67,11 @@ done
 
 echo "== Edge secrets (names only)"
 SEC=$(get /secrets) || SEC='[]'
-for s in VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT ALLOWED_ORIGINS ZPC_RELEASE ZPC_ENVIRONMENT; do
-  jq -e --arg s "$s" 'any(.[]; .name == $s)' <<<"$SEC" >/dev/null && pass "secret $s present" || bad "secret $s missing"
+for s in VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT; do
+  jq -e --arg s "$s" 'any(.[]; .name == $s)' <<<"$SEC" >/dev/null && pass "secret $s present" || unknown "secret $s missing (Web Push stays off until set)"
+done
+for s in ALLOWED_ORIGINS PUBLIC_FORM_CLIENT_IP ZPC_RELEASE ZPC_ENVIRONMENT; do
+  jq -e --arg s "$s" 'any(.[]; .name == $s)' <<<"$SEC" >/dev/null && echo "INFO     secret $s set (overrides the hosted default)" || pass "secret $s unset (hosted default)"
 done
 jq -e 'any(.[]; .name == "SENTRY_DSN")' <<<"$SEC" >/dev/null && pass "secret SENTRY_DSN present" || unknown "SENTRY_DSN not set (monitoring off)"
 jq -e 'any(.[]; .name == "PUSH_TEST_ENDPOINT_ORIGINS")' <<<"$SEC" >/dev/null && bad "PUSH_TEST_ENDPOINT_ORIGINS must not exist in production" || pass "no test-only push origins"

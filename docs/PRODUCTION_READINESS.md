@@ -1,18 +1,20 @@
 # Production readiness — Phase 06
 
-Status: **prepared, not deployed.** No production domain, hosting, Supabase project, push
-credentials or production QR Codes exist or were created. Everything below needs **owner
-approval** before it is carried out. Nothing in this repository registers accounts or creates
-paid services.
+> **Current status (2026-12-07): superseded by [DEPLOYMENT.md](DEPLOYMENT.md).** D-01 = `https://zappro-beige.vercel.app`,
+> D-02 = Vercel, D-03 = Supabase project `wuoctfmpcxwanspeyxcb` (São Paulo), D-04 = **no e-mail at
+> all** (username sign-in) and client address from `cf-connecting-ip`. The checklist below is kept
+> as the Phase 06 record, with e-mail items replaced.
+
+Status in Phase 06: prepared, not deployed.
 
 ## 1. Decisions the owner must make
 
 | ID | Decision | Why it matters | Blocks |
 |---|---|---|---|
-| D-01 | **Production domain** (e.g. a subdomain of the owner's company domain) | Printed into every QR Code; changing it later means reprinting every QR | Production QR Codes, auth redirects, email links, push origin |
+| D-01 | **Production domain** (e.g. a subdomain of the owner's company domain) | Printed into every QR Code; changing it later means reprinting every QR | Production QR Codes, push origin |
 | D-02 | **Frontend hosting** | Serves the SPA, the Service Worker and security headers | Deployment |
 | D-03 | **Supabase project** (region, plan, who owns the account) | Database, Auth, Storage, Edge Functions, cron | Deployment |
-| D-04 | **Email sender** (SMTP provider and from-address for invitations / password reset) and confirmation of the client-IP header behind the hosted gateway | Supabase's built-in mailer is rate-limited and not for production | Staff onboarding |
+| D-04 | ~~Email sender~~ — **decided: no e-mail** (ADM-created username accounts); client-IP header = `cf-connecting-ip` on the hosted platform | — | — |
 | D-05 | **VAPID subject** (a `mailto:` or `https:` contact for push services) | Required by push services | Push in production |
 
 Staging: **none exists.** Recommended: a second, free-tier Supabase project plus a preview deploy on
@@ -27,12 +29,11 @@ Once D-01 is chosen (example `https://app.example.com`, public form on the same 
 | Web build | `VITE_PUBLIC_FORM_BASE_URL` | `https://app.example.com` (QR Codes encode `<base>/q/<token>`) |
 | Web build | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY` | From the production project (public values only) |
 | Supabase Auth | Site URL | `https://app.example.com` |
-| Supabase Auth | Additional redirect URLs | `https://app.example.com/reset-password` (+ invitation landing) |
-| Supabase Auth | Email templates | Links use the Site URL; the invite template is in `supabase/templates/` |
+| Supabase Auth | Redirect URLs | none (no e-mail links exist) |
 | Edge Function secrets | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Generated once (`node web/scripts/generate-vapid.mjs`), stored **only** as function secrets |
-| Edge Function secrets | `PUBLIC_FORM_CLIENT_IP` | Confirm on the hosted gateway (default `xff-right`) |
+| Edge Function secrets | `PUBLIC_FORM_CLIENT_IP` | Unset: hosted default `cf-connecting-ip` (verified) |
 | Database | `private.push_settings.dispatch_url` / auth secret | URL of the production `dispatch-push` function and a random shared secret |
-| Edge Functions | CORS | Currently `*` (bearer tokens, no cookies); may be narrowed to the production origin |
+| Edge Functions | CORS | Hosted default: official URL + Windows app only |
 | Hosting | HTTPS | Mandatory: Service Workers and push only work on HTTPS |
 
 **QR URL stability.** A QR Code contains only `<base>/q/<public_token>`. The token is random and
@@ -91,7 +92,7 @@ against a mock push service (encryption, VAPID signature, 410 revocation, retrie
 Any static host with HTTPS, SPA fallback (`/* → /index.html`) and custom headers works, e.g.
 Cloudflare Pages, Netlify, Vercel, or a Supabase-adjacent static host. Requirements:
 
-- SPA fallback for `/admin/*`, `/app/*`, `/q/*`, `/occurrences/*`, `/reset-password`.
+- SPA fallback for `/admin/*`, `/app/*`, `/q/*`, `/occurrences/*`.
 - `sw.js` and `index.html` with `Cache-Control: no-cache`; hashed assets cacheable for a year.
 - Security headers (to configure on the host, then verify): `Strict-Transport-Security`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
@@ -103,10 +104,10 @@ Cloudflare Pages, Netlify, Vercel, or a Supabase-adjacent static host. Requireme
 - [ ] D-01…D-05 approved and recorded.
 - [ ] Staging project created by/with the owner; migrations applied with `supabase db push`;
       pgTAP suite run against staging.
-- [ ] Edge Functions deployed (`public-form`, `occurrence-media`, `admin-users`, `dispatch-push`)
+- [ ] Edge Functions deployed (`auth-login`, `public-form`, `occurrence-media`, `admin-users`, `dispatch-push`, `health`)
       with secrets set; `verify_jwt` as in `supabase/config.jsonc`.
 - [ ] Storage buckets private (migration creates them; verify).
-- [ ] SMTP configured; invitation and reset emails received and links working.
+- [ ] Supabase Auth settings as in AUTHENTICATION.md § 4.1 (sign-ups off, Send Email hook discarding, password length 8).
 - [ ] Push procedure §4 completed on real devices.
 - [ ] Security headers verified; external penetration test (recommended).
 - [ ] Backups enabled on the Supabase plan; restore procedure tested once.

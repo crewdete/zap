@@ -62,7 +62,7 @@ Key principles:
 | Backend | **Supabase** (no custom API server) | **APPROVED** (ADR-001) | |
 | Database | **PostgreSQL through Supabase** (local config `major_version: 17`) | **APPROVED** | The hosted project version must match; verify with `SHOW server_version`. |
 | Access control | **PostgreSQL Row Level Security** | **APPROVED** | Implemented for Phase 01 tables. |
-| Auth | **Supabase Auth**, email + password, public sign-up disabled | **APPROVED** | Local config hardened in Phase 01; the hosted project must match (§ 9). |
+| Auth | **Supabase Auth**, username + 8-digit password through `auth-login` (private undeliverable Auth address, no e-mail), public sign-up disabled | **APPROVED** | Local config hardened in Phase 01; the hosted project must match (§ 9). |
 | File storage | **Supabase Storage**, private buckets | **APPROVED** | Phase 04. |
 | Realtime | **Supabase Realtime** (Postgres Changes; later Broadcast on private channels if needed) | **APPROVED** | Phase 05. |
 | Server-side operations | **Supabase Edge Functions** (Deno, TypeScript) and **secure database functions** (SECURITY DEFINER, `private` schema) | **APPROVED** | Phases 02–05. |
@@ -109,7 +109,7 @@ Key principles:
 
 **Decided in Phase 02: the frontend lives in `web/`** (keeps Node and Deno tooling separate).
 As implemented: `web/src/{app,auth,components,i18n,lib,pages,styles}`, `web/e2e/` (Playwright),
-`supabase/tests/database/` (pgTAP), `supabase/templates/` (auth email templates),
+`supabase/tests/database/` (pgTAP),
 `.github/workflows/ci.yml`. `features/` folders appear with the first feature modules.
 
 **Phase 02 dependencies** (exact versions in `web/package.json`; `npm audit`: 0 vulnerabilities):
@@ -164,7 +164,7 @@ Route areas: `/q/:token` (public, no auth, no Supabase session), `/login`, `/adm
 
 | Function | Caller | Purpose | Phase |
 |---|---|---|---|
-| `admin-users` | Admin (JWT verified + `is_admin` re-checked in DB through the caller's own JWT, so the session check of BR-54 applies) | **Implemented in Phase 03**: `invite` (Auth invitation + `admin_create_staff_profile`, rolled back if the profile fails), `update_email`, `set_status` (DB status first, then Auth ban/unban), `resend_access_email`. Explicit input validation; redirect URL restricted to the configured site. | 03 |
+| `admin-users` | Admin (JWT verified + `is_admin` re-checked in DB through the caller's own JWT, so the session check of BR-54 applies) | `create_account` (Auth user with a server-generated 8-digit password + `admin_create_account_profile`, rolled back if the profile fails), `reset_password` (new password shown once, sessions ended), `set_status` (DB status first, then Auth ban/unban). Explicit input validation. `auth-login` (public) performs username sign-in with lockout. | 03 |
 | `public-form` | Anonymous (`verify_jwt = false`; public key only) | **Implemented in Phase 04**. One function for the whole flow: `GET ?token` resolves the form payload (condominium, environment, level, guidance, fixed categories, limits; no ids); `upload` validates and issues a single-use signed URL to the private bucket; `submit` checks idempotency, rate limits and the real file signature of every attachment, then stores the manifestation through `public_form_submit`. Safe error codes only. The planned `submit-manifestation` function was merged into it. Occurrence creation is Phase 05. CAPTCHA not added (not requested; rate limits instead). | 04 |
 | `dispatch-push` | Database (outbox) / scheduled | Send Web Push messages with VAPID, prune expired subscriptions. | 05 |
 
@@ -268,13 +268,11 @@ environment only, and refuses non-localhost URLs.
 ## 9. External configuration required (not available in Phase 01)
 
 - Hosted Supabase project(s) (staging and production recommended), with: public sign-up disabled,
-  anonymous sign-ins disabled, password policy matching `supabase/config.jsonc`, SMTP provider for
-  password-reset emails, site URL / redirect URLs for the real domain.
+  anonymous sign-ins disabled, minimum password length 8, Send Email hook discarding all mail,
+  site URL (no redirect URLs; no e-mail exists). See [AUTHENTICATION.md § 4.1](AUTHENTICATION.md).
 - Production domain: **deliberately deferred** to the final deployment phase (decision D-01). It must be selected before production QR Codes are generated and distributed.
 - VAPID key pair; CAPTCHA provider account (if adopted).
 - First administrator: documented dashboard procedure in [AUTHENTICATION.md § 6](AUTHENTICATION.md#6-first-administrator-provisioning).
-- Password-recovery email template and redirect URLs mirrored from `supabase/config.jsonc` /
-  `supabase/templates/recovery.html` ([AUTHENTICATION.md § 4](AUTHENTICATION.md#4-password-recovery)).
 
 ## 10. Architecture Decision Records
 

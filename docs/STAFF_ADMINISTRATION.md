@@ -1,7 +1,8 @@
 # Zap Pro Connect — Staff Administration
 
-> Status: **implemented in Phase 03**. Rules: BR-01..BR-06, BR-16..BR-21, BR-53..BR-56, BR-60.
-> Migration: `20261205100000_staff_status_and_session_revocation.sql`.
+> Status: **implemented in Phase 03; account creation replaced by username accounts (no e-mail)**.
+> Rules: BR-01..BR-06, BR-16..BR-21, BR-53..BR-56, BR-60.
+> Migrations: `20261205100000_staff_status_and_session_revocation.sql`, `20261211100000_username_sign_in.sql`.
 > Edge Function: `supabase/functions/admin-users`. UI: `/admin/team`, `/admin/team/new`,
 > `/admin/team/:id`.
 
@@ -14,7 +15,7 @@
 | Field supervisor (`supervisor`, encarregado) | `assigned` or `all` (TODOS, since Phase 04, owner decision) | required when `assigned`; **none** when `all` |
 
 **TODOS (Phase 04, A3, BR-02, BR-62).**
-- In the invitation and staff screens, a "TODOS" option sits above the list of condominiums.
+- In the account creation and staff screens, a "TODOS" option sits above the list of condominiums.
 - While it is checked, the individual choices are shown checked and locked, so the screen can
   never show a mixed state.
 - Saving TODOS removes any individual assignment rows.
@@ -71,51 +72,69 @@ administrator to retry.
 Nobody can change their own role, scope, status, suspension or session revocation, **administrators
 included** (trigger `profiles_guard_update`, error 42501). The UI shows a notice and disables those
 controls on the administrator's own page. Non-admins cannot change any of these fields for anyone,
-nor their own email. URL or API manipulation does not help: the checks are in the database.
+nor their own username. URL or API manipulation does not help: the checks are in the database.
 
-## 5. Creating accounts: invitation (BR-60, owner decision)
+## 5. Creating accounts (ADM only, no e-mail)
 
-There is no public registration. ADM invites a person:
+There is no public registration, no invitation and no e-mail. Only an ADM creates accounts
+(Equipe → **Criar conta**), and an ADM may create another ADM:
 
-1. Browser → `admin-users` (`invite`) with the **administrator's own JWT**.
-2. The function validates the caller (`GET /auth/v1/user` + profile through RLS: active,
-   non-suspended ADM).
-3. Creates the Auth user **without a password** and unconfirmed (Auth admin API, service key).
-4. Calls `admin_create_staff_profile` **with the administrator's JWT** (SECURITY INVOKER: RLS,
-   grants, BR-56 and audit apply; the audit log names the administrator). On failure the Auth user
-   is deleted and nothing is sent.
-5. Only then sends the invitation e-mail (`supabase/templates/invite.html`, pt-BR/en/es). The link
-   is `/reset-password?token_hash=…&type=invite`; the person chooses their own password there.
-   ADM never sees or sets a password.
+1. The ADM enters the full name, a **username** (`^[a-z0-9][a-z0-9._-]{2,31}$`, unique, case
+   insensitive), optional phone, the role (ADM / COORDENADOR / ENCARREGADO), the scope/condominiums
+   and the language.
+2. Browser → `admin-users` (`create_account`) with the **administrator's own JWT**. The function
+   validates the caller (`GET /auth/v1/user` + profile through RLS: active, non-suspended ADM).
+3. It generates the password on the server: **exactly 8 decimal digits** from the platform CSPRNG
+   without modulo bias (`supabase/functions/_shared/password.ts`).
+4. It creates the Auth user, **confirmed and active at once**, with a private random address
+   `u-<32 hex>@accounts.zappro.invalid` (RFC 2606 `.invalid`: undeliverable). The address is never
+   stored in `profiles`, never returned to the browser and never shown.
+5. It calls `admin_create_account_profile` **with the administrator's JWT** (RLS, grants, BR-56
+   and audit apply; the audit log names the administrator). On failure the Auth user is deleted.
+6. The response carries the username and the password **once** (`Cache-Control: no-store`). The
+   UI shows them in a one-time credentials panel with a copy button; leaving the page discards them.
+   The password is never stored, logged or viewable again; Supabase Auth keeps only its bcrypt hash.
 
-"Reenviar e-mail de acesso" re-sends the invitation if the account was never activated, otherwise a
-password-reset link. Refused for suspended/deactivated accounts. The team list shows
-"Convite pendente" until the person activates the account (`admin_staff_auth_status`, ADM-only).
+Non-admins cannot create accounts: the function refuses them (403) and the RPC re-checks
+`private.is_admin()` in the database.
 
-## 6. Where privileged credentials live
+## 6. New password (replaces e-mail recovery)
+
+There is no "forgot password". A person who lost the password asks an ADM, who uses **Gerar nova
+senha** on the person's page (`admin-users` → `reset_password`):
+
+- a new 8-digit password is generated on the server and shown once to the ADM;
+- the old password stops working immediately;
+- every open session of the person is ended (`admin_revoke_staff_sessions`) and any sign-in
+  lockout is lifted (`admin_clear_login_lockout`), both audited;
+- an ADM cannot reset their own password here (another ADM must do it), so a stolen ADM session
+  cannot silently take over the account's password.
+
+## 7. Where privileged credentials live
 
 The service key is used **only** inside the `admin-users` Edge Function, for the Auth admin API
-(create user, invite, email change, ban/unban, rollback). It is provided by the Supabase platform
-and never reaches the browser (bundle scan `npm run check:secrets`). All database writes use the
-caller's JWT.
+(create user, set password, ban/unban, rollback), and inside `auth-login` for the two sign-in
+ledger RPCs. It is provided by the Supabase platform and never reaches the browser (bundle scan
+`npm run check:secrets`). All database writes on behalf of an ADM use the caller's JWT.
 
-## 7. Actions
+## 8. Actions
 
 | UI | Server |
 |---|---|
-| Convidar pessoa | `admin-users` → `invite` |
+| Criar conta | `admin-users` → `create_account` |
 | Dados pessoais (name, phone) | `profiles` update (RLS) |
-| E-mail | `admin-users` → `update_email` (Auth + profile; reverts Auth on failure) |
 | Perfil e acesso | RPC `admin_set_staff_access(user, role, scope, condominium_ids)` (replace-all) |
 | Suspender / Desativar / Reativar | `admin-users` → `set_status` → RPC `admin_set_staff_status` + Auth ban/unban |
 | Encerrar sessões | RPC `admin_revoke_staff_sessions` |
-| Reenviar e-mail de acesso | `admin-users` → `resend_access_email` |
+| Gerar nova senha | `admin-users` → `reset_password` |
 | Permissões efetivas | read-only summary derived from saved role/scope/assignments |
 
-## 8. Tests
+## 9. Tests
 
-pgTAP `02_management.test.sql` (revocation with a still-valid JWT, suspension, deactivation,
-self-change refusal, last admin, BR-56, promotions, non-admin denial, audit) and E2E
-`web/e2e/admin.spec.ts` (invitation via Mailpit, immediate revocation of an open session with
-refresh-token check, reactivation, self-change refusal through UI and API, non-admin denial of the
-function and RPCs).
+pgTAP `02_management.test.sql` and `08_username_sign_in.test.sql` (revocation with a still-valid
+JWT, suspension, deactivation, self-change refusal, last admin, BR-56, non-admin denial, username
+rules, sign-in ledger and lockout, audit). E2E `web/e2e/accounts.spec.ts` (ADM creates ADM /
+COORDENADOR / ENCARREGADO and each signs in with the shown credentials; non-admins cannot create,
+reset or self-promote; new password; lockout and no enumeration; no e-mail anywhere) and
+`web/e2e/admin.spec.ts` (immediate revocation of an open session with refresh-token check,
+reactivation, self-change refusal through UI and API).

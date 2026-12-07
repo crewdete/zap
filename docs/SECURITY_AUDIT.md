@@ -1,3 +1,32 @@
+# Final production audit — username accounts, no e-mail (2026-12-07)
+
+Scope: the username sign-in redesign and the production project `wuoctfmpcxwanspeyxcb`
+(Supabase, São Paulo) + Vercel project `zappro`.
+
+| Severity | Finding | Status |
+|---|---|---|
+| High (operational) | Production Auth had **sign-ups enabled** (`/auth/v1/settings` → `disable_signup: false`). A self-registered Auth user gets nothing (no profile ⇒ RLS returns nothing; the app signs it out), but it should not exist. | **owner action:** dashboard → Authentication → sign-ups off (AUTHENTICATION.md § 4.1). No MCP/API path available here. |
+| Medium | 8-digit numeric passwords (10^8 values) are weak on their own. | mitigated: server-side lockout per username (5/15 min) and per client address (30/15 min), uniform answers, no enumeration; residual risk documented (AUTHENTICATION.md § 4) |
+| Medium | Client address for rate limits depended on an unverified gateway header (former D-04). | **fixed:** hosted default `cf-connecting-ip` (set by the platform edge, equal to the gateway's `x-real-ip` in production logs); `_shared/clientIp.ts`, unit-tested |
+| Info | Advisor `rls_enabled_no_policy` on `private.login_attempts`. | intended: service-role-only ledger, no API exposure (`private` schema), no grants to `anon`/`authenticated` |
+| Info | Advisor `authenticated_security_definer_function_executable` (18 RPCs). | intended: each RPC re-checks the caller (`private.is_admin()` / effective user, scope) inside; none is executable by `anon` |
+
+**Verified against production (read-only or non-data-changing):**
+- schema fingerprint equal to the tested local stack; 17 migrations recorded;
+- the six Edge Functions deployed with the intended `verify_jwt`; CORS allows only the official
+  origin (and the Windows app), other origins get no `Access-Control-Allow-Origin`;
+- `auth-login` answers an unknown username with the generic `401 invalid_credentials`;
+- `admin-users` refuses a request without a token (gateway 401); `dispatch-push` refuses a wrong
+  secret; `public-form` answers an unknown token with `unavailable`;
+- no service-role or secret key in the Vercel variables (publishable key and URL only).
+
+**Not verified against production (no account exists yet, and test data is not created in
+production):** account creation, sign-in with real credentials, password reset. These are covered
+by the local E2E suite (`web/e2e/accounts.spec.ts`, tests 1–9) and must be confirmed by the owner
+with the first administrator (AUTHENTICATION.md § 6).
+
+---
+
 # Production infrastructure audit — Part 2 (2026-12-07)
 
 Read-only review plus targeted tests, on the local stack and disposable stacks. **No hosted Supabase project exists**, so no hosted behaviour was observed.

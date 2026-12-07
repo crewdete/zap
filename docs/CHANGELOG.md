@@ -3,6 +3,32 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Production launch] — 2026-12-07 — Username accounts, no e-mail (package version unchanged, 1.0.0)
+
+### Migration notes
+- `20261211100000_username_sign_in.sql` (additive): `profiles.username` (backfilled from existing
+  e-mails' local part, unique), `profiles.email` becomes nullable, sign-in ledger
+  `private.login_attempts`, RPCs `zpc_login_begin` / `zpc_login_record` (service role only),
+  `admin_create_account_profile`, `admin_clear_login_lockout`, Send Email hook
+  `zpc_send_email_discard`. No QR token changes. Existing rows kept.
+
+### Changed
+- Sign-in is **username + 8-digit password** through the new `auth-login` Edge Function, with
+  per-username and per-address lockout and uniform answers (no enumeration).
+- Accounts are created only by an ADM (also ADM → ADM): the server generates a random 8-digit
+  password, the account is active at once and the credentials are shown once.
+- Lost password: an ADM generates a new one ("Gerar nova senha"); sessions end.
+- Edge Functions read the client address from `cf-connecting-ip` on hosted projects by default.
+
+### Removed
+- All e-mail: invitation, password recovery, e-mail change and re-authentication flows, their
+  templates and generator, `/forgot-password` and `/reset-password`, e-mail fields. Supabase Auth
+  hands any message to a hook that discards it.
+
+### Deployed
+- Supabase production project `wuoctfmpcxwanspeyxcb` (schema + six Edge Functions), Vercel
+  production variables. See DEPLOYMENT.md § 3.
+
 ## [1.0.0 — Phase 10] — 2026-12-07 — Security, infrastructure, Windows app (not published)
 
 Production **preparation** only: nothing was published, no production project was created, and no data was reset. All migrations are additive.

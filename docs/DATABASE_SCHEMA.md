@@ -79,7 +79,8 @@ erDiagram
 |---|---|---|
 | `id` | uuid **PK**, FK → `auth.users(id)` `on delete restrict` | Auth user cannot be deleted while a profile exists (preserves attribution). |
 | `full_name` | text not null | 1–200 chars (trimmed). |
-| `email` | text not null | Copy of auth email for admin listing; unique on `lower(email)`; changed only server-side. |
+| `email` | text **null** | Legacy copy of an Auth e-mail; **null** for every account created since `20261211100000` (accounts have no e-mail). Unique on `lower(email)` when present. |
+| `username` | text not null, unique | Sign-in name, `^[a-z0-9][a-z0-9._-]{2,31}$`, stored lower-case; changed only by an admin (`20261211100000`). |
 | `phone` | text null | ≤ 40 chars. |
 | `role` | `app_role` not null | |
 | `condominium_scope` | `condominium_scope` not null | Defaulted by trigger: admin/coordinator → `all`, supervisor → `assigned`. |
@@ -96,7 +97,7 @@ erDiagram
 coordinator ⇒ either. `profiles_deactivation_consistent` — `is_active = (deactivated_at is null)`.
 `profiles_preferred_locale_check` — `preferred_locale in ('pt-BR', 'en', 'es')`.
 `profiles_suspension_reason_required`, `profiles_suspension_only_when_active` (Phase 03).
-**Indexes**: PK; unique `lower(email)`; partial `(role) where is_active`.
+**Indexes**: PK; unique `lower(email)`; unique `username`; partial `(role) where is_active`.
 **Triggers**: `profiles_apply_defaults` (BR-03), `profiles_set_updated_at`,
 `profiles_guard_update` (non-admins may change only `full_name`, `phone`, `preferred_locale`), `profiles_protect_last_admin` (BR-18),
 `profiles_guard_locale` (only the user changes their own `preferred_locale`, admins included; BR-52), `profiles_audit`.
@@ -104,8 +105,10 @@ Phase 03: `profiles_guard_update` also refuses self-changes of role/scope/status
 `profiles_revoke_sessions` deletes `auth.sessions`/refresh tokens on suspension, deactivation or
 `sessions_revoked_at` (BR-54); deferred constraint trigger `profiles_require_assignments` (BR-56).
 **Access**: SELECT own row or admin. UPDATE own row (active users; restricted columns) or admin.
-No DELETE. Since Phase 03, INSERT is admin-only through `admin_create_staff_profile`, called by
-the `admin-users` Edge Function after it creates the Auth user by invitation (BR-60).
+No DELETE. INSERT is admin-only through `admin_create_account_profile`, called by the
+`admin-users` Edge Function after it creates the Auth user (BR-60, username accounts).
+`private.login_attempts` (service role only) is the sign-in ledger used by `auth-login`
+(`zpc_login_begin` / `zpc_login_record`; rows older than one day are purged).
 Column grant for `authenticated` excludes `id`, `email`, `created_*`; UPDATE on
 `preferred_locale` is granted (Phase 02).
 

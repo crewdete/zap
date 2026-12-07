@@ -34,10 +34,11 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | Administration area of the app (`/admin`) | ✅ | ❌ (access denied) | ❌ | ❌ | ❌ | I (UX; data protected by RLS) |
 | Profiles — change role / scope / assignments / status | ✅ others only (BR-55; not the last active admin, BR-18) | ❌ | ❌ | ❌ | ❌ | I |
 | Profiles — change own role / scope / assignments / status | ❌ (BR-55, admins included) | ❌ | ❌ | ❌ | ❌ | I |
-| Profiles — change email | ✅ via `admin-users` only | ❌ | ❌ | ❌ | ❌ | I |
-| Staff users — invite (create) / resend access e-mail | ✅ via `admin-users` | ❌ | ❌ | ❌ | ❌ | I |
+| Profiles — change username | ✅ (others) | ❌ | ❌ | ❌ | ❌ | I |
+| Staff users — create account (ADM, COORDENADOR, ENCARREGADO) | ✅ via `admin-users` | ❌ | ❌ | ❌ | ❌ | I |
+| Staff users — generate a new password | ✅ others only, via `admin-users` | ❌ | ❌ | ❌ | ❌ | I |
 | Staff users — suspend / deactivate / reactivate / end sessions | ✅ others only | ❌ | ❌ | ❌ | ❌ | I |
-| Staff users — read sign-in / invitation status | ✅ (`admin_staff_auth_status`) | ❌ (empty result) | ❌ | ❌ | ❌ | I |
+| Staff users — read sign-in status | ✅ (`admin_staff_auth_status`) | ❌ (empty result) | ❌ | ❌ | ❌ | I |
 | **Condominiums** — read | ✅ all | ✅ all (dynamic) | 🔸 | 🔸 | ❌ | I |
 | Condominiums — create / edit / archive | ✅ | ❌ | ❌ | ❌ | ❌ | I |
 | **Condominium assignments** — read own | ✅ | ✅ | ✅ | ✅ | ❌ | I |
@@ -102,7 +103,7 @@ scope `all` (TODOS) ⇒ every condominium, including ones created later; scope `
 | `public-form` Edge Function (no session; token-only resolution; signature checks; safe errors) | `supabase/functions/public-form/index.ts` |
 | Phase 05: `occurrences`, `occurrence_events`, `occurrence_attachments`, `notifications`, `push_subscriptions` RLS (read in scope / own rows), no client writes, append-only triggers, `occurrence_*` workflow functions (role, scope, assignee and state checks), private bucket `occurrence-evidence`, service-only push functions | `20261207100000_occurrences.sql` |
 | `occurrence-media` Edge Function (user JWT for every permission check; signed URLs only after RLS allows the row; content-signature verification) and `dispatch-push` (database-held secret; endpoint allowlist) | `supabase/functions/occurrence-media/`, `supabase/functions/dispatch-push/` |
-| `admin-users` Edge Function (service role kept server-side; caller re-checked with `is_admin` through the caller's own JWT; Auth ban/unban, invite, e-mail change) | `supabase/functions/admin-users/index.ts` |
+| `admin-users` Edge Function (service role kept server-side; caller re-checked with `is_admin` through the caller's own JWT; Auth create user, set password, ban/unban) | `supabase/functions/admin-users/index.ts` |
 
 Verified in Phase 01 with behavioural SQL tests. Since Phase 02 they are permanent regression tests:
 `supabase/tests/database/01_access_control.test.sql` (pgTAP, every role including anon and

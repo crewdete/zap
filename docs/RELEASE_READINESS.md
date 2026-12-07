@@ -2,7 +2,11 @@
 
 Date: 2026-12-07 · Branch `claude/zap-pro-connect-phase-01-aqg6yl` · Part 1 `423aacf` · Part 2 `bc6bae4` · Official URL `https://zappro-beige.vercel.app`
 
-## Verdict: **NOT READY** for production release
+> **Superseded (2026-12-07):** the production Supabase project now exists (`wuoctfmpcxwanspeyxcb`),
+> e-mail is **no longer needed** (username accounts, [EMAIL.md](EMAIL.md)), and the launch status is in
+> [LAUNCH_REPORT.md](LAUNCH_REPORT.md). The text below is the Part 2 record.
+
+## Verdict (Part 2): **NOT READY** for production release
 
 The code is ready, but the production infrastructure does not exist yet. Releasing still requires:
 - a production Supabase project;
