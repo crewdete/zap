@@ -45,6 +45,12 @@ test('System is the default and follows the operating system', async ({ browser 
     expect(await dataTheme(page)).toBeNull();
     expect(await bodyBg(page)).toBe(bg);
     await shot(page, `theme-system-${scheme}-login`);
+    if (scheme === 'light') {
+      // Signed out: the stand-alone button.
+      await page.getByTestId('theme-selector').click();
+      await page.getByTestId('theme-dark').click();
+      expect(await bodyBg(page)).toBe(DARK_BG);
+    }
     await ctx.close();
   }
 });
@@ -56,7 +62,9 @@ test('Light and Dark override the system, persist across reloads, System restore
   const page = await ctx.newPage();
   await loginAndWait(page, 'admin');
 
-  await page.getByTestId('theme-selector').click();
+  // Signed in, the choice is in the account menu.
+  await expect(page.getByTestId('theme-selector')).toHaveCount(0);
+  await page.getByTestId('account-menu').click();
   await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('theme-dark').click();
   expect(await dataTheme(page)).toBe('dark');
@@ -73,11 +81,10 @@ test('Light and Dark override the system, persist across reloads, System restore
   await expect(label.locator('rect[fill="#FFFFFF"]').first()).toBeAttached();
   expect(await label.innerHTML()).not.toContain('Gradient');
 
-  await page.getByTestId('theme-selector').click();
+  await page.getByTestId('account-menu').click();
   await page.getByTestId('theme-light').click();
   expect(await bodyBg(page)).toBe(LIGHT_BG);
 
-  await page.getByTestId('theme-selector').click();
   await page.getByTestId('theme-system').click();
   expect(await dataTheme(page)).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('zpc.theme'))).toBeNull();

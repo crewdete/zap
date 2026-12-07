@@ -10,18 +10,48 @@ const ICON: Record<Theme, 'monitor' | 'sun' | 'moon'> = {
   dark: 'moon',
 };
 
-/** System / Light / Dark. A device preference (localStorage); System is the default. */
+/** System / Light / Dark radio items, for a menu (the account menu, or ThemeSelector below). */
+export function ThemeMenuItems({ onChosen }: { onChosen?: () => void }) {
+  const { t } = useI18n();
+  const [theme, setTheme] = useState<Theme>(readTheme);
+  return (
+    <div role="group" aria-label={t('theme.label')}>
+      {THEMES.map((code) => (
+        <button
+          key={code}
+          type="button"
+          role="menuitemradio"
+          aria-checked={code === theme}
+          className="menu__item"
+          onClick={() => {
+            saveTheme(code);
+            setTheme(code);
+            onChosen?.();
+          }}
+          data-testid={`theme-${code}`}
+        >
+          <Icon name={ICON[code]} />
+          {t(`theme.${code}`)}
+          {code === theme && (
+            <span className="menu__check">
+              <Icon name="check" />
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Stand-alone theme button for the signed-out screens. Signed in, the choice is in the
+ * account menu (it keeps the phone top bar within 390 px). A device preference
+ * (localStorage); System is the default.
+ */
 export function ThemeSelector() {
   const { t } = useI18n();
   const { open, toggle, close, containerRef, triggerRef } = useDropdown();
-  const [theme, setTheme] = useState<Theme>(readTheme);
-
-  const choose = (next: Theme) => {
-    close(true);
-    saveTheme(next);
-    setTheme(next);
-  };
-
+  const theme = readTheme();
   return (
     <div className="dropdown" ref={containerRef}>
       <button
@@ -38,25 +68,7 @@ export function ThemeSelector() {
       </button>
       {open && (
         <div className="menu" role="menu" aria-label={t('theme.label')}>
-          {THEMES.map((code) => (
-            <button
-              key={code}
-              type="button"
-              role="menuitemradio"
-              aria-checked={code === theme}
-              className="menu__item"
-              onClick={() => choose(code)}
-              data-testid={`theme-${code}`}
-            >
-              <Icon name={ICON[code]} />
-              {t(`theme.${code}`)}
-              {code === theme && (
-                <span className="menu__check">
-                  <Icon name="check" />
-                </span>
-              )}
-            </button>
-          ))}
+          <ThemeMenuItems onChosen={() => close(true)} />
         </div>
       )}
     </div>

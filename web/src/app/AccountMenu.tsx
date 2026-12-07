@@ -4,6 +4,7 @@ import { isGeneralCoordinator } from '../auth/access';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon } from '../components/Icon';
 import { useDropdown } from '../components/useDropdown';
+import { ThemeMenuItems } from '../components/ThemeSelector';
 import { APP_RELEASE, APP_VERSION } from '../lib/version';
 
 export function initials(name: string): string {
@@ -78,6 +79,9 @@ export function AccountMenu() {
           <p className="menu__meta" data-testid="app-version" title={APP_RELEASE}>
             {t('account.version', { version: APP_VERSION })}
           </p>
+          <div className="menu__separator" />
+          <p className="menu__group-label">{t('theme.label')}</p>
+          <ThemeMenuItems />
           <div className="menu__separator" />
           <button
             type="button"
