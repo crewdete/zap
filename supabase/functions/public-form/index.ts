@@ -27,6 +27,7 @@ import { monitored } from '../_shared/monitor.ts';
 import { withCors } from '../_shared/cors.ts';
 
 import { fileExtension, signatureMatches } from '../_shared/fileSignature.ts';
+import { clientIpFrom, clientIpSource } from '../_shared/clientIp.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_KEY = serviceKey();
@@ -40,10 +41,8 @@ const CATEGORIES = [
   'improvement_suggestion',
   'compliment',
 ] as const;
-// How the sender's address is read (verify on the hosted project before production, D-04):
-//   "xff-right" (default) = last X-Forwarded-For entry, appended by the trusted gateway;
-//   "xff-left" = first entry; any other value = the name of a header set by the gateway.
-const IP_SOURCE = Deno.env.get('PUBLIC_FORM_CLIENT_IP') ?? 'xff-right';
+// How the sender's address is read (D-04): see ../_shared/clientIp.ts.
+const IP_SOURCE = clientIpSource(Deno.env.get('PUBLIC_FORM_CLIENT_IP'), Deno.env.get('SUPABASE_URL'));
 
 const CORS = {
   'Access-Control-Allow-Headers': 'apikey, content-type, x-client-info, authorization',
@@ -81,14 +80,7 @@ function reply(status: number, body: Json): Response {
 }
 
 function clientIp(req: Request): string {
-  if (IP_SOURCE === 'xff-right' || IP_SOURCE === 'xff-left') {
-    const parts = (req.headers.get('x-forwarded-for') ?? '')
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean);
-    return (IP_SOURCE === 'xff-right' ? parts.at(-1) : parts[0]) ?? 'unknown';
-  }
-  return req.headers.get(IP_SOURCE)?.trim() || 'unknown';
+  return clientIpFrom(req, IP_SOURCE);
 }
 
 function serviceHeaders(extra: Record<string, string> = {}): Headers {

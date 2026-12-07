@@ -26,12 +26,13 @@
 
 import { monitored } from '../_shared/monitor.ts';
 import { withCors } from '../_shared/cors.ts';
+import { clientIpFrom, clientIpSource } from '../_shared/clientIp.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SERVICE_KEY = serviceKey();
-// Same client-address source as public-form (verify on the hosted gateway, docs/DEPLOYMENT.md).
-const IP_SOURCE = Deno.env.get('PUBLIC_FORM_CLIENT_IP') ?? 'xff-right';
+// Same client-address source as public-form (../_shared/clientIp.ts).
+const IP_SOURCE = clientIpSource(Deno.env.get('PUBLIC_FORM_CLIENT_IP'), SUPABASE_URL);
 
 const CORS = {
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -64,14 +65,7 @@ function reply(status: number, body: Json, extra: Record<string, string> = {}): 
 const INVALID = () => reply(401, { error: { code: 'invalid_credentials' } });
 
 function clientIp(req: Request): string {
-  if (IP_SOURCE === 'xff-right' || IP_SOURCE === 'xff-left') {
-    const parts = (req.headers.get('x-forwarded-for') ?? '')
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean);
-    return (IP_SOURCE === 'xff-right' ? parts.at(-1) : parts[0]) ?? 'unknown';
-  }
-  return req.headers.get(IP_SOURCE)?.trim() || 'unknown';
+  return clientIpFrom(req, IP_SOURCE);
 }
 
 /** The ledger stores a hash, not the address itself. */
