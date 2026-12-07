@@ -25,7 +25,7 @@ Web and desktop share one version. Bump it in `web/package.json` only.
 2. CI must be green, including the **upgrade test** (below) and the Windows desktop workflow.
 3. Database first: `npx supabase db push`, which is incremental and lists the migrations before applying them. Then deploy the Edge Functions, and update the secret `ZPC_RELEASE`.
 4. Web: merge to the production branch; Vercel builds `zappro`. Check `/version.json`.
-5. Desktop: build with the release signing key (DESKTOP.md). Upload the installer, `.sig` and `latest.json` to the download host; installed apps then offer the update.
+5. Desktop: push the tag `v<version>` on the released `main` commit. `.github/workflows/desktop-release.yml` builds the production installer (production Supabase project, public values only), tests install/launch/upgrade/uninstall on a clean Windows runner, and publishes a GitHub Release with `Zap Pro Connect_<version>_x64-setup.exe` and `SHA256SUMS.txt`. The installer is **not code-signed** (SmartScreen warning: More info → Run anyway) and has **no automatic updater**; users install new versions manually from the Releases page. Signed builds with the updater (DESKTOP.md) need a code-signing certificate and an updater key and host.
 
 Order matters: migrations are **additive**, so the old web/desktop client keeps working against the new database while users update.
 

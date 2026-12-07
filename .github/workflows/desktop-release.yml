@@ -1,0 +1,115 @@
+name: Desktop release (Windows)
+
+# Builds the PRODUCTION Windows installer (Tauri 2, NSIS, per-user) and publishes it as a
+# GitHub Release when a tag v<version> is pushed (docs/RELEASES.md, docs/DESKTOP.md).
+#
+# - Backend: the production Supabase project, public values only (URL + publishable key,
+#   the same ones the website ships). No secret is used or embedded.
+# - Not code-signed (no certificate): Windows SmartScreen shows a warning on first run.
+# - No automatic updater: the base tauri.conf.json has none; new versions are installed
+#   manually from the Releases page.
+# - Before publishing, the installer is tested on a clean runner (install, launch, single
+#   instance, deep link, upgrade to a local 1.0.1 build, uninstall). The 1.0.1 build is a
+#   test artifact only and is never published.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VITE_SUPABASE_URL: https://wuoctfmpcxwanspeyxcb.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_sotPcQSihzRrlNUd40a10g_jI_8tXXs
+      VITE_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            desktop/package-lock.json
+      - name: Tag matches the app version
+        shell: bash
+        run: |
+          v=$(node -p 'require("./web/package.json").version')
+          test "${GITHUB_REF_NAME}" = "v$v" || { echo "::error::tag ${GITHUB_REF_NAME} != v$v"; exit 1; }
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - name: Rust toolchain
+        run: rustup default stable && rustc --version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Web app for the desktop bundle (production backend)
+        working-directory: web
+        shell: bash
+        run: |
+          npm ci && npm run build:desktop
+          cat dist-desktop/version.json
+          grep -rqF 'wuoctfmpcxwanspeyxcb.supabase.co' dist-desktop/assets || { echo "::error::production URL missing"; exit 1; }
+          grep -rqF 'https://zappro-beige.vercel.app' dist-desktop/assets || { echo "::error::official URL missing"; exit 1; }
+          if grep -rlE 'placeholder\.supabase\.co|127\.0\.0\.1:54321|localhost:54321' dist-desktop; then
+            echo "::error::non-production value in the bundle"; exit 1
+          fi
+          node scripts/check-bundle-secrets.mjs dist-desktop
+      - name: Production backend reachable
+        shell: bash
+        run: |
+          curl -fsS -o /dev/null -w '%{http_code}\n' "$VITE_SUPABASE_URL/auth/v1/health" -H "apikey: $VITE_SUPABASE_PUBLISHABLE_KEY"
+      - name: Tauri CLI
+        working-directory: desktop
+        run: npm ci
+      - name: Build installer (release)
+        working-directory: desktop
+        shell: bash
+        run: |
+          npx tauri build
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "src-tauri/target/release/bundle/nsis/Zap Pro Connect_${VERSION}_x64-setup.exe" "$RUNNER_TEMP/out/"
+          cd "$RUNNER_TEMP/out" && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -la
+      - name: Upgrade-test build (never published)
+        working-directory: desktop
+        shell: bash
+        run: |
+          echo '{"version":"1.0.1"}' > upgrade-test.json
+          npx tauri build --config upgrade-test.json
+          mkdir -p "$RUNNER_TEMP/test"
+          cp src-tauri/target/release/bundle/nsis/*_1.0.1_x64-setup.exe "$RUNNER_TEMP/test/"
+      - name: Install, launch, single instance, deep link, upgrade, uninstall
+        shell: pwsh
+        run: |
+          $v1 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_x64-setup.exe").FullName
+          $v2 = (Get-ChildItem "$env:RUNNER_TEMP\test\*_1.0.1_x64-setup.exe").FullName
+          ./desktop/scripts/windows-smoke.ps1 -V1 $v1 -V2 $v2 -OutDir "$env:RUNNER_TEMP\shots"
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-smoke-screenshots
+          path: ${{ runner.temp }}/shots/*.png
+          retention-days: 30
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          ZAP PRO | CONNECT for Windows ${VERSION} (commit ${GITHUB_SHA::12}).
+
+          **Download:** \`Zap Pro Connect_${VERSION}_x64-setup.exe\` below. Windows 10/11 x64; WebView2 is installed automatically if missing. Installs for the current user (no administrator rights needed).
+
+          - Uses the same server, accounts and permissions as https://zappro-beige.vercel.app.
+          - **Not code-signed.** Windows SmartScreen may show "Windows protected your PC": click **More info** → **Run anyway**. Check the file against \`SHA256SUMS.txt\` if in doubt.
+          - No automatic updates: install new versions manually from this page.
+          EOF
+          sed -i 's/^          //' "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/out/Zap Pro Connect_${VERSION}_x64-setup.exe" \
+            "$RUNNER_TEMP/out/SHA256SUMS.txt" \
+            --title "ZAP PRO | CONNECT ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
