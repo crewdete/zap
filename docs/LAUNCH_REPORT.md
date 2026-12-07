@@ -18,14 +18,28 @@ production and observed working there.
 | 7 | Database: 17 additive migrations, RLS, functions, storage, realtime, cron | ✅ | ✅ pgTAP | ✅ fingerprint = local | ✅ |
 | 8 | Edge Functions (6) with intended `verify_jwt`, hosted CORS / client-IP defaults | ✅ | ✅ | ✅ smoke tests | ✅ |
 | 9 | Push dispatch URL set; Web Push keys | ✅ URL | ✅ | — | ⏳ VAPID secrets by owner |
-| 10 | Vercel production variables (URL + publishable key only) | ✅ | — | ✅ | see § Launch |
-| 11 | Existing workflows (QR form, occurrences, dashboard, demo guard, desktop build) | ✅ | ✅ full E2E, prod-build, demo, Windows CI | ✅ public-form reachable | see § Launch |
+| 10 | Vercel production variables (URL + publishable key only) | ✅ | — | ✅ | ✅ live bundle calls `wuoctfmpcxwanspeyxcb` |
+| 11 | Existing workflows (QR form, occurrences, dashboard, demo guard, desktop build) | ✅ | ✅ full E2E, prod-build, demo, Windows CI | ✅ public-form reachable | ✅ QR page + login live |
 | 12 | Security review (advisors, residual risks) | ✅ | ✅ | ✅ advisors | — |
-| 13 | Merge to `main` and production deployment verified on the official URL | — | — | — | see § Launch |
+| 13 | Merge to `main` and production deployment verified on the official URL | ✅ | — | ✅ | ✅ `1.0.0+9336910d36c9` |
 
 ## Launch
 
-(filled in after the merge, from observed evidence only)
+Observed on 2026-12-07 after the merge (no test data created in production):
+
+- CI on `9336910` green (web, pgTAP + E2E, production-build, demo, upgrade test, restore drill,
+  CAPTCHA enforcement) and the Windows desktop build green.
+- `main` fast-forwarded `c4b3c4a → 9336910`; Vercel deployment `dpl_CYAqJ1uh3zYwb8jtkb8ao1dbkotA`
+  (target **production**, not a preview) built from it.
+- `https://zappro-beige.vercel.app/version.json` → `release 1.0.0+9336910d36c9`, `environment production`.
+- `/`, `/login`, `/admin`, `/app`, `/q/<token>`, `/sw.js` → 200; CSP, HSTS, `X-Frame-Options: DENY` served.
+- Real browser on the official URL: `/admin` redirects to `/login`; the form has username and
+  password only (no e-mail field); a wrong credential calls the production `auth-login` and shows
+  "Usuário ou senha incorretos." (401 `invalid_credentials`); `/forgot-password` shows "Página não
+  encontrada"; an unknown QR token shows "Formulário indisponível" via the production
+  `public-form`; no console errors (CSP clean). The probe's ledger row was deleted afterwards.
+- Production database still holds **0 users and 0 profiles**: account creation, sign-in with real
+  credentials and password reset in production await the first administrator (owner action 5).
 
 ## Owner actions in the Supabase dashboard (cannot be done from here)
 
