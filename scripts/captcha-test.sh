@@ -8,8 +8,9 @@
 # Cloudflare's documented TEST secrets (not credentials):
 #   1x0000000000000000000000000000000AA  always passes
 #   2x0000000000000000000000000000000AA  always fails
-# Phase A (always-pass secret): sign-in and recovery WITHOUT a token are refused; with a
-#   token a session is issued (proves the token is forwarded and accepted).
+# Phase A (always-pass secret): sign-in WITHOUT a token is refused, both at Supabase Auth and
+#   through the app's username sign-in function (auth-login); with a token a session is issued
+#   (proves the token is forwarded and accepted). Also the real sign-in page in a browser.
 # Phase B (always-fail secret): a token that Cloudflare rejects never yields a session
 #   (no fail-open path).
 # Usage: scripts/captcha-test.sh
@@ -23,8 +24,9 @@ AUTH="supabase_auth_${PROJECT}"
 PASS_SECRET=1x0000000000000000000000000000000AA
 FAIL_SECRET=2x0000000000000000000000000000000AA
 TEST_TOKEN=XXXX.DUMMY.TOKEN.XXXX
-EMAIL=captcha-test@zpc.test
-PASSWORD='Captcha-Test-1'
+EMAIL=u-captchatest@accounts.zappro.invalid
+USERNAME=captcha.test
+PASSWORD=48151623
 
 cleanup() { (cd "$WORK" && $CLI stop --no-backup >/dev/null 2>&1) || true; rm -rf "$WORK"; }
 trap cleanup EXIT
@@ -54,7 +56,7 @@ start_stack() {
     node "$ROOT/web/scripts/generate-vapid.mjs"
     echo "SUPABASE_AUTH_CAPTCHA_SECRET=$1"
   } > supabase/.env
-  $CLI start -x imgproxy,studio,logflare,vector,supavisor,postgres-meta,edge-runtime,realtime,storage-api,mailpit >/dev/null 2>&1
+  $CLI start -x imgproxy,studio,logflare,vector,supavisor,postgres-meta,realtime,storage-api,mailpit >/dev/null 2>&1
   # Behind a TLS-intercepting proxy (this development sandbox) the container must trust its CA;
   # on GitHub runners there is none and the container's own trust store is used.
   if [ -f /root/.ccr/ca-bundle.crt ]; then
@@ -79,6 +81,14 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/auth/v1/admin/users"
   -H "Authorization: Bearer $SECRET" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"email_confirm\":true}")
 [ "$code" = 200 ] || fail "admin create user ($code)"
+# Its staff profile (username sign-in), as the first-administrator procedure does.
+docker exec -i "supabase_db_${PROJECT}" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -q -c \
+  "insert into public.profiles (id, full_name, username, email, role, condominium_scope)
+   select id, 'Captcha Test', '$USERNAME', null, 'admin', 'all' from auth.users where email = '$EMAIL'" \
+  || fail "profile insert"
+for _ in $(seq 1 30); do
+  curl -s -o /dev/null -X OPTIONS "$API/functions/v1/auth-login" && break; sleep 1
+done
 
 r=$(post '/auth/v1/token?grant_type=password' "$(signin_body '')")
 case "$r" in 400*captcha*|401*captcha*) pass "sign-in without a token refused (${r:0:3})";; *) fail "sign-in without a token: $r";; esac
@@ -93,6 +103,13 @@ case "$r" in 400*captcha*|401*captcha*) pass "password recovery without a token 
 r=$(post '/auth/v1/token?grant_type=password' "$(signin_body "$(with_token "$TEST_TOKEN")")")
 case "$r" in 200*access_token*) pass "sign-in with a token Cloudflare accepts issues a session";; *) fail "valid test token: $r";; esac
 
+# The app's sign-in path: username + password through auth-login, which forwards the token.
+login_body() { printf '{"username":"%s","password":"%s"%s}' "$USERNAME" "$PASSWORD" "$1"; }
+r=$(post '/functions/v1/auth-login' "$(login_body '')")
+case "$r" in 400*captcha_failed*) pass "username sign-in without a token refused (auth-login 400)";; *) fail "auth-login without a token: $r";; esac
+r=$(post '/functions/v1/auth-login' "$(login_body ",\"captcha_token\":\"$TEST_TOKEN\"")")
+case "$r" in 200*access_token*) pass "username sign-in with an accepted token issues a session (auth-login)";; *) fail "auth-login with token: $r";; esac
+
 # Browser: the real sign-in page with Cloudflare's always-pass TEST site key.
 if [ -d "$ROOT/web/node_modules/@playwright/test" ]; then
   (cd "$ROOT/web" && VITE_SUPABASE_URL="$API" VITE_SUPABASE_PUBLISHABLE_KEY="$ANON" \
@@ -100,7 +117,7 @@ if [ -d "$ROOT/web/node_modules/@playwright/test" ]; then
     npx vite --port 3100 --strictPort >"$WORK/vite.log" 2>&1) &
   VITE_PID=$!
   for _ in $(seq 1 60); do curl -sf http://127.0.0.1:3100/login >/dev/null && break; sleep 1; done
-  (cd "$ROOT/web" && APP_URL=http://127.0.0.1:3100 EMAIL="$EMAIL" PASSWORD="$PASSWORD" \
+  (cd "$ROOT/web" && APP_URL=http://127.0.0.1:3100 USERNAME="$USERNAME" PASSWORD="$PASSWORD" \
     node e2e/captcha/login-with-turnstile.mjs) || { kill $VITE_PID; pkill -f "vite --port 3100" || true; fail "browser sign-in with Turnstile"; }
   kill $VITE_PID 2>/dev/null || true; pkill -f "vite --port 3100" || true
 else
