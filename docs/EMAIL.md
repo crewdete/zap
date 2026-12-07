@@ -60,8 +60,8 @@ Supabase's built-in mailer is only for testing: it sends to team members only an
    The key is entered only there. It is never committed, never a `VITE_` variable, never in the frontend.
 5. Authentication → Emails → Templates: paste each subject (from `supabase/config.jsonc`) and body (from `supabase/templates/*.html`).
 6. Authentication → URL configuration:
-   - Site URL `https://<final-domain>`.
-   - Redirect URLs: `https://<final-domain>/reset-password`, plus `zappro://auth/callback` once the desktop app ships.
+   - Site URL `https://zappro-beige.vercel.app` (the official app URL; DEPLOYMENT.md § 2.6).
+   - Redirect URLs: `https://zappro-beige.vercel.app/reset-password` and `zappro://reset-password` (Windows app).
 7. Send **one** real invitation to a mailbox you control, then check sender, SPF/DKIM "pass" in the headers, language, link, expiry and single use. Only after that is e-mail delivery verified.
 
 The sender address and domain are deliberately **not** in the repository until the domain is final.

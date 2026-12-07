@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { publicUrlDefaults } from './src/config/officialUrl';
 
 // Port 3000 matches supabase/config.jsonc (site_url and recovery redirect URLs).
 // Demo mode (docs/DEMO_ENVIRONMENT.md) is decided at BUILD time and replaced by a literal, so a
@@ -52,6 +53,8 @@ export default defineConfig(({ mode }) => {
   const info = releaseInfo(mode, env);
   return {
     define: {
+      // Official public URL for production builds only (docs/DEPLOYMENT.md § 2).
+      ...publicUrlDefaults(process.env.VERCEL_ENV, mode, env),
       __DEMO_BUILD__: JSON.stringify(env.VITE_DEMO_MODE === 'true'),
       __APP_VERSION__: JSON.stringify(info.version),
       __APP_RELEASE__: JSON.stringify(info.release),

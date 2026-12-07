@@ -43,7 +43,7 @@ Build-time values, set as GitHub variables for `.github/workflows/desktop.yml`:
 | Variable | Use |
 |---|---|
 | `DESKTOP_SUPABASE_URL`, `DESKTOP_SUPABASE_PUBLISHABLE_KEY` | The production project (public values). Without them the installer is a test build that cannot sign in. |
-| `PUBLIC_FORM_BASE_URL`, `PUBLIC_APP_URL` | `https://<final-domain>`. QR labels are blocked in the app without it (a desktop origin is never used for QR codes). |
+| `PUBLIC_FORM_BASE_URL`, `PUBLIC_APP_URL` | Optional: desktop builds default to the official URL `https://zappro-beige.vercel.app` (DEPLOYMENT.md § 2.5). A desktop origin is never used for QR codes. |
 | `SENTRY_DSN_PUBLIC` | Optional monitoring (docs/MONITORING.md) |
 | `TAURI_UPDATER_PUBKEY`, `TAURI_UPDATER_ENDPOINT` | Update public key, and the URL of `latest.json` on the download host |
 | Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Update signing key: generated once by the owner with `npx tauri signer generate`, kept offline and in GitHub secrets, **never committed** |

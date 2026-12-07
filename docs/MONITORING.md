@@ -41,7 +41,7 @@ Unit tests are in `web/src/lib/monitoring.test.ts`. The E2E tests assert that th
 | `SENTRY_DSN` | Supabase → Edge Functions → Secrets | The same DSN, or a separate server-side project |
 | `ZPC_RELEASE` | Supabase secrets | The release deployed with the functions, e.g. `1.0.0+<commit12>`. Update it at each function deploy. |
 | `ZPC_ENVIRONMENT` | Supabase secrets | `production` |
-| `UPTIME_APP_URL` | GitHub → Settings → Variables → Actions | `https://<final-domain>` |
+| `UPTIME_APP_URL` | GitHub → Settings → Variables → Actions | `https://zappro-beige.vercel.app` |
 | `UPTIME_HEALTH_URL` | same | `https://<project-ref>.supabase.co/functions/v1/health` |
 
 **CSP:** `vercel.json` `connect-src` already allows `*.ingest.sentry.io` (US/DE). A self-hosted server needs its origin added there.

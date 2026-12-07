@@ -95,7 +95,8 @@ test('the app works under the CSP: sign-in, admin pages, realtime, QR label (no 
     await expect(page.getByTestId('account-menu')).toBeVisible();
     await expect(page.locator('.page, main').first()).toBeVisible();
   }
-  // A QR detail: production base → label without the TEST band, URL on the public domain.
+  // A QR detail: a Vercel production build with no explicit base uses the official URL
+  // (config/officialUrl.ts) → label without the TEST band, URL on the official host.
   const { data: qr } = await serviceClient()
     .from('qr_codes')
     .select('id, public_token')
@@ -104,7 +105,7 @@ test('the app works under the CSP: sign-in, admin pages, realtime, QR label (no 
     .single();
   await page.goto(`${WITH_QR}/admin/qr-codes/${qr!.id}`);
   await expect(page.getByTestId('qr-url')).toHaveText(
-    `https://zap.example.test/q/${qr!.public_token}`,
+    `https://zappro-beige.vercel.app/q/${qr!.public_token}`,
   );
   await expect(page.getByTestId('qr-label').locator('svg')).toBeVisible();
   await expect(page.getByTestId('qr-label')).not.toContainText('TESTE');

@@ -49,9 +49,9 @@ deleted:
 
 **URL and token**
 - The QR Code encodes `<PUBLIC_FORM_BASE_URL>/q/<public_token>`.
-  - The base URL comes from the frontend setting `VITE_PUBLIC_FORM_BASE_URL`. When it is empty,
-    the app's own origin is used (local development: `http://127.0.0.1:3000`).
-  - The base URL is never hard-coded. Its production value is decision D-01 (deferred).
+  - The base URL comes from the frontend setting `VITE_PUBLIC_FORM_BASE_URL`.
+  - Production value, decided: **`https://zappro-beige.vercel.app`** (`web/src/config/officialUrl.ts`). It is the default of Vercel production builds and of the Windows app; previews get no default and cannot generate QR codes. Details in DEPLOYMENT.md § 2.5.
+  - Only in development and local demo builds does an empty value fall back to the app's own origin (`http://127.0.0.1:3000`), with the TEST band on the label.
 - The database generates `public_token` (`private.new_qr_token()`):
   - a UUIDv4 (122 random bits) encoded as URL-safe base64 without padding;
   - exactly 22 characters `[A-Za-z0-9_-]` (check constraint);

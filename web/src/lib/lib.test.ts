@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import jsQR from 'jsqr';
 import { labelFilename, labelSvg, qrMatrix, qrUrl } from './qr';
 import { PublicUrlError, publicAppBaseUrl, resolveQrBase } from './publicUrl';
+import { OFFICIAL_PUBLIC_URL } from '../config/officialUrl';
 import { MANIFESTATION_CATEGORIES, isCategoryCode } from './categories';
 import { dbErrorKey } from './dbErrors';
 
@@ -64,6 +65,35 @@ describe('QR URLs', () => {
     expect(problem(() => resolveQrBase('tauri://localhost', '', false))).toBe('invalid');
     expect(problem(() => resolveQrBase('javascript:alert(1)', '', false))).toBe('invalid');
     expect(problem(() => resolveQrBase('https://zap.example.com/?x=1', '', false))).toBe('invalid');
+  });
+
+  it('accepts the official production URL, but no other *.vercel.app host', () => {
+    expect(resolveQrBase(OFFICIAL_PUBLIC_URL, '', false)).toEqual({
+      url: 'https://zappro-beige.vercel.app',
+      production: true,
+    });
+    expect(qrUrl(TOKEN, resolveQrBase(`${OFFICIAL_PUBLIC_URL}/`, '', false).url)).toBe(
+      `https://zappro-beige.vercel.app/q/${TOKEN}`,
+    );
+    for (const preview of [
+      'https://zappro-git-claude-zap-pro-connect-phase-f374d3-crewdetes-projects.vercel.app',
+      'https://zappro-7etkrqcxm-crewdetes-projects.vercel.app',
+      'https://zappro.vercel.app',
+      'https://beige.zappro-beige.vercel.app',
+      'https://zappro-beige.vercel.app.evil.example',
+    ]) {
+      const p = (() => {
+        try {
+          return resolveQrBase(preview, '', false).url;
+        } catch (e) {
+          return (e as PublicUrlError).problem;
+        }
+      })();
+      expect(p, preview).toBe(preview.endsWith('.evil.example') ? preview : 'forbiddenHost');
+    }
+    expect(problem(() => resolveQrBase('http://zappro-beige.vercel.app', '', false))).toBe(
+      'insecure',
+    );
   });
 
   it('allows a loopback base only in development / local demo builds, marked non-production', () => {

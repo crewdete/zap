@@ -35,6 +35,8 @@ jobs:
         run: npm run check:contrast
       - name: Auth e-mail templates are generated and in sync with config.jsonc (Phase 10)
         run: node scripts/email-templates.mjs --check
+      - name: web/vercel.json mirrors vercel.json (headers apply with either Root Directory)
+        run: node scripts/vercel-config.mjs --check
       - name: Production bundle contains no demo mode (Phase 06.1)
         run: npm run check:demo
 

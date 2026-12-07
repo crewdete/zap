@@ -3,14 +3,17 @@
  *
  * Two different questions:
  *  1. QR base URL — what a PRINTED QR Code encodes. It must be permanent: an absolute https URL
- *     on the final public domain (VITE_PUBLIC_FORM_BASE_URL). localhost, IP addresses, Vercel
- *     preview/temporary hosts and desktop-app origins are refused, and QR generation is blocked
+ *     on the official public URL (VITE_PUBLIC_FORM_BASE_URL; config/officialUrl.ts). localhost,
+ *     IP addresses, Vercel preview/temporary hosts (every *.vercel.app host except the official
+ *     production one) and desktop-app origins are refused, and QR generation is blocked
  *     with a clear error instead of producing a QR that will break later.
  *     Only development and local demo builds may use a loopback http(s) URL, and those labels
  *     keep the visible TEST marker.
  *  2. Auth redirect URL — where invite / recovery e-mail links land. It must be a web URL that
  *     an e-mail client can open, never the desktop app's internal origin.
  */
+
+import { OFFICIAL_PUBLIC_HOST } from '../config/officialUrl';
 
 export type PublicUrlProblem = 'missing' | 'invalid' | 'insecure' | 'forbiddenHost';
 
@@ -31,6 +34,7 @@ const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 /** Hosts that are never acceptable in a printed QR Code. */
 export function isForbiddenQrHost(host: string): boolean {
   const h = host.toLowerCase();
+  if (h === OFFICIAL_PUBLIC_HOST) return false; // the official production URL (stable alias)
   return (
     LOOPBACK.test(h) ||
     IPV4.test(h) ||
