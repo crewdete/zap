@@ -109,22 +109,16 @@ select is(
   (select count(*)::int from auth.users u join public.profiles p on p.id = u.id
     where (u.raw_user_meta_data ->> 'locale') is distinct from p.preferred_locale),
   0, 'every user has the profile language in Auth metadata (backfill)');
-select lives_ok($$
-  update public.profiles set preferred_locale = 'es'
-   where id = (select id from public.profiles order by created_at limit 1)
-$$, 'a language change is accepted');
+update auth.users set raw_user_meta_data = '{"zpc_probe":"kept"}'::jsonb where id = '00000000-0000-4000-8000-0000000010a2';
+insert into public.profiles (id, full_name, email, role, preferred_locale)
+  values ('00000000-0000-4000-8000-0000000010a2', 'P10 Locale', 'p10-b@test.local', 'admin', 'en');
 select is(
-  (select u.raw_user_meta_data ->> 'locale' from auth.users u
-    where u.id = (select id from public.profiles order by created_at limit 1)),
-  'es', 'a language change is mirrored to Auth metadata for e-mail templates');
-update auth.users set raw_user_meta_data = raw_user_meta_data || '{"zpc_probe":"kept"}'::jsonb
- where id = (select id from public.profiles order by created_at limit 1);
-update public.profiles set preferred_locale = 'en'
- where id = (select id from public.profiles order by created_at limit 1);
+  (select raw_user_meta_data ->> 'locale' from auth.users where id = '00000000-0000-4000-8000-0000000010a2'),
+  'en', 'a new profile copies its language to Auth metadata');
+update public.profiles set preferred_locale = 'es' where id = '00000000-0000-4000-8000-0000000010a2';
 select is(
-  (select u.raw_user_meta_data ->> 'zpc_probe' || '/' || (u.raw_user_meta_data ->> 'locale') from auth.users u
-    where u.id = (select id from public.profiles order by created_at limit 1)),
-  'kept/en', 'other metadata keys are kept when the language is mirrored');
+  (select raw_user_meta_data ->> 'zpc_probe' || '/' || (raw_user_meta_data ->> 'locale') from auth.users where id = '00000000-0000-4000-8000-0000000010a2'),
+  'kept/es', 'a language change is mirrored; other metadata keys are kept');
 select ok(not has_function_privilege('authenticated', 'private.sync_auth_locale()', 'execute'),
   'the locale mirror function is not callable by API roles');
 
