@@ -628,6 +628,14 @@ test.describe('fixed form and QR Codes', () => {
     await expect(page.getByTestId('qr-open-form')).toHaveAttribute('href', url);
     await expect(page.getByTestId('qr-label')).toContainText('TESTE');
     await expect(page.getByTestId('qr-version')).toHaveCount(0);
+    // Development build (loopback QR base): the list and the detail keep the test warning.
+    await expect(page.getByTestId('test-environment-note')).toBeVisible();
+    await page.goto('/admin/qr-codes');
+    await expect(page.getByTestId('test-environment-note')).toHaveText(
+      'Ambiente de teste — não usar em condomínios reais',
+    );
+    await page.goto(`/admin/qr-codes/${qrId}`);
+    await expect(page.getByTestId('qr-token')).toHaveText(token);
 
     // New QR Codes carry no template: every QR Code opens the same fixed form.
     const { data: row } = await svc

@@ -3,7 +3,17 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
-## [Unreleased] — Video limit 50 MB (package version unchanged, 1.0.0)
+## [Unreleased] — QR Codes list: test warning only outside production
+
+### Fixed
+- The QR Codes list showed "Ambiente de teste — não usar em condomínios reais" in every build,
+  production included. It now follows the same rule as the QR detail page and the label's TEST
+  band: shown only when the build's QR base is not a permanent public URL (development, local
+  demo, or QR generation blocked). `isProductionQrBase` / `qrBuildIsProduction` in
+  `web/src/lib/publicUrl.ts`; tests: unit (`lib.test.ts`), E2E development build
+  (`admin.spec.ts`) and production builds with and without a QR base (`e2e/prod`).
+
+## [Production launch, follow-up] — Video limit 50 MB (package version unchanged, 1.0.0)
 
 Owner decision: stay on the Supabase Free plan, whose global upload limit is 50 MB.
 

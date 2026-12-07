@@ -89,6 +89,32 @@ function loopbackAllowed(): boolean {
   return import.meta.env.DEV || __DEMO_BUILD__;
 }
 
+/**
+ * True when QR Codes made with these settings are for real use: the base resolves to a
+ * permanent https URL. False for loopback bases (development / local demo) and when QR
+ * generation is blocked (no valid base). Drives the "test environment" warning.
+ */
+export function isProductionQrBase(
+  configured: string | undefined,
+  fallbackOrigin: string,
+  allowLoopback: boolean,
+): boolean {
+  try {
+    return resolveQrBase(configured, fallbackOrigin, allowLoopback).production;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether this build makes production QR Codes (see isProductionQrBase). */
+export function qrBuildIsProduction(): boolean {
+  return isProductionQrBase(
+    import.meta.env.VITE_PUBLIC_FORM_BASE_URL as string | undefined,
+    isDesktopApp() ? '' : window.location.origin,
+    loopbackAllowed(),
+  );
+}
+
 /** QR base of this build (throws PublicUrlError when QR generation must be blocked). */
 export function qrBase(): QrBase {
   return resolveQrBase(

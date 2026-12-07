@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import jsQR from 'jsqr';
 import { labelFilename, labelSvg, qrMatrix, qrUrl } from './qr';
-import { PublicUrlError, resolveQrBase } from './publicUrl';
+import { PublicUrlError, isProductionQrBase, resolveQrBase } from './publicUrl';
 import { OFFICIAL_PUBLIC_URL } from '../config/officialUrl';
 import { MANIFESTATION_CATEGORIES, isCategoryCode } from './categories';
 import { dbErrorKey } from './dbErrors';
@@ -65,6 +65,21 @@ describe('QR URLs', () => {
     expect(problem(() => resolveQrBase('tauri://localhost', '', false))).toBe('invalid');
     expect(problem(() => resolveQrBase('javascript:alert(1)', '', false))).toBe('invalid');
     expect(problem(() => resolveQrBase('https://zap.example.com/?x=1', '', false))).toBe('invalid');
+  });
+
+  it('shows the test-environment warning only where QR Codes are not for real use', () => {
+    // Production: the official URL (Vercel production default) or another permanent https base.
+    expect(isProductionQrBase(OFFICIAL_PUBLIC_URL, '', false)).toBe(true);
+    expect(isProductionQrBase('https://forms.example.test', 'http://localhost:3000', true)).toBe(
+      true,
+    );
+    // Not production: development / local demo loopback bases.
+    expect(isProductionQrBase(undefined, 'http://localhost:3000', true)).toBe(false);
+    expect(isProductionQrBase('http://127.0.0.1:3000', '', true)).toBe(false);
+    // Not production: QR generation blocked (preview without a base, preview host, insecure).
+    expect(isProductionQrBase(undefined, 'https://zappro-git-x.vercel.app', false)).toBe(false);
+    expect(isProductionQrBase('https://zappro-git-x.vercel.app', '', false)).toBe(false);
+    expect(isProductionQrBase('http://zap.example.com', '', false)).toBe(false);
   });
 
   it('accepts the official production URL, but no other *.vercel.app host', () => {

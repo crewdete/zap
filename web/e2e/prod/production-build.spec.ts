@@ -103,7 +103,12 @@ test('the app works under the CSP: sign-in, admin pages, realtime, QR label (no 
     .eq('is_active', true)
     .limit(1)
     .single();
+  // QR Code list of a production build: no "test environment" warning.
+  await page.goto(`${WITH_QR}/admin/qr-codes`);
+  await expect(page.getByRole('heading', { name: 'QR Codes', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('test-environment-note')).toHaveCount(0);
   await page.goto(`${WITH_QR}/admin/qr-codes/${qr!.id}`);
+  await expect(page.getByTestId('test-environment-note')).toHaveCount(0);
   await expect(page.getByTestId('qr-url')).toHaveText(
     `https://zappro-beige.vercel.app/q/${qr!.public_token}`,
   );
@@ -146,6 +151,11 @@ test('without a permanent public base URL the QR label and URL are blocked with 
     .eq('is_active', true)
     .limit(1)
     .single();
+  // Not a production QR build: the list keeps the "test environment" warning.
+  await page.goto(`${NO_QR}/admin/qr-codes`);
+  await expect(page.getByTestId('test-environment-note')).toHaveText(
+    'Ambiente de teste — não usar em condomínios reais',
+  );
   await page.goto(`${NO_QR}/admin/qr-codes/${qr!.id}`);
   await expect(page.getByTestId('qr-base-error')).toContainText('Geração de QR Code bloqueada');
   await expect(page.getByTestId('qr-base-error')).toContainText('VITE_PUBLIC_FORM_BASE_URL');
