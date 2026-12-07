@@ -15,7 +15,7 @@ export const E2E_CONDOMINIUMS = [
 export const E2E_USERS = [
   {
     key: 'admin',
-    username: 'admin',
+    username: 'e2e.admin',
     email: 'admin@zap.test',
     fullName: 'Ana Administradora',
     role: 'admin',
@@ -25,7 +25,7 @@ export const E2E_USERS = [
   },
   {
     key: 'generalCoordinator',
-    username: 'coord.geral',
+    username: 'e2e.coord.geral',
     email: 'coord.geral@zap.test',
     fullName: 'Carlos Coordenador',
     role: 'coordinator',
@@ -35,7 +35,7 @@ export const E2E_USERS = [
   },
   {
     key: 'assignedCoordinator',
-    username: 'coord.atribuido',
+    username: 'e2e.coord.atribuido',
     email: 'coord.atribuido@zap.test',
     fullName: 'Clara Coordenadora',
     role: 'coordinator',
@@ -45,7 +45,7 @@ export const E2E_USERS = [
   },
   {
     key: 'supervisor',
-    username: 'encarregado',
+    username: 'e2e.encarregado',
     email: 'encarregado@zap.test',
     fullName: 'Eduardo Encarregado',
     role: 'supervisor',
@@ -55,7 +55,7 @@ export const E2E_USERS = [
   },
   {
     key: 'deactivated',
-    username: 'desativado',
+    username: 'e2e.desativado',
     email: 'desativado@zap.test',
     fullName: 'Diego Desativado',
     role: 'supervisor',
@@ -65,7 +65,7 @@ export const E2E_USERS = [
   },
   {
     key: 'recovery',
-    username: 'recuperacao',
+    username: 'e2e.recuperacao',
     email: 'recuperacao@zap.test',
     fullName: 'Rita Recuperação',
     role: 'supervisor',

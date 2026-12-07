@@ -56,7 +56,7 @@ async function mailCount(): Promise<number> {
 /** Creates an account through the real administrator screen and returns the one-time credentials. */
 async function createInUi(
   page: Page,
-  opts: { name: string; username: string; role: RegExp; condominium?: string },
+  opts: { name: string; username: string; role: RegExp; condominium?: string; todos?: boolean },
 ) {
   await page.goto('/admin/team/new');
   await page.locator('#staff-name').fill(opts.name);
@@ -64,6 +64,7 @@ async function createInUi(
   await page.getByRole('radio', { name: opts.role }).check();
   if (opts.condominium)
     await page.getByTestId('condominium-choices').getByText(opts.condominium).click();
+  if (opts.todos) await page.getByRole('checkbox', { name: /^TODOS/ }).check();
   await page.getByRole('button', { name: 'Criar conta' }).click();
   await expect(page.getByTestId('credentials')).toBeVisible();
   await expect(page.getByTestId('credentials-username')).toHaveText(opts.username);
@@ -73,8 +74,9 @@ async function createInUi(
 }
 
 async function signInUi(page: Page, username: string, password: string) {
-  await page.evaluate(() => localStorage.removeItem('zpc.auth'));
   await page.goto('/login');
+  await page.evaluate(() => localStorage.removeItem('zpc.auth'));
+  await page.reload();
   await page.locator('#username').fill(username);
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -94,7 +96,7 @@ test('1-3, 7. ADM creates an ADM, a COORDENADOR and an ENCARREGADO; each signs i
   await loginAndWait(page, 'admin');
   const specs = [
     { key: 'admin', name: `Nova Adm ${RUN}`, role: /^Administrador/ },
-    { key: 'coordinator', name: `Novo Coord ${RUN}`, role: /^Coordenador/ },
+    { key: 'coordinator', name: `Novo Coord ${RUN}`, role: /^Coordenador/, todos: true },
     {
       key: 'supervisor',
       name: `Novo Enc ${RUN}`,
@@ -137,6 +139,7 @@ test('1-3, 7. ADM creates an ADM, a COORDENADOR and an ENCARREGADO; each signs i
   expect(emails).toHaveLength(3);
   for (const e of emails) expect(e).toMatch(/^u-[0-9a-f]{32}@accounts\.zappro\.invalid$/);
   await signInUi(page, user('admin').username, E2E_PASSWORD);
+  await expect(page).toHaveURL('/admin');
   await page.goto('/admin/team');
   await expect(page.locator('main')).not.toContainText('accounts.zappro.invalid');
 });
@@ -242,6 +245,7 @@ test('8. the ADM generates a new password: shown once, the old one stops working
   ).toBeGreaterThan(0);
 
   await signInUi(page, user('admin').username, E2E_PASSWORD);
+  await expect(page).toHaveURL('/admin');
   const id = localSql(`select id from public.profiles where username = '${c.username}'`);
   await page.goto(`/admin/team/${id}`);
   await page.getByTestId('new-password').click();

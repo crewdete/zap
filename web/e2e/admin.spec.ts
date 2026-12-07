@@ -321,7 +321,9 @@ test.describe('staff administration', () => {
     expect(password).toMatch(/^\d{8}$/);
     await page.getByRole('button', { name: 'Concluir' }).click();
     await page.getByRole('link', { name: 'Abrir a conta' }).click();
-    await expect(page.getByTestId('status-detail')).toContainText('A conta pode entrar.');
+    await expect(page.getByTestId('status-detail')).toContainText(
+      'A conta pode entrar no sistema.',
+    );
 
     // A duplicate username is refused (case-insensitive).
     await page.goto('/admin/team/new');
