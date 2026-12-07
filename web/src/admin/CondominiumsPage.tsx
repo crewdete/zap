@@ -20,6 +20,7 @@ import { byName, matches, type CondominiumRow } from './types';
 import { StructureEditor } from './StructureEditor';
 import {
   initialStructure,
+  layoutPayload,
   structurePayload,
   structureProblem,
   type Structure,
@@ -249,6 +250,7 @@ export function CondominiumDialog({
         p_name: n,
         p_address: a || null,
         p_levels: structurePayload(structure),
+        p_layout: layoutPayload(structure),
       }));
     } else {
       setBusy(true);

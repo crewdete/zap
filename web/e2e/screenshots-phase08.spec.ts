@@ -245,8 +245,6 @@ test('structure and hierarchy', async ({ browser }) => {
   await shotOf(item(panel, 'TÉRREO'), '02-parent-with-several-children');
   await shotOf(item(panel, '5º ANDAR'), '03-level-without-children');
 
-  await page.getByRole('tab', { name: 'Ambientes' }).click();
-  await expect(page.getByTestId('environment-group').first()).toBeVisible();
   await shot(page, '04-same-child-name-under-two-parents', true);
 
   // Floors: the 3º ANDAR (with "Depósito") moved to the bottom → it becomes the 1º ANDAR.

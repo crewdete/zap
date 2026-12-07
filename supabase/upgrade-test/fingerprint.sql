@@ -4,7 +4,9 @@
 -- and Storage objects. Any changed, added or lost row changes the line.
 -- Columns that a migration ADDS on purpose are left out of the row hash (their new values are
 -- checked by the migration's own constraints and pgTAP): profiles.username (20261211100000,
--- NOT NULL + format check + unique index, backfilled from the e-mail's local part).
+-- NOT NULL + format check + unique index, backfilled from the e-mail's local part);
+-- condominiums.structure_layout (20261213100000, display-only section order, default for
+-- existing rows, permutation check).
 \pset tuples_only on
 \pset format unaligned
 select format('%s %s %s', t.name, t.n, t.h) from (
@@ -13,7 +15,8 @@ select format('%s %s %s', t.name, t.n, t.h) from (
          (xpath('/row/h/text()', query_to_xml(format(
             'select md5(coalesce(string_agg(j, chr(10) order by j), '''')) as h
                from (select (to_jsonb(r) - %L::text[])::text as j from public.%I r) x',
-            case c.relname when 'profiles' then '{username}' else '{}' end, c.relname),
+            case c.relname when 'profiles' then '{username}'
+                          when 'condominiums' then '{structure_layout}' else '{}' end, c.relname),
             false, true, '')))[1]::text as h
   from pg_class c join pg_namespace s on s.oid = c.relnamespace
   where s.nspname = 'public' and c.relkind = 'r'

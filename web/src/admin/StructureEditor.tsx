@@ -6,14 +6,14 @@ import {
   LEISURE_NAME_MAX,
   addLevel,
   crossSectionProblem,
-  levelCounts,
   levelLabel,
   moveInSection,
+  moveSection,
   removeLevel,
   renameLeisure,
   sectionNumber,
-  type LevelKind,
   type Section,
+  type SectionId,
   type Structure,
   type StructureLevel,
 } from '../lib/structure';
@@ -22,36 +22,55 @@ import {
 export interface ChildEnvironment {
   id: string;
   name: string;
+  location?: string | null;
   is_active: boolean;
+  qrCount?: number;
 }
 
-interface DragState {
-  section: Section;
-  from: number;
-  key: string;
-  pointerId: number;
-  /** Pointer Y at start, relative to the section list (scroll-safe). */
-  startY: number;
-  dy: number;
-  /** Item centres and edges at start (list-relative), in display order. */
-  centres: number[];
-  edges: { top: number; bottom: number }[];
-  to: number;
-  /** The card left its section: the drop will be refused. */
-  outside: boolean;
+/** Actions on child environments (Structure tab only; the creation wizard has none). */
+export interface ChildActions {
+  onAdd: (levelId: string, levelName: string) => void;
+  onEdit: (child: ChildEnvironment) => void;
+  onToggle: (child: ChildEnvironment, levelName: string) => void;
+  onMove: (levelId: string, index: number, delta: -1 | 1) => void;
+  /** A child action is running: block further ones. */
+  busy?: boolean;
 }
+
+type DragState =
+  | {
+      type: 'card';
+      section: Section;
+      from: number;
+      key: string;
+      pointerId: number;
+      startY: number;
+      dy: number;
+      centres: number[];
+      edges: { top: number; bottom: number }[];
+      to: number;
+      /** The card left its section: the drop will be refused. */
+      outside: boolean;
+    }
+  | {
+      type: 'section';
+      section: Section;
+      from: number;
+      key: string;
+      pointerId: number;
+      startY: number;
+      dy: number;
+      centres: number[];
+      edges: { top: number; bottom: number }[];
+      to: number;
+      outside: false;
+    };
 
 const EDGE = 56; // px from the viewport edge that scrolls the page while dragging
 
-/** Direction (in screen terms) in which leaving a section would cross into another one. */
-const CROSSING: Record<Section, { up: boolean; down: boolean }> = {
-  garages: { up: false, down: true }, // below GARAGEM -1 on screen is TÉRREO
-  floors: { up: true, down: false }, // above 1º ANDAR on screen is TÉRREO
-  leisure: { up: true, down: false }, // above the first leisure area are the floors
-};
-
-const SECTION_TITLE: Record<Section, MessageKey> = {
+const SECTION_TITLE: Record<SectionId, MessageKey> = {
   garages: 'admin.structure.sectionGarages',
+  ground: 'admin.structure.sectionGround',
   floors: 'admin.structure.sectionFloors',
   leisure: 'admin.structure.sectionLeisure',
 };
@@ -60,15 +79,38 @@ const SECTION_EMPTY: Record<Section, MessageKey> = {
   floors: 'admin.structure.emptyFloors',
   leisure: 'admin.structure.emptyLeisure',
 };
+const SECTION_ADD: Record<Section, MessageKey> = {
+  garages: 'admin.structure.addGarage',
+  floors: 'admin.structure.addFloor',
+  leisure: 'admin.structure.addLeisure',
+};
+const SECTION_TEST_ADD: Record<Section, string> = {
+  garages: 'add-garage',
+  floors: 'add-floor',
+  leisure: 'add-leisure',
+};
+const SECTION_KIND = { garages: 'garage', floors: 'floor', leisure: 'leisure' } as const;
+
+/** Insertion line between the items that remain once the dragged one is lifted out. */
+function indicatorY(drag: DragState): number | null {
+  if (drag.outside || drag.to === drag.from) return null;
+  const others = drag.edges.filter((_, i) => i !== drag.from);
+  if (!others.length) return null;
+  return drag.to === 0
+    ? others[0]!.top - 4
+    : drag.to >= others.length
+      ? others[others.length - 1]!.bottom + 4
+      : (others[drag.to - 1]!.bottom + others[drag.to]!.top) / 2;
+}
 
 /**
- * Building-structure editor (docs/CONDOMINIUM_MANAGEMENT.md § 2). Four sections, shown in the
- * owner's order: garages (GARAGEM -N … -1, always below TÉRREO), the fixed TÉRREO, floors
- * (1º … nº, always above TÉRREO) and the independent leisure areas. A card is reordered by
- * dragging its grip (mouse, pen or touch), with the arrow buttons or with ↑/↓ on the grip,
- * but only inside its own section: leaving it is shown as invalid and refused on drop.
- * Numbers always follow the position. Optional child environments are listed under each
- * saved level. The database re-checks every rule on save.
+ * Building-structure editor (docs/CONDOMINIUM_MANAGEMENT.md § 2). Compact sections — GARAGENS,
+ * the fixed TÉRREO, ANDARES and ÁREAS DE LAZER — in the order the administrator chooses:
+ * a whole section is dragged by the grip in its header (or moved with its arrows / ↑↓ on the
+ * grip) above or below TÉRREO, which never moves. Cards are reordered the same way inside their
+ * own section; numbers (floors 1º…, garages -1…, counted outward from TÉRREO) follow the order.
+ * Saved levels list their child environments, each level with an "Ambiente" action. The
+ * database re-checks every rule on save.
  */
 export function StructureEditor({
   structure,
@@ -76,8 +118,7 @@ export function StructureEditor({
   envCounts,
   childrenByLevel,
   childrenLocked = false,
-  onAddChild,
-  onEditChild,
+  childActions,
   disabled = false,
 }: {
   structure: Structure;
@@ -88,13 +129,13 @@ export function StructureEditor({
   childrenByLevel?: Map<string, ChildEnvironment[]>;
   /** Unsaved structure: child actions wait for the save. */
   childrenLocked?: boolean;
-  onAddChild?: (levelId: string, levelName: string) => void;
-  onEditChild?: (child: ChildEnvironment) => void;
+  childActions?: ChildActions;
   disabled?: boolean;
 }) {
   const { t, formatNumber } = useI18n();
+  const blocksRef = useRef<HTMLOListElement | null>(null);
   const listRefs = useRef(new Map<Section, HTMLOListElement>());
-  const itemRefs = useRef(new Map<string, HTMLLIElement>());
+  const itemRefs = useRef(new Map<string, HTMLElement>());
   const [drag, setDrag] = useState<DragState | null>(null);
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -117,10 +158,28 @@ export function StructureEditor({
     return true;
   };
 
-  const listTop = (section: Section) =>
-    listRefs.current.get(section)?.getBoundingClientRect().top ?? 0;
+  const commitSectionMove = (section: Section, to: number) => {
+    if (structure.layout.indexOf(section) === to) return true;
+    const moved = moveSection(structure, section, to);
+    if (!moved) return false;
+    setProblem(null);
+    setAnnouncement(t('admin.structure.sectionMoved', { name: t(SECTION_TITLE[section]) }));
+    onChange(moved);
+    return true;
+  };
 
-  const onPointerDown = (e: PointerEvent<HTMLButtonElement>, section: Section, from: number) => {
+  const containerTop = (d: { type: DragState['type']; section: Section }) =>
+    (d.type === 'section'
+      ? blocksRef.current
+      : listRefs.current.get(d.section)
+    )?.getBoundingClientRect().top ?? 0;
+
+  const startDrag = (
+    e: PointerEvent<HTMLButtonElement>,
+    type: DragState['type'],
+    section: Section,
+    from: number,
+  ) => {
     if (disabled) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
@@ -129,16 +188,21 @@ export function StructureEditor({
     } catch {
       /* capture unavailable: moves still arrive while the pointer stays on the grip */
     }
-    const top = listTop(section);
-    const edges = structure[section].map((l) => {
-      const r = itemRefs.current.get(l.key)?.getBoundingClientRect();
+    const top = containerTop({ type, section });
+    const keys =
+      type === 'section'
+        ? structure.layout.map((id) => `block-${id}`)
+        : structure[section].map((l) => l.key);
+    const edges = keys.map((k) => {
+      const r = itemRefs.current.get(k)?.getBoundingClientRect();
       return { top: (r?.top ?? 0) - top, bottom: (r?.bottom ?? 0) - top };
     });
     setProblem(null);
     setDrag({
+      type,
       section,
       from,
-      key: structure[section][from]!.key,
+      key: keys[from]!,
       pointerId: e.pointerId,
       startY: e.clientY - top,
       dy: 0,
@@ -146,41 +210,52 @@ export function StructureEditor({
       edges,
       to: from,
       outside: false,
-    });
+    } as DragState);
   };
 
   const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     if (!drag || e.pointerId !== drag.pointerId) return;
     if (e.clientY < EDGE) window.scrollBy(0, -12);
     else if (e.clientY > window.innerHeight - EDGE) window.scrollBy(0, 12);
-    const dy = e.clientY - listTop(drag.section) - drag.startY;
+    const dy = e.clientY - containerTop(drag) - drag.startY;
     const centre = drag.centres[drag.from]! + dy;
-    const own = drag.edges[drag.from]!;
-    const half = (own.bottom - own.top) / 2;
-    const first = drag.edges[0]!;
-    const last = drag.edges[drag.edges.length - 1]!;
-    const crossing = CROSSING[drag.section];
-    const outside =
-      (crossing.up && centre < first.top - half) || (crossing.down && centre > last.bottom + half);
-    // Final index = how many OTHER cards have their centre above the dragged card's centre.
+    // Final index = how many OTHER items have their centre above the dragged item's centre.
     let to = 0;
     drag.centres.forEach((c, i) => {
       if (i !== drag.from && c < centre) to += 1;
     });
+    if (drag.type === 'section') {
+      setDrag({ ...drag, dy, to });
+      return;
+    }
+    const own = drag.edges[drag.from]!;
+    const half = (own.bottom - own.top) / 2;
+    const first = drag.edges[0]!;
+    const last = drag.edges[drag.edges.length - 1]!;
+    const outside = centre < first.top - half || centre > last.bottom + half;
     setDrag({ ...drag, dy, to, outside });
   };
 
   const endDrag = (e: PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    const { section, from, to, outside } = drag;
+    const d = drag;
     setDrag(null);
     if (cancelled) return;
-    if (outside) {
-      setProblem(crossSectionProblem(structure[section][from]!.kind));
+    if (d.type === 'section') {
+      commitSectionMove(d.section, d.to);
       return;
     }
-    commitMove(section, from, to);
+    if (d.outside) {
+      setProblem(crossSectionProblem(structure[d.section][d.from]!.kind));
+      return;
+    }
+    commitMove(d.section, d.from, d.to);
   };
+
+  const focusGrip = (key: string, selector: string) =>
+    requestAnimationFrame(() =>
+      itemRefs.current.get(key)?.querySelector<HTMLButtonElement>(selector)?.focus(),
+    );
 
   const onGripKey = (e: KeyboardEvent<HTMLButtonElement>, section: Section, from: number) => {
     if (e.key === 'Escape' && drag) {
@@ -189,98 +264,125 @@ export function StructureEditor({
     }
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
-    const up = e.key === 'ArrowUp';
-    const to = from + (up ? -1 : 1);
+    const to = from + (e.key === 'ArrowUp' ? -1 : 1);
     const list = structure[section];
     if (to < 0 || to >= list.length) {
-      const crossing = CROSSING[section];
-      if ((up && to < 0 && crossing.up) || (!up && to >= list.length && crossing.down)) {
-        setProblem(crossSectionProblem(list[from]!.kind));
-      }
+      setProblem(crossSectionProblem(list[from]!.kind));
       return;
     }
-    if (commitMove(section, from, to)) {
-      const key = list[from]!.key;
-      requestAnimationFrame(() =>
-        itemRefs.current.get(key)?.querySelector<HTMLButtonElement>('.structure__grip')?.focus(),
-      );
+    if (commitMove(section, from, to)) focusGrip(list[from]!.key, '.structure__grip');
+  };
+
+  const onSectionKey = (e: KeyboardEvent<HTMLButtonElement>, section: Section) => {
+    if (e.key === 'Escape' && drag) {
+      setDrag(null);
+      return;
     }
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const to = structure.layout.indexOf(section) + (e.key === 'ArrowUp' ? -1 : 1);
+    if (commitSectionMove(section, to)) focusGrip(`block-${section}`, '.structure__section-grip');
   };
 
-  const add = (kind: Exclude<LevelKind, 'ground'>) => {
-    setProblem(null);
-    onChange(addLevel(structure, kind, t('structure.leisureDefault')));
-  };
-
-  const counts = levelCounts(structure);
   const showChildren = Boolean(childrenByLevel);
 
   const children = (level: StructureLevel, name: string) => {
-    if (!showChildren) return null;
-    const list = (level.id && childrenByLevel?.get(level.id)) || [];
-    const canAdd = Boolean(level.id) && !childrenLocked && !disabled;
+    if (!showChildren || !level.id) return null;
+    const list = childrenByLevel?.get(level.id) ?? [];
+    if (!list.length) return null;
+    const locked = childrenLocked || disabled || Boolean(childActions?.busy);
     return (
-      <div className="structure__children" data-testid="structure-children">
-        {list.length > 0 ? (
-          <ul aria-label={t('admin.structure.children', { name })}>
-            {list.map((c) => (
-              <li
-                key={c.id}
-                className={c.is_active ? 'structure__child' : 'structure__child is-inactive'}
-                data-testid="structure-child"
-                data-name={c.name}
-              >
-                <span className="structure__child-mark" aria-hidden="true">
-                  └
-                </span>
+      <ul
+        className="structure__children"
+        aria-label={t('admin.structure.children', { name })}
+        data-testid="structure-children"
+      >
+        {list.map((c, ci) => {
+          const place = `${name} → ${c.name}`;
+          return (
+            <li
+              key={c.id}
+              className={c.is_active ? 'structure__child' : 'structure__child is-inactive'}
+              data-testid="structure-child"
+              data-name={c.name}
+              data-inactive={!c.is_active}
+            >
+              <span className="structure__child-mark" aria-hidden="true">
+                └
+              </span>
+              <span className="structure__child-text">
                 <span className="structure__child-name">{c.name}</span>
-                {!c.is_active && (
-                  <span className="structure__kind">{t('admin.structure.childInactive')}</span>
-                )}
-                {onEditChild && (
+                <span className="structure__child-meta">
+                  {[
+                    c.location,
+                    c.qrCount !== undefined &&
+                      t('admin.environments.qrCount', { count: formatNumber(c.qrCount) }),
+                    !c.is_active && t('admin.structure.childInactive'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              {childActions && (
+                <span className="structure__child-actions">
                   <button
                     type="button"
-                    className="btn btn--ghost btn--sm structure__child-edit"
-                    disabled={childrenLocked || disabled}
-                    aria-label={t('admin.structure.editChild', { name: `${name} → ${c.name}` })}
-                    onClick={() => onEditChild(c)}
+                    className="icon-btn"
+                    aria-label={t('admin.common.moveUp', { name: place })}
+                    disabled={locked || ci === 0}
+                    onClick={() => childActions.onMove(level.id!, ci, -1)}
+                  >
+                    <Icon name="arrowUp" className="icon icon--sm" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('admin.common.moveDown', { name: place })}
+                    disabled={locked || ci === list.length - 1}
+                    onClick={() => childActions.onMove(level.id!, ci, 1)}
+                  >
+                    <Icon name="arrowDown" className="icon icon--sm" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    disabled={locked}
+                    aria-label={t('admin.structure.editChild', { name: place })}
+                    onClick={() => childActions.onEdit(c)}
                   >
                     {t('admin.common.edit')}
                   </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          level.id && (
-            <span className="structure__child-empty text-xs text-tertiary">
-              {t('admin.structure.noChildren')}
-            </span>
-          )
-        )}
-        {onAddChild && level.id && (
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm structure__child-add"
-            disabled={!canAdd}
-            aria-label={t('admin.structure.addChildTo', { name })}
-            onClick={() => onAddChild(level.id!, name)}
-            data-testid="structure-add-child"
-          >
-            <Icon name="plus" className="icon icon--sm" />
-            {t('admin.structure.addChild')}
-          </button>
-        )}
-      </div>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    disabled={locked}
+                    aria-label={t(
+                      c.is_active
+                        ? 'admin.structure.deactivateChild'
+                        : 'admin.structure.activateChild',
+                      { name: place },
+                    )}
+                    onClick={() => childActions.onToggle(c, name)}
+                    data-testid="structure-child-toggle"
+                  >
+                    {t(c.is_active ? 'admin.common.deactivate' : 'admin.common.activate')}
+                  </button>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     );
   };
 
   const card = (section: Section | null, level: StructureLevel, i: number) => {
     const ground = section === null;
     const name = ground ? t('structure.ground') : label(structure, section, i);
-    const dragging = drag?.key === level.key;
+    const dragging = drag?.type === 'card' && drag.key === level.key;
     const inUse = (level.id && envCounts?.get(level.id)) || 0;
     const list = section ? structure[section] : [];
+    const canAddChild = Boolean(level.id) && !childrenLocked && !disabled && !childActions?.busy;
     return (
       <li
         key={level.key}
@@ -293,6 +395,7 @@ export function StructureEditor({
         data-testid="structure-item"
         data-kind={level.kind}
         data-label={name}
+        data-level-id={level.id ?? undefined}
       >
         <div
           className={`structure__card structure__card--${level.kind}`}
@@ -305,6 +408,8 @@ export function StructureEditor({
             <span
               className="structure__grip structure__grip--locked"
               title={t('admin.structure.groundLocked')}
+              aria-label={t('admin.structure.groundLocked')}
+              role="img"
             >
               <Icon name="lock" className="icon icon--sm" />
             </span>
@@ -314,7 +419,7 @@ export function StructureEditor({
               className="structure__grip"
               aria-label={t('admin.structure.drag', { name })}
               disabled={disabled}
-              onPointerDown={(e) => onPointerDown(e, section, i)}
+              onPointerDown={(e) => startDrag(e, 'card', section, i)}
               onPointerMove={onPointerMove}
               onPointerUp={(e) => endDrag(e, false)}
               onPointerCancel={(e) => endDrag(e, true)}
@@ -340,84 +445,148 @@ export function StructureEditor({
             ) : (
               <span className="structure__label">{name}</span>
             )}
-            <span className="structure__kind">
-              {ground ? t('admin.structure.groundLocked') : t(`admin.structure.kind.${level.kind}`)}
-              {inUse > 0 && <> · {t('admin.structure.envCount', { count: formatNumber(inUse) })}</>}
-            </span>
+            {inUse > 0 && (
+              <span className="structure__kind">
+                {t('admin.structure.envCount', { count: formatNumber(inUse) })}
+              </span>
+            )}
           </span>
 
-          {section && (
-            <span className="structure__actions">
+          <span className="structure__actions">
+            {childActions && level.id && (
               <button
                 type="button"
-                className="icon-btn"
-                aria-label={t('admin.structure.moveUp', { name })}
-                disabled={disabled || i === 0}
-                onClick={() => commitMove(section, i, i - 1)}
+                className="btn btn--ghost btn--sm structure__child-add"
+                disabled={!canAddChild}
+                title={childrenLocked ? t('admin.structure.childrenNeedSave') : undefined}
+                aria-label={t('admin.structure.addChildTo', { name })}
+                onClick={() => childActions.onAdd(level.id!, name)}
+                data-testid="structure-add-child"
               >
-                <Icon name="arrowUp" className="icon icon--sm" />
+                <Icon name="plus" className="icon icon--sm" />
+                <span className="structure__child-add-text">{t('admin.structure.addChild')}</span>
               </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t('admin.structure.moveDown', { name })}
-                disabled={disabled || i === list.length - 1}
-                onClick={() => commitMove(section, i, i + 1)}
-              >
-                <Icon name="arrowDown" className="icon icon--sm" />
-              </button>
-              <button
-                type="button"
-                className="icon-btn icon-btn--danger"
-                aria-label={t('admin.structure.remove', { name })}
-                title={inUse > 0 ? t('admin.structure.errorLevelInUse') : undefined}
-                disabled={disabled || inUse > 0}
-                onClick={() => {
-                  setProblem(null);
-                  onChange(removeLevel(structure, section, i));
-                }}
-                data-testid="structure-remove"
-              >
-                <Icon name="trash" className="icon icon--sm" />
-              </button>
-            </span>
-          )}
+            )}
+            {section && (
+              <>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t('admin.structure.moveUp', { name })}
+                  disabled={disabled || i === 0}
+                  onClick={() => commitMove(section, i, i - 1)}
+                >
+                  <Icon name="arrowUp" className="icon icon--sm" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t('admin.structure.moveDown', { name })}
+                  disabled={disabled || i === list.length - 1}
+                  onClick={() => commitMove(section, i, i + 1)}
+                >
+                  <Icon name="arrowDown" className="icon icon--sm" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--danger"
+                  aria-label={t('admin.structure.remove', { name })}
+                  title={inUse > 0 ? t('admin.structure.errorLevelInUse') : undefined}
+                  disabled={disabled || inUse > 0}
+                  onClick={() => {
+                    setProblem(null);
+                    onChange(removeLevel(structure, section, i));
+                  }}
+                  data-testid="structure-remove"
+                >
+                  <Icon name="trash" className="icon icon--sm" />
+                </button>
+              </>
+            )}
+          </span>
         </div>
         {children(level, name)}
       </li>
     );
   };
 
-  // Insertion indicator, list-relative, between the items that remain once the dragged one is
-  // lifted out.
-  const indicatorFor = (section: Section) => {
-    if (!drag || drag.section !== section) return null;
-    if (drag.outside) return null;
-    if (drag.to === drag.from) return null;
-    const others = drag.edges.filter((_, i) => i !== drag.from);
-    if (!others.length) return null;
-    const y =
-      drag.to === 0
-        ? others[0]!.top - 4
-        : drag.to >= others.length
-          ? others[others.length - 1]!.bottom + 4
-          : (others[drag.to - 1]!.bottom + others[drag.to]!.top) / 2;
-    return y;
-  };
-
-  const sectionList = (section: Section) => {
+  const sectionBlock = (section: Section, index: number) => {
     const list = structure[section];
-    const y = indicatorFor(section);
-    const outside = drag?.section === section && drag.outside;
+    const dragging = drag?.type === 'section' && drag.section === section;
+    const cardDrag = drag?.type === 'card' && drag.section === section ? drag : null;
+    const y = cardDrag ? indicatorY(cardDrag) : null;
+    const outside = Boolean(cardDrag?.outside);
+    const title = t(SECTION_TITLE[section]);
+    const last = structure.layout.length - 1;
     return (
-      <section
-        className={`structure__section structure__section--${section}${outside ? ' is-invalid' : ''}`}
+      <li
+        key={section}
+        ref={(el) => {
+          if (el) itemRefs.current.set(`block-${section}`, el);
+          else itemRefs.current.delete(`block-${section}`);
+        }}
+        className={`structure__section structure__section--${section}${outside ? ' is-invalid' : ''}${dragging ? ' is-dragging' : ''}`}
+        style={dragging ? { transform: `translateY(${drag.dy}px)` } : undefined}
         aria-labelledby={`structure-${section}`}
         data-testid={`structure-section-${section}`}
       >
-        <h3 id={`structure-${section}`} className="structure__section-title">
-          {t(SECTION_TITLE[section])}
-        </h3>
+        <div className="structure__section-head">
+          <button
+            type="button"
+            className="structure__section-grip"
+            aria-label={t('admin.structure.dragSection', { name: title })}
+            disabled={disabled}
+            onPointerDown={(e) => startDrag(e, 'section', section, index)}
+            onPointerMove={onPointerMove}
+            onPointerUp={(e) => endDrag(e, false)}
+            onPointerCancel={(e) => endDrag(e, true)}
+            onKeyDown={(e) => onSectionKey(e, section)}
+            data-testid="section-grip"
+          >
+            <Icon name="grip" className="icon icon--grip" />
+          </button>
+          <h3 id={`structure-${section}`} className="structure__section-title">
+            {title}
+            <span className="structure__count" data-testid="section-count">
+              {formatNumber(list.length)}
+            </span>
+          </h3>
+          <span className="structure__section-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('admin.structure.sectionUp', { name: title })}
+              disabled={disabled || index === 0}
+              onClick={() => commitSectionMove(section, index - 1)}
+              data-testid="section-up"
+            >
+              <Icon name="arrowUp" className="icon icon--sm" />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('admin.structure.sectionDown', { name: title })}
+              disabled={disabled || index === last}
+              onClick={() => commitSectionMove(section, index + 1)}
+              data-testid="section-down"
+            >
+              <Icon name="arrowDown" className="icon icon--sm" />
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              disabled={disabled}
+              onClick={() => {
+                setProblem(null);
+                onChange(addLevel(structure, SECTION_KIND[section], t('structure.leisureDefault')));
+              }}
+              data-testid={SECTION_TEST_ADD[section]}
+            >
+              <Icon name="plus" className="icon icon--sm" />
+              <span className="structure__add-text">{t(SECTION_ADD[section])}</span>
+            </button>
+          </span>
+        </div>
         {list.length === 0 ? (
           <p className="structure__section-empty text-sm text-tertiary">
             {t(SECTION_EMPTY[section])}
@@ -429,7 +598,7 @@ export function StructureEditor({
               if (el) listRefs.current.set(section, el);
               else listRefs.current.delete(section);
             }}
-            aria-label={t(SECTION_TITLE[section])}
+            aria-label={title}
           >
             {y !== null && (
               <li
@@ -451,84 +620,58 @@ export function StructureEditor({
             aria-hidden="true"
           />
         )}
-      </section>
+      </li>
     );
   };
 
-  const dragProblem = drag?.outside
-    ? crossSectionProblem(
-        drag.section === 'garages' ? 'garage' : drag.section === 'floors' ? 'floor' : 'leisure',
-      )
-    : null;
-  const shownProblem = dragProblem ?? problem;
+  const groundBlock = () => (
+    <li
+      key="ground"
+      ref={(el) => {
+        if (el) itemRefs.current.set('block-ground', el);
+        else itemRefs.current.delete('block-ground');
+      }}
+      className="structure__section structure__section--ground"
+      aria-label={t(SECTION_TITLE.ground)}
+      data-testid="structure-section-ground"
+    >
+      <ol className="structure__list">{card(null, structure.ground, 0)}</ol>
+    </li>
+  );
+
+  const sectionDrag = drag?.type === 'section' ? drag : null;
+  const sectionY = sectionDrag ? indicatorY(sectionDrag) : null;
+  const shownProblem =
+    drag?.type === 'card' && drag.outside
+      ? crossSectionProblem(SECTION_KIND[drag.section])
+      : problem;
 
   return (
     <div
       className="structure"
       data-testid="structure-editor"
       data-dragging={drag ? 'true' : undefined}
+      data-layout={structure.layout.join(',')}
     >
-      <div className="structure__toolbar">
-        <button
-          type="button"
-          className="btn btn--secondary btn--sm"
-          disabled={disabled}
-          onClick={() => add('garage')}
-          data-testid="add-garage"
-        >
-          <Icon name="plus" className="icon icon--sm" />
-          {t('admin.structure.addGarage')}
-        </button>
-        <button
-          type="button"
-          className="btn btn--secondary btn--sm"
-          disabled={disabled}
-          onClick={() => add('floor')}
-          data-testid="add-floor"
-        >
-          <Icon name="plus" className="icon icon--sm" />
-          {t('admin.structure.addFloor')}
-        </button>
-        <button
-          type="button"
-          className="btn btn--secondary btn--sm"
-          disabled={disabled}
-          onClick={() => add('leisure')}
-          data-testid="add-leisure"
-        >
-          <Icon name="plus" className="icon icon--sm" />
-          {t('admin.structure.addLeisure')}
-        </button>
-        <span className="structure__summary text-sm text-secondary">
-          {t('admin.structure.summary', {
-            floors: formatNumber(counts.floors),
-            garages: formatNumber(counts.garages),
-            leisure: formatNumber(counts.leisure),
-          })}
-        </span>
-      </div>
-
       {showChildren && childrenLocked && (
         <p className="text-sm text-secondary" data-testid="structure-children-locked">
           {t('admin.structure.childrenNeedSave')}
         </p>
       )}
 
-      {sectionList('garages')}
-
-      <section
-        className="structure__section structure__section--ground"
-        aria-labelledby="structure-ground"
-        data-testid="structure-section-ground"
-      >
-        <h3 id="structure-ground" className="structure__section-title">
-          {t('admin.structure.sectionGround')}
-        </h3>
-        <ol className="structure__list">{card(null, structure.ground, 0)}</ol>
-      </section>
-
-      {sectionList('floors')}
-      {sectionList('leisure')}
+      <ol className="structure__blocks" ref={blocksRef} aria-label={t('admin.structure.title')}>
+        {sectionY !== null && (
+          <li
+            aria-hidden="true"
+            className="structure__indicator"
+            style={{ top: `${sectionY}px` }}
+            data-testid="section-indicator"
+          />
+        )}
+        {structure.layout.map((id, index) =>
+          id === 'ground' ? groundBlock() : sectionBlock(id, index),
+        )}
+      </ol>
 
       {/* Below the lists (sticky to the viewport bottom), so showing or hiding the message
           never shifts the cards under the pointer while dragging. */}

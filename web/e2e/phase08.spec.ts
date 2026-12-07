@@ -90,11 +90,13 @@ async function cardLabels(scope: Locator) {
 }
 
 async function addChild(page: Page, panel: Locator, parent: string, name: string, saved = true) {
-  await item(panel, parent).getByTestId('structure-add-child').click();
-  const dialog = page.getByTestId('environment-dialog');
-  await expect(dialog.locator('#environment-level option:checked')).toHaveText(parent);
+  await item(panel, parent).getByTestId('structure-add-child').first().click();
+  const dialog = page.getByTestId('new-environment-dialog');
+  // The parent is fixed: shown in the title, no parent selector.
+  await expect(dialog.getByRole('heading')).toHaveText(`Novo ambiente — ${parent}`);
+  await expect(dialog.locator('select')).toHaveCount(0);
   await dialog.locator('#environment-name').fill(name);
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await dialog.getByRole('button', { name: 'Criar ambiente' }).click();
   if (saved) {
     await expect(dialog).toHaveCount(0);
     await expect(
@@ -160,7 +162,7 @@ test.describe('structure and hierarchy', () => {
     // Every saved level offers an optional child; none has one yet except TÉRREO.
     await expect(panel.getByTestId('structure-add-child')).toHaveCount(8);
     await expect.poll(() => childNames(item(panel, 'TÉRREO'))).toEqual(['Hall de entrada']);
-    await expect(item(panel, '3º ANDAR')).toContainText('Sem ambientes (opcional)');
+    await expect(item(panel, '3º ANDAR').getByTestId('structure-child')).toHaveCount(0);
 
     // Same name under two parents is allowed.
     let dialog = await addChild(page, panel, '1º ANDAR', 'Hall');
@@ -180,18 +182,13 @@ test.describe('structure and hierarchy', () => {
     expect(await envCount()).toBe(5);
     await expect(item(panel, '3º ANDAR').getByTestId('structure-child')).toHaveCount(0);
 
-    // The Environments tab groups children by parent with "PARENT → CHILD" labels.
-    await page.getByRole('tab', { name: 'Ambientes' }).click();
-    const list = page.getByTestId('environment-list');
-    for (const label of [
-      'GARAGEM -2 → Circulação',
-      'TÉRREO → Hall de entrada',
-      '1º ANDAR → Hall',
-      '2º ANDAR → Hall',
-      'ÁREA DE LAZER — COBERTURA → Piscina',
-    ]) {
-      await expect(list.locator(`[data-location="${label}"]`)).toHaveCount(1);
-    }
+    // Environments live in the Structure tab: there is no separate "Ambientes" tab.
+    await expect(page.getByRole('tab', { name: 'Ambientes' })).toHaveCount(0);
+    await expect(page.getByRole('tab')).toHaveText(['Estrutura', 'Equipe', 'QR Codes']);
+    await expect.poll(() => childNames(item(panel, 'GARAGEM -2'))).toEqual(['Circulação']);
+    await expect
+      .poll(() => childNames(item(panel, 'ÁREA DE LAZER — COBERTURA')))
+      .toEqual(['Piscina']);
     // A parentless environment cannot be created, not even through the API.
     const admin = await accessToken(user('admin').email);
     const { url, publishable } = assertLocalEnv();
@@ -455,7 +452,7 @@ test.describe('occurrence location (one visible location; original kept in the d
     await admin.getByRole('tab', { name: 'Estrutura' }).click();
     const panel = admin.getByTestId('structure-panel');
     await expect.poll(() => childNames(item(panel, '1º ANDAR'))).toEqual(['Hall social']);
-    await expect(item(panel, '2º ANDAR')).toContainText('Sem ambientes (opcional)');
+    await expect(item(panel, '2º ANDAR').getByTestId('structure-child')).toHaveCount(0);
     await noHorizontalScroll(admin);
   });
 });

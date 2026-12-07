@@ -6,11 +6,16 @@
 > - **Phase 08:** structure corrected (garages always below TÉRREO, independent leisure areas,
 >   optimistic concurrency) and the **structural level → environment** hierarchy made strict
 >   (every environment has exactly one parent level; no "Todo o condomínio").
+> - **Editor reorganisation (`20261213100000`):** whole sections can be dragged above or below
+>   the fixed TÉRREO (stored as `condominiums.structure_layout`, display only); environments are
+>   managed inside the Estrutura tab (the separate Ambientes tab was removed, no record lost),
+>   created from their parent level with an optional first QR Code (one transaction).
 >
 > Rules: BR-01..BR-06, BR-19, BR-57, BR-61, BR-67..BR-70, BR-87..BR-94.
 > Migrations: `20261204120100_identity_and_tenancy.sql` (condominiums),
 > `20261205100100_environments.sql`, `20261206100100_condominium_structure.sql`,
-> `20261209100000_structure_hierarchy.sql` (Phase 08).
+> `20261209100000_structure_hierarchy.sql` (Phase 08),
+> `20261213100000_structure_layout_and_qr_batch.sql` (section layout, environment + QR, batch QR).
 > UI: `/admin/condominiums`, `/admin/condominiums/:id`.
 
 ## 1. Hierarchy
@@ -46,36 +51,54 @@ Environments are the places where QR Codes are installed.
   name or address is a duplicate, the wizard returns to step 1 and keeps the structure.
 - **The "Estrutura" tab** of a condominium:
   - the unsaved draft lives in the page, so switching tabs never discards it;
-  - "Salvar estrutura" calls `admin_save_condominium_structure(condominium, levels,
-    expected_version)`, which rewrites the whole order atomically;
+  - it is the default tab of the condominium page;
+  - "Salvar estrutura" calls `admin_save_condominium_layout(condominium, levels, layout,
+    expected_version)`, which rewrites levels and section order atomically;
   - levels keep their ids, so environments, QR Codes and history stay linked;
-  - each saved level shows its children nested under it, with **+ Ambiente** (opens the
-    environment dialog with that parent preselected) and **Editar** per child. Child actions are
-    locked while the structure has unsaved changes.
+  - each saved level shows its environments nested under it (name, location, number of QR
+    Codes), with **+ Ambiente** on the level and, per environment, ↑/↓ (order among siblings),
+    **Editar** (name, location, reassignment to another parent) and **Desativar/Reativar**.
+    Environment actions are locked while the structure has unsaved changes.
+  - **+ Ambiente** opens "Novo ambiente — ⟨level⟩": the parent is fixed (no selector); name,
+    optional location and "Gerar o QR Code deste ambiente agora?" (Não by default). One call,
+    `admin_create_environment`, creates the environment and, if asked, its first permanent QR
+    Code in the same transaction: both or neither. The new environment appears under its parent
+    immediately (the panel reloads its data; no page refresh).
 
-**Sections (display order, top → bottom, as specified by the owner)**
+**Sections.** Four compact blocks: GARAGENS, TÉRREO, ANDARES, ÁREAS DE LAZER. The standard order
+(also for every existing condominium) is:
 
 ```
-GARAGENS (ABAIXO DO TÉRREO)   GARAGEM -3, GARAGEM -2, GARAGEM -1
-TÉRREO (FIXO)                 TÉRREO
-ANDARES (ACIMA DO TÉRREO)     1º ANDAR, 2º ANDAR, …
-ÁREAS DE LAZER (INDEPENDENTES) each with its own name and order
+GARAGENS          GARAGEM -2, GARAGEM -1
+TÉRREO            TÉRREO (fixed)
+ANDARES           1º ANDAR, 2º ANDAR, …
+ÁREAS DE LAZER    each with its own name and order
 ```
 
-- Buttons **Adicionar garagem / andar / área de lazer**:
-  - garage: becomes the new deepest garage (existing numbers unchanged);
-  - floor: becomes the new top floor;
+- **Whole sections move freely**, above or below TÉRREO, by the grip in the section header
+  (mouse, pen or touch), its ↑/↓ buttons, or ↑/↓ on the focused header grip. TÉRREO itself never
+  moves. The order is saved in `condominiums.structure_layout` and survives reloads.
+- **Numbering is counted outward from TÉRREO** and does not depend on the side a section is
+  shown on: floors 1º, 2º, … and garages GARAGEM -1, -2, … (garages are never positive, as in
+  the existing data model). A numbered section shown **above** TÉRREO lists its cards towards
+  TÉRREO (… 2º ANDAR, 1º ANDAR | GARAGEM -2, GARAGEM -1); shown **below**, away from it
+  (1º ANDAR, 2º ANDAR … | GARAGEM -1, GARAGEM -2 …). Moving a whole section therefore never
+  renumbers a level.
+- Each header has its **Adicionar garagem / andar / área de lazer** button and a count:
+  - garage / floor: the new level farthest from TÉRREO (existing numbers unchanged);
   - leisure area: added last, default name ÁREA DE LAZER (editable, ≤ 60 characters).
-- Reordering happens **inside a section only**: drag the grip (mouse, pen or touch), the ↑/↓
-  buttons, or ↑/↓ on the focused grip. A drag that leaves its section turns the section red,
-  the drop is refused and the reason is shown. Arrow buttons stop at the section bounds.
+- **Cards move inside their own section**: drag the card grip, the ↑/↓ buttons, or ↑/↓ on the
+  focused grip; numbers follow the new order (gap-free, no duplicates). A card dragged out of its
+  section turns the section red, the drop is refused and the reason is shown (a level cannot
+  change kind).
 - Moves are announced to screen readers.
 
 | Rule | Detail |
 |---|---|
 | TÉRREO (BR-67) | Exactly one, created with the condominium. Never moved, duplicated or removed. `position = 0`. |
-| Garages (BR-87) | Always **below** TÉRREO, `position < 0`, numbered GARAGEM -1, -2, -3… downward, gap-free. A positive garage is impossible (check constraint). |
-| Floors (BR-68) | Always above TÉRREO, `position > 0`, numbered 1º, 2º… upward, gap-free. |
+| Garages (BR-87) | `position < 0`, numbered GARAGEM -1, -2, -3… outward from TÉRREO, gap-free. A positive garage is impossible (check constraint). The section may be **shown** above or below TÉRREO (BR-95). |
+| Floors (BR-68) | `position > 0`, numbered 1º, 2º… outward from TÉRREO, gap-free. The section may be shown above or below TÉRREO (BR-95). |
+| Section layout (BR-95) | `condominiums.structure_layout`: permutation of garage, ground, floor, leisure (check constraint), written only by the structure RPCs (guard trigger), saved with the same `structure_version`. Display only: never changes a number. |
 | Leisure areas (BR-69) | Independent levels: `position` NULL, own `sort_order`, own name. Never numbered; reordering them never changes a floor or garage number. |
 | Numbering | Derived from the position by the view `condominium_level_labels`, never stored. |
 | Removal (BR-70) | Refused while the level has active environments (UI disabled, database `23503`). Removed levels are **archived**, never deleted. |
@@ -98,10 +121,10 @@ environments of the condominiums in their scope.
 | Operation | Who | How | Notes |
 |---|---|---|---|
 | List all (active and inactive) | ADM | `condominiums` (RLS: admins see every row) | Search by name or address; filter by status; counts of active environments and QR Codes. |
-| Create | ADM | 2-step wizard → `admin_create_condominium(name, address, levels)` | Name required (1–200), address optional (≤ 500). |
+| Create | ADM | 2-step wizard → `admin_create_condominium(name, address, levels, layout)` | Name required (1–200), address optional (≤ 500). The 3-argument version is kept. |
 | Edit | ADM | update `name`, `address` | The internal id (`uuid`) never changes. The structure is not touched. |
 | Deactivate / reactivate | ADM | `is_active` + `archived_at` (consistency check) | Confirmation dialog. Nothing is deleted (no DELETE grant). |
-| Detail | ADM | tabs **Estrutura**, **Ambientes** (default), **Equipe**, **QR Codes** | |
+| Detail | ADM | tabs **Estrutura** (default; levels and their environments), **Equipe**, **QR Codes** | The separate Ambientes tab was removed; every environment is managed under its parent level. |
 
 **Duplicates** (BR-61): unique index on `(lower(btrim(name)), lower(btrim(coalesce(address,''))))`.
 Two condominiums may share a name only if their addresses differ. Case and surrounding spaces are
@@ -124,7 +147,7 @@ reachable.
 |---|---|
 | `condominium_id` | Set on creation, **never changes** (trigger `environments_guard`). |
 | `name` | 1–120 characters. Unique among the **active children of the same parent level**, ignoring case and surrounding spaces (Phase 08; previously unique per condominium). |
-| `level_id` | **Required** (Phase 08): the parent structural level, active and of the same condominium (composite FK and `environments_guard`). The Environments tab groups children by parent; reordering moves a child among its siblings only. |
+| `level_id` | **Required** (Phase 08): the parent structural level, active and of the same condominium (composite FK and `environments_guard`). The Estrutura tab shows children under their parent; reordering moves a child among its siblings only. New environments are created from the parent level (`admin_create_environment`). |
 | `location` | Optional, ≤ 200 characters. |
 | `resident_guidance` | Optional, ≤ 2000 characters. **Since Phase 05 not shown on the public form and no longer editable in the admin screen** (contextual tips removed). **Phase 06: permanently retired** (owner decision 2.3, BR-83): no display, no controls, no reuse; values kept; no API role can read or write the column. |
 | `sort_order` | Manual order (up/down buttons, renumbered in steps of 10). Display order for staff. |

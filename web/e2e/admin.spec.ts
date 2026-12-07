@@ -117,7 +117,7 @@ test.describe('condominium management', () => {
     await expect(page.getByTestId('confirm-dialog')).toContainText('Desativar condomínio?');
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Desativar' }).click();
     await expect(page.getByText('Condomínio desativado.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Novo ambiente' })).toBeDisabled();
+    await expect(page.getByTestId('structure-add-child').first()).toBeDisabled();
     await page.getByRole('button', { name: 'Reativar' }).click();
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Reativar' }).click();
     await expect(page.getByText('Condomínio reativado.')).toBeVisible();
@@ -195,39 +195,47 @@ test.describe('environments', () => {
     expect(await saved.json()).toBe(2); // the next structure version
 
     await page.goto(`/admin/condominiums/${condo.id}`);
-    const dialog = page.getByTestId('environment-dialog');
-    // The parent level is mandatory: there is no "whole condominium" option.
-    await page.getByRole('button', { name: 'Novo ambiente' }).click();
-    await expect(
-      page.locator('#environment-level option', { hasText: 'Todo o condomínio' }),
-    ).toHaveCount(0);
-    await page.locator('#environment-name').fill('Academia');
-    await dialog.getByRole('button', { name: 'Salvar' }).click();
-    await expect(dialog).toContainText('Selecione o nível ao qual o ambiente pertence.');
+    // Environments are managed in the Structure tab (the default tab), from their parent level.
+    const panel = page.getByTestId('structure-panel');
+    const level = (label: string) =>
+      panel.locator(`[data-testid="structure-item"][data-label="${label}"]`);
+    const children = (label: string) =>
+      level(label)
+        .getByTestId('structure-child')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-name')));
+    const dialog = page.getByTestId('new-environment-dialog');
+    const create = async (parent: string, name: string, location = '') => {
+      await level(parent).getByTestId('structure-add-child').click();
+      // The parent is fixed (title), never chosen: no parent selector, no "whole condominium".
+      await expect(dialog.getByRole('heading')).toHaveText(`Novo ambiente — ${parent}`);
+      await expect(dialog.locator('select')).toHaveCount(0);
+      await dialog.locator('#environment-name').fill(name);
+      await dialog.locator('#environment-location').fill(location);
+      await dialog.getByRole('button', { name: 'Criar ambiente' }).click();
+    };
+    await level('TÉRREO').getByTestId('structure-add-child').click();
+    await dialog.getByRole('button', { name: 'Criar ambiente' }).click();
+    await expect(dialog).toContainText('Preencha este campo.');
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
 
-    for (const [name, location, level] of [
+    for (const [name, location, parent] of [
       ['Garagem G1', 'Subsolo 1', 'GARAGEM -1'],
       ['Salão de festas', 'Térreo', 'TÉRREO'],
       ['Academia', '', 'TÉRREO'],
       ['Salão de festas', '', '1º ANDAR'],
     ]) {
-      await page.getByRole('button', { name: 'Novo ambiente' }).click();
-      await page.locator('#environment-level').selectOption({ label: level! });
-      await page.locator('#environment-name').fill(name!);
-      await page.locator('#environment-location').fill(location!);
-      await dialog.getByRole('button', { name: 'Salvar' }).click();
+      await create(parent!, name!, location!);
       await expect(dialog).toHaveCount(0);
+      // Shown under its parent at once, without reloading the page.
+      await expect(
+        level(parent!).locator(`[data-testid="structure-child"][data-name="${name}"]`),
+      ).toHaveCount(1);
     }
-    const items = page.getByTestId('environment-item');
-    await expect(items).toHaveCount(4);
-    // Grouped under their parents in structure order; every label names the parent.
-    await expect(items.getByTestId('environment-level')).toHaveText([
-      'GARAGEM -1 → Garagem G1',
-      'TÉRREO → Salão de festas',
-      'TÉRREO → Academia',
-      '1º ANDAR → Salão de festas',
-    ]);
+    await expect(panel.getByTestId('structure-child')).toHaveCount(4);
+    expect(await children('GARAGEM -1')).toEqual(['Garagem G1']);
+    expect(await children('TÉRREO')).toEqual(['Salão de festas', 'Academia']);
+    expect(await children('1º ANDAR')).toEqual(['Salão de festas']);
+    await expect(level('GARAGEM -1').getByTestId('structure-child')).toContainText('Subsolo 1');
     const { data: stored } = await svc
       .from('environments')
       .select('name, level_id')
@@ -236,10 +244,7 @@ test.describe('environments', () => {
     expect(stored!.filter((e) => e.name === 'Salão de festas')).toHaveLength(2);
 
     // Duplicate name under the same parent is refused.
-    await page.getByRole('button', { name: 'Novo ambiente' }).click();
-    await page.locator('#environment-level').selectOption({ label: 'GARAGEM -1' });
-    await page.locator('#environment-name').fill('garagem g1 ');
-    await dialog.getByRole('button', { name: 'Salvar' }).click();
+    await create('GARAGEM -1', 'garagem g1 ');
     await expect(dialog).toContainText('Já existe um ambiente ativo com este nome neste nível.');
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
 
@@ -248,12 +253,7 @@ test.describe('environments', () => {
       page.getByRole('button', { name: 'Mover TÉRREO → Salão de festas para cima' }),
     ).toBeDisabled();
     await page.getByRole('button', { name: 'Mover TÉRREO → Academia para cima' }).click();
-    await expect(items.getByTestId('environment-level')).toHaveText([
-      'GARAGEM -1 → Garagem G1',
-      'TÉRREO → Academia',
-      'TÉRREO → Salão de festas',
-      '1º ANDAR → Salão de festas',
-    ]);
+    await expect.poll(() => children('TÉRREO')).toEqual(['Academia', 'Salão de festas']);
     const { data: ordered } = await svc
       .from('environments')
       .select('name')
@@ -266,13 +266,14 @@ test.describe('environments', () => {
       'Salão de festas',
     ]);
 
-    // Deactivate one environment (kept, marked inactive).
-    const salaoTerreo = page.locator(
-      '[data-testid="environment-item"][data-location="TÉRREO → Salão de festas"]',
+    // Deactivate one environment (kept, marked inactive), then the same name can be reused.
+    const salaoTerreo = level('TÉRREO').locator(
+      '[data-testid="structure-child"][data-name="Salão de festas"]',
     );
-    await salaoTerreo.getByRole('button', { name: 'Desativar' }).click();
+    await salaoTerreo.getByRole('button', { name: 'Desativar TÉRREO → Salão de festas' }).click();
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Desativar' }).click();
-    await expect(salaoTerreo).toContainText('Inativo');
+    await expect(salaoTerreo).toHaveAttribute('data-inactive', 'true');
+    await expect(salaoTerreo).toContainText('desativado');
 
     // Isolation: a supervisor of another condominium sees none of these environments.
     await page.evaluate(() => localStorage.removeItem('zpc.auth'));
@@ -608,11 +609,16 @@ test.describe('fixed form and QR Codes', () => {
 
     // Environment on the TÉRREO level, then a QR Code from the condominium page.
     await page.goto(`/admin/condominiums/${condo.id}`);
-    await page.getByRole('button', { name: 'Novo ambiente' }).click();
+    await page
+      .locator('[data-testid="structure-item"][data-label="TÉRREO"]')
+      .getByTestId('structure-add-child')
+      .click();
     await page.locator('#environment-name').fill('Hall de entrada');
-    await page.locator('#environment-level').selectOption({ label: 'TÉRREO' });
-    await page.getByTestId('environment-dialog').getByRole('button', { name: 'Salvar' }).click();
-    await expect(page.getByTestId('environment-item')).toHaveCount(1);
+    await page
+      .getByTestId('new-environment-dialog')
+      .getByRole('button', { name: 'Criar ambiente' })
+      .click();
+    await expect(page.getByTestId('structure-child')).toHaveCount(1);
     await page.getByRole('tab', { name: 'QR Codes' }).click();
     await page.getByRole('button', { name: 'Gerar QR Code' }).click();
     await page.locator('#qr-environment').selectOption({ label: 'TÉRREO → Hall de entrada' });

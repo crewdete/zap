@@ -249,11 +249,11 @@ test.describe('building structure editor', () => {
     let d = await mouseDrag(page, card(editor, 'GARAGEM -1'), card(editor, '1º ANDAR'), 'below');
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await expect(editor.getByTestId('structure-problem')).toHaveText(
-      'Garagens ficam sempre abaixo do TÉRREO.',
+      'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
     await d.drop();
     await expect(editor.getByTestId('structure-problem')).toHaveText(
-      'Garagens ficam sempre abaixo do TÉRREO.',
+      'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
     expect(await cardLabels(editor)).toEqual(labelsNow);
 
@@ -262,7 +262,7 @@ test.describe('building structure editor', () => {
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await d.drop();
     await expect(editor.getByTestId('structure-problem')).toHaveText(
-      'Andares ficam sempre acima do TÉRREO.',
+      'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
     expect(await cardLabels(editor)).toEqual(labelsNow);
 
@@ -271,7 +271,7 @@ test.describe('building structure editor', () => {
     await expect(editor.getByTestId('structure-indicator')).toHaveAttribute('data-valid', 'false');
     await d.drop();
     await expect(editor.getByTestId('structure-problem')).toHaveText(
-      'Áreas de lazer ficam na própria seção: não entram entre andares, térreo e garagens.',
+      'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
 
     // Valid: the top floor dragged to the bottom of the floors becomes 1º ANDAR.
@@ -369,13 +369,13 @@ test.describe('building structure editor', () => {
     await card(panel, 'ÁREA DE LAZER').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowUp');
     await expect(panel.getByTestId('structure-problem')).toHaveText(
-      'Áreas de lazer ficam na própria seção: não entram entre andares, térreo e garagens.',
+      'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
     // ↓ on GARAGEM -1 would cross TÉRREO → refused.
     await card(panel, 'GARAGEM -1').getByTestId('structure-grip').focus();
     await page.keyboard.press('ArrowDown');
     await expect(panel.getByTestId('structure-problem')).toHaveText(
-      'Garagens ficam sempre abaixo do TÉRREO.',
+      'Um nível só muda de lugar dentro da própria seção. Para levar a seção inteira para cima ou para baixo do TÉRREO, arraste-a pela alça do título.',
     );
     expect(await cardLabels(panel)).toEqual(order);
     // Arrow buttons stop at the section bounds.
@@ -389,7 +389,7 @@ test.describe('building structure editor', () => {
     expect(await cardLabels(panel)).toEqual(order);
 
     // The unsaved draft survives switching tabs.
-    await page.getByRole('tab', { name: 'Ambientes' }).click();
+    await page.getByRole('tab', { name: 'Equipe' }).click();
     await page.getByRole('tab', { name: 'Estrutura' }).click();
     await expect.poll(() => cardLabels(panel)).toEqual(order);
     await page.getByTestId('structure-save').click();

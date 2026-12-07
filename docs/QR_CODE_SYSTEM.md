@@ -265,6 +265,28 @@ configurable in `private.public_form_settings`):
   sharing the URL, then to copying it.
 - **Production printing** happens only after D-01.
 
+## 8a. QR Codes list and batch generation — **implemented (editor reorganisation)**
+
+- **Grouped list.** The QR Codes list (condominium tab and the global page) groups every code
+  under its environment's real parent level (condominium + level, in the editor's order), each
+  group collapsible, with its number of codes; "Recolher todos / Expandir todos". Search and the
+  active / inactive / all filter apply inside the groups. A code appears in exactly one group;
+  codes of an environment whose level was removed are grouped under "nível removido".
+- **Batch generation ("Gerar em lote").** A checklist of the condominium's active environments,
+  grouped by level, with "Selecionar todos" and "Limpar seleção". Environments that already have
+  an active QR Code are marked "já tem QR Code ativo" and cannot be selected. One call,
+  `admin_generate_qr_codes(environment_ids)`, returns one row per environment: `created`,
+  `existing` (another code became active meanwhile: nothing created) or `failed` (with its
+  SQLSTATE; "Tentar novamente os que falharam" retries only those). Each environment is handled
+  in its own subtransaction under a per-environment advisory lock, so two concurrent batches
+  never both create a code. Tokens, condominium and permanent URL follow exactly the same rules
+  as a single code (same table, guard, grants and audit trigger; security invoker).
+- **With a new environment.** "+ Ambiente" in the Estrutura tab can create the first QR Code
+  together with the environment (`admin_create_environment(..., p_with_qr => true)`): both or
+  neither.
+- The single "Gerar QR Code" dialog is unchanged; it now marks environments that already have
+  an active code (a second code for the same environment stays possible there, as before).
+
 ## 9. Open questions and deferred items
 
 - D-01: production domain.

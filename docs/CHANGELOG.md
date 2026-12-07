@@ -3,6 +3,37 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [Unreleased] — Condominium editor reorganisation
+
+### Changed
+- **Estrutura tab** (now the default tab): compact sections GARAGENS, TÉRREO, ANDARES and ÁREAS DE
+  LAZER. Whole sections can be dragged (or moved with arrows) above or below TÉRREO, which stays
+  fixed; the order is saved per condominium and survives reloads. Numbers are counted outward
+  from TÉRREO (floors 1º…, garages -1…), so moving a whole section never renumbers a level;
+  reordering inside a section renumbers it without gaps or duplicates.
+- **Environments** are managed inside the Estrutura tab under their parent level: "+ Ambiente"
+  opens "Novo ambiente — ⟨level⟩" (no parent selector; name, optional location, optional first
+  QR Code, default no); edit, activate/deactivate and sibling order stay available. The separate
+  **Ambientes** tab was removed; no record changed.
+- **QR Codes list** grouped by each code's parent level, collapsible, with counts; search and
+  status filters kept.
+
+### Added
+- **Batch QR generation** ("Gerar em lote") with "Selecionar todos" / "Limpar seleção",
+  environments with an active code marked and skipped, a result per environment and a retry of
+  failures only.
+- Migration `20261213100000_structure_layout_and_qr_batch.sql` (additive): column
+  `condominiums.structure_layout`, RPCs `admin_save_condominium_layout`,
+  `admin_create_condominium` (4-argument overload), `admin_create_environment`,
+  `admin_generate_qr_codes`. Existing RPCs and the deployed frontend keep working unchanged.
+- Tests: pgTAP `10_structure_layout.test.sql`; unit tests for the layout logic and QR grouping;
+  E2E `editor-ux.spec.ts`; existing structure/environment E2E adapted to the new tab layout.
+
+### Deployment order
+- Apply the migration **before** deploying this frontend (the new frontend reads
+  `structure_layout` and calls the new RPCs); the migration alone does not change the current
+  production frontend.
+
 ## [Unreleased] — QR Codes list: test warning only outside production
 
 ### Fixed

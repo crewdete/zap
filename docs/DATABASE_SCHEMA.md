@@ -121,6 +121,7 @@ Column grant for `authenticated` excludes `id`, `email`, `created_*`; UPDATE on
 | `address` | text null | ≤ 500 chars. Structured address fields are OPEN. |
 | `is_active` | boolean not null default true | |
 | `archived_at` | timestamptz null | Check: `is_active = (archived_at is null)`. |
+| `structure_layout` | level_kind[] not null default `{garage,ground,floor,leisure}` | `20261213100000`: display order of the structure sections (permutation, check `condominiums_structure_layout_rule`). Written only by `admin_save_condominium_layout` / `admin_create_condominium` (same guard trigger as `structure_version`). Never affects numbering. |
 | `structure_version` | bigint not null default 1 | Phase 08: optimistic-concurrency token of the building structure. Changes only inside the structure save (guard trigger checks GUC `zpc.structure_save`). |
 | `created_at`, `updated_at`, `created_by` | | |
 
@@ -496,3 +497,19 @@ Non-destructive: ids, foreign keys, QR tokens, audit rows and submission snapsho
   location; the original columns are kept for audit and reports.
 - `dashboard_filter_options` and `dashboard_summary` return `level_kind`, `level_number` and
   `level_name` per environment (labels "PARENT → CHILD").
+
+## 25. Editor reorganisation — **Implemented** (`20261213100000_structure_layout_and_qr_batch.sql`)
+
+Additive; no row deleted, no token regenerated; existing condominiums get the standard layout.
+- `condominiums.structure_layout` (see § 2) and `private.parse_structure_layout(text[])`.
+- `private.condominiums_guard_structure_version` (replaced): also guards `structure_layout`.
+- `public.admin_save_condominium_layout(condominium, levels, layout, expected_version) → bigint`
+  (security definer, ADM only, `ZP409` on a stale version; same level payload as
+  `admin_save_condominium_structure`, which is kept unchanged).
+- `public.admin_create_condominium(name, address, levels, layout) → uuid` (overload; the
+  3-argument version is kept).
+- `public.admin_create_environment(level_id, name, location, with_qr, qr_label) → jsonb`
+  `{environment_id, qr_code_id}` (security invoker; one transaction).
+- `public.admin_generate_qr_codes(environment_ids uuid[], label) → table(environment_id, status,
+  qr_code_id, error_code)` (security invoker; ≤ 300 ids; `created` / `existing` / `failed`).
+- Tests: `supabase/tests/database/10_structure_layout.test.sql` (39 assertions).

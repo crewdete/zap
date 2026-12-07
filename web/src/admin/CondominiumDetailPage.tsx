@@ -10,14 +10,13 @@ import { LoadError, LoadingBlock, PageHeader, StatusBadge, Tabs } from '../compo
 import { ConfirmDialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { CondominiumDialog } from './CondominiumsPage';
-import { EnvironmentsPanel } from './EnvironmentsPanel';
 import { CondominiumTeamPanel } from './CondominiumTeamPanel';
 import { QrCodeList } from './QrCodeList';
 import { CondominiumStructurePanel } from './CondominiumStructurePanel';
 import type { Structure } from '../lib/structure';
 import type { CondominiumRow } from './types';
 
-type Tab = 'structure' | 'environments' | 'team' | 'qr';
+type Tab = 'structure' | 'team' | 'qr';
 
 async function loadCondominium(id: string): Promise<CondominiumRow | null> {
   return unwrap(
@@ -33,7 +32,7 @@ export function CondominiumDetailPage() {
   const { id = '' } = useParams();
   const { t, formatDateTime } = useI18n();
   const { state, reload } = useLoad(() => loadCondominium(id), [id]);
-  const [tab, setTab] = useState<Tab>('environments');
+  const [tab, setTab] = useState<Tab>('structure');
   const [editing, setEditing] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -129,7 +128,6 @@ export function CondominiumDetailPage() {
             onChange={setTab}
             tabs={[
               { id: 'structure', label: t('admin.condominiums.tabStructure') },
-              { id: 'environments', label: t('admin.condominiums.tabEnvironments') },
               { id: 'team', label: t('admin.condominiums.tabTeam') },
               { id: 'qr', label: t('admin.condominiums.tabQrCodes') },
             ]}
@@ -142,7 +140,6 @@ export function CondominiumDetailPage() {
                 onDraftChange={(structure) => setDraft(structure ? { id: c.id, structure } : null)}
               />
             )}
-            {tab === 'environments' && <EnvironmentsPanel condominium={c} />}
             {tab === 'team' && <CondominiumTeamPanel condominium={c} />}
             {tab === 'qr' && <QrCodeList condominium={c} />}
           </div>
