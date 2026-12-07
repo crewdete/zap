@@ -1,0 +1,43 @@
+name: Uptime
+
+# Availability check (docs/MONITORING.md § 3). Runs only when the repository variables
+# UPTIME_APP_URL (e.g. https://<final-domain>) and UPTIME_HEALTH_URL
+# (https://<project-ref>.supabase.co/functions/v1/health) are set; until then every run is a
+# no-op. A failing run is the alert: GitHub e-mails the workflow's owner about failed
+# scheduled runs (Settings → Notifications → Actions).
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: vars.UPTIME_APP_URL != '' && vars.UPTIME_HEALTH_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Web app answers and serves its version
+        env:
+          APP_URL: ${{ vars.UPTIME_APP_URL }}
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 15 "$APP_URL/version.json" -o version.json; then break; fi
+            [ "$i" = 3 ] && { echo "::error::$APP_URL/version.json is unreachable"; exit 1; }
+            sleep 20
+          done
+          cat version.json
+          grep -q '"release"' version.json || { echo "::error::unexpected version.json"; exit 1; }
+      - name: API and database answer (health function)
+        env:
+          HEALTH_URL: ${{ vars.UPTIME_HEALTH_URL }}
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -sS --max-time 15 -o health.json -w '%{http_code}' "$HEALTH_URL" || true)
+            [ "$code" = 200 ] && grep -q '"status":"ok"' health.json && { cat health.json; exit 0; }
+            sleep 20
+          done
+          echo "::error::health returned $code: $(cat health.json 2>/dev/null)"
+          exit 1

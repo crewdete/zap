@@ -357,3 +357,21 @@ select {
   flex-direction: column;
   gap: 2px;
 }
+
+/* Root error boundary (monitoring/ErrorBoundary.tsx). */
+.crash {
+  max-width: 480px;
+  margin: 15vh auto 0;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.crash h1 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+}
+
+.crash p {
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-secondary);
+}

@@ -21,6 +21,7 @@
  *  { action: "verify", upload_id }                                 → { upload_id, bytes }
  */
 
+import { monitored } from '../_shared/monitor.ts';
 import { withCors } from '../_shared/cors.ts';
 
 import { fileExtension, signatureMatches } from '../_shared/fileSignature.ts';
@@ -260,7 +261,7 @@ async function cleanupExpiredUploads() {
   }
 }
 
-Deno.serve(withCors(CORS, async (req) => {
+Deno.serve(monitored('occurrence-media', withCors(CORS, async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) throw new HttpError(503, 'temporarily_unavailable');
@@ -279,4 +280,4 @@ Deno.serve(withCors(CORS, async (req) => {
     console.error('unexpected error', e instanceof Error ? e.message : e);
     return reply(503, { error: 'temporarily_unavailable' });
   }
-}));
+})));

@@ -510,7 +510,12 @@
       // Local tests only: extra push endpoint origins (e.g. a mock push service). Empty elsewhere.
       "PUSH_TEST_ENDPOINT_ORIGINS": "env(PUSH_TEST_ENDPOINT_ORIGINS)",
       // Browser origins allowed to call the Edge Functions (Phase 10, _shared/corsPolicy.ts).
-      "ALLOWED_ORIGINS": "env(ALLOWED_ORIGINS)"
+      "ALLOWED_ORIGINS": "env(ALLOWED_ORIGINS)",
+      // Error monitoring (Phase 10, docs/MONITORING.md): Sentry-compatible DSN (empty = off),
+      // and the release / environment attached to every event.
+      "SENTRY_DSN": "env(SENTRY_DSN)",
+      "ZPC_RELEASE": "env(ZPC_RELEASE)",
+      "ZPC_ENVIRONMENT": "env(ZPC_ENVIRONMENT)"
     },
   },
 
@@ -523,6 +528,11 @@
     },
     // Woken by the database (pg_net) with a shared secret it checks itself (Phase 05).
     "dispatch-push": {
+      "verify_jwt": false
+    },
+    // Availability probe for uptime checks (Phase 10, docs/MONITORING.md): public, returns
+    // only ok/degraded.
+    "health": {
       "verify_jwt": false
     }
   },

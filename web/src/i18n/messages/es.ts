@@ -2,6 +2,10 @@ import type { Messages } from './pt-BR';
 
 const es = {
   common: {
+    crashTitle: 'Algo salió mal',
+    crashBody:
+      'La página encontró un error inesperado. Recargue para continuar; no se perdió nada de lo guardado.',
+    reload: 'Recargar',
     loading: 'Cargando…',
     retry: 'Intentar de nuevo',
     comingSoon: 'Pronto',

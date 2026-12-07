@@ -5,6 +5,10 @@
  */
 const ptBR = {
   common: {
+    crashTitle: 'Algo deu errado',
+    crashBody:
+      'A página encontrou um erro inesperado. Recarregue para continuar; nenhum dado salvo foi perdido.',
+    reload: 'Recarregar',
     loading: 'Carregando…',
     retry: 'Tentar novamente',
     comingSoon: 'Em breve',

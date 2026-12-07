@@ -7,9 +7,11 @@
  * One documented substitution, for LOCAL tests only (--local-supabase=<url>): the CSP's
  * `https://*.supabase.co` / `wss://*.supabase.co` sources are replaced by the local Supabase
  * origin (http/ws), and `upgrade-insecure-requests` is dropped (there is no TLS on 127.0.0.1).
+ * --extra-connect=<origin> adds one origin to connect-src (the local mock monitoring server).
  * Nothing else in the policy changes.
  *
  * Usage: node scripts/serve-vercel.mjs [--port=4173] [--dist=dist] [--local-supabase=http://127.0.0.1:54321]
+ *        [--extra-connect=http://127.0.0.1:9417]
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -26,6 +28,7 @@ const arg = (name, fallback) =>
     .join('=') ?? fallback;
 const port = Number(arg('port', '4173'));
 const localSupabase = arg('local-supabase', '');
+const extraConnect = arg('extra-connect', '');
 const root = resolve(here, '..', arg('dist', 'dist'));
 
 const TYPES = {
@@ -56,13 +59,18 @@ function pattern(source) {
 }
 
 function localCsp(value) {
-  if (!localSupabase) return value;
-  const http = new URL(localSupabase).origin;
-  const ws = http.replace(/^http/, 'ws');
-  return value
-    .replaceAll('https://*.supabase.co', http)
-    .replaceAll('wss://*.supabase.co', ws)
-    .replace(/;\s*upgrade-insecure-requests/, '');
+  let out = value;
+  if (localSupabase) {
+    const http = new URL(localSupabase).origin;
+    const ws = http.replace(/^http/, 'ws');
+    out = out
+      .replaceAll('https://*.supabase.co', http)
+      .replaceAll('wss://*.supabase.co', ws)
+      .replace(/;\s*upgrade-insecure-requests/, '');
+  }
+  if (extraConnect)
+    out = out.replace('connect-src ', `connect-src ${new URL(extraConnect).origin} `);
+  return out;
 }
 
 async function fileFor(pathname) {

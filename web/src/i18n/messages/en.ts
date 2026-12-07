@@ -2,6 +2,9 @@ import type { Messages } from './pt-BR';
 
 const en = {
   common: {
+    crashTitle: 'Something went wrong',
+    crashBody: 'The page hit an unexpected error. Reload to continue; nothing you saved was lost.',
+    reload: 'Reload',
     loading: 'Loading…',
     retry: 'Try again',
     comingSoon: 'Soon',

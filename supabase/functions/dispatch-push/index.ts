@@ -16,6 +16,7 @@
  *  - No third-party imports.
  */
 
+import { monitored } from '../_shared/monitor.ts';
 import { buildPushRequest, type VapidKeys } from '../_shared/webpush.ts';
 import { pushPayload } from '../_shared/pushMessages.ts';
 
@@ -158,7 +159,7 @@ async function send(d: Delivery): Promise<void> {
   });
 }
 
-Deno.serve(async (req) => {
+Deno.serve(monitored('dispatch-push', async (req) => {
   if (req.method !== 'POST') return reply(405, { error: 'method_not_allowed' });
   try {
     if (!SUPABASE_URL || !SERVICE_KEY) return reply(503, { error: 'temporarily_unavailable' });
@@ -182,4 +183,4 @@ Deno.serve(async (req) => {
     console.error('dispatch failed', e instanceof Error ? e.message : e);
     return reply(503, { error: 'temporarily_unavailable' });
   }
-});
+}));

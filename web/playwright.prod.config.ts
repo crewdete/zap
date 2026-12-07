@@ -7,7 +7,10 @@ import { defineConfig, devices } from '@playwright/test';
  *
  *  - :4173 — build WITH a permanent public QR base URL (https://zap.example.test);
  *  - :4174 — build WITHOUT it (QR generation must be blocked).
+ * The :4173 build reports errors to the local mock ingest server of e2e/monitoringMock.ts
+ * (VITE_SENTRY_DSN); serve-vercel adds only that origin to the CSP connect-src.
  */
+const MOCK_INGEST = 'http://127.0.0.1:9417';
 const LOCAL = '--local-supabase=http://127.0.0.1:54321';
 export default defineConfig({
   testDir: './e2e/prod',
@@ -21,8 +24,8 @@ export default defineConfig({
   webServer: [
     {
       command:
-        `VITE_PUBLIC_FORM_BASE_URL=https://zap.example.test VITE_APP_ENV=e2e-production npx vite build --outDir dist-prod-e2e --emptyOutDir && ` +
-        `node scripts/serve-vercel.mjs --port=4173 --dist=dist-prod-e2e ${LOCAL}`,
+        `VITE_PUBLIC_FORM_BASE_URL=https://zap.example.test VITE_SENTRY_DSN=http://e2e@127.0.0.1:9417/42 VITE_APP_ENV=e2e-production npx vite build --outDir dist-prod-e2e --emptyOutDir && ` +
+        `node scripts/serve-vercel.mjs --port=4173 --dist=dist-prod-e2e ${LOCAL} --extra-connect=${MOCK_INGEST}`,
       url: 'http://127.0.0.1:4173/version.json',
       reuseExistingServer: false,
       timeout: 240_000,
