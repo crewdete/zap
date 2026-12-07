@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { assertLocalEnv, resetPublicFormLimits } from './helpers';
+import { assertLocalEnv, resetLoginLimits, resetPublicFormLimits } from './helpers';
 
 /** Resets the local fixtures before every run so tests are deterministic. */
 export default function globalSetup() {
@@ -9,4 +9,5 @@ export default function globalSetup() {
     env: { ...process.env, SUPABASE_URL: url, SUPABASE_SECRET_KEY: secret },
   });
   resetPublicFormLimits();
+  resetLoginLimits();
 }

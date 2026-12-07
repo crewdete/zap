@@ -3,6 +3,8 @@ export interface DemoStaff {
   role: 'admin' | 'coordinator' | 'supervisor';
   scope: 'all' | 'assigned';
   condominiums: string[];
+  username: string;
+  /** Internal Auth identifier only (reserved .test domain); never used to sign in. */
   email: string;
   name: string;
 }

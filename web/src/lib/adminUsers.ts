@@ -1,5 +1,4 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { authRedirectUrl } from './publicUrl';
 import type { MessageKey } from '../i18n/translate';
 import type { AppRole, CondominiumScope } from '../auth/types';
 import { getSupabase } from './supabase';
@@ -14,30 +13,28 @@ export type StaffStatus = 'active' | 'suspended' | 'deactivated';
 
 export type AdminUsersRequest =
   | {
-      action: 'invite';
-      email: string;
+      action: 'create_account';
+      username: string;
       full_name: string;
       phone?: string | null;
       role: AppRole;
       condominium_scope: CondominiumScope;
       condominium_ids: string[];
-      redirect_to: string;
       locale?: 'pt-BR' | 'en' | 'es';
     }
-  | { action: 'update_email'; user_id: string; email: string }
-  | { action: 'set_status'; user_id: string; status: StaffStatus; reason?: string | null }
-  | { action: 'resend_access_email'; user_id: string; redirect_to: string };
+  | { action: 'reset_password'; user_id: string }
+  | { action: 'set_status'; user_id: string; status: StaffStatus; reason?: string | null };
 
 const CODE_MESSAGES: Record<string, MessageKey> = {
   forbidden: 'admin.errors.forbidden',
   unauthorized: 'auth.reasons.sessionExpired',
   duplicate: 'admin.errors.duplicate',
-  email_exists: 'admin.errors.emailExists',
-  invalid_email: 'auth.errors.emailInvalid',
+  username_exists: 'admin.errors.usernameExists',
+  invalid_username: 'auth.errors.usernameInvalid',
+  self: 'admin.errors.selfPassword',
   assignments_required: 'admin.errors.assignmentsRequired',
   last_admin: 'admin.errors.lastAdmin',
   not_found: 'admin.errors.notFound',
-  blocked_account: 'admin.errors.blockedAccount',
   invalid: 'admin.errors.invalid',
 };
 
@@ -65,12 +62,4 @@ export async function callAdminUsers<T = Record<string, unknown>>(
     return { ok: false, error: CODE_MESSAGES[code] ?? 'admin.errors.generic' };
   }
   return { ok: false, error: 'auth.errors.network' };
-}
-
-/**
- * Where the invitation / access link lands: the public website's password page (never the
- * desktop app's internal origin — see lib/publicUrl.ts).
- */
-export function accessRedirectUrl(): string {
-  return authRedirectUrl('/reset-password');
 }

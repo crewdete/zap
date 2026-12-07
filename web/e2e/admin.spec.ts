@@ -22,7 +22,6 @@ import {
  */
 
 const RUN = Date.now().toString(36).slice(-5).toUpperCase();
-const MAILPIT = 'http://127.0.0.1:54324';
 
 /** One isolated test condominium per test (TÉRREO is created with it). */
 async function svcSetup(suffix: string) {
@@ -61,26 +60,6 @@ async function rpcAs(token: string, fn: string, args: Record<string, unknown>) {
 async function adminToken(page: Page) {
   await loginAndWait(page, 'admin');
   return (await storedSession(page)).access_token;
-}
-
-async function latestMailTo(email: string): Promise<string> {
-  let html = '';
-  await expect
-    .poll(
-      async () => {
-        const list = (await (
-          await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)
-        ).json()) as { messages?: { ID: string }[] };
-        const id = list.messages?.[0]?.ID;
-        if (!id) return false;
-        html = ((await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()) as { HTML: string })
-          .HTML;
-        return true;
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-  return html;
 }
 
 function decodePng(buffer: Buffer): string | null {
@@ -317,54 +296,44 @@ test.describe('environments', () => {
 
 // ----------------------------------------------------------------------------------------- staff
 test.describe('staff administration', () => {
-  test('invitation email → the person sets their own password → signs in with the assigned scope', async ({
+  test('account creation → the person signs in with the one-time credentials and the assigned scope', async ({
     page,
   }) => {
-    const { condo } = await svcSetup('Convite');
-    const email = `convite.${RUN.toLowerCase()}@zap.test`;
-    await fetch(`${MAILPIT}/api/v1/messages`, { method: 'DELETE' });
+    const { condo } = await svcSetup('Conta');
+    const username = `conta.${RUN.toLowerCase()}`;
 
     await loginAndWait(page, 'admin');
     await page.getByRole('navigation').getByRole('link', { name: 'Equipe' }).click();
-    await page.getByRole('link', { name: 'Convidar pessoa' }).click();
-    await page.locator('#staff-name').fill(`Ivo Convidado ${RUN}`);
-    await page.locator('#staff-email').fill(email);
-    // Supervisor without condominiums is refused before anything is sent.
-    await page.getByRole('button', { name: 'Enviar convite' }).click();
+    await page.getByRole('link', { name: 'Criar conta' }).click();
+    await page.locator('#staff-name').fill(`Ivo Conta ${RUN}`);
+    await page.locator('#staff-username').fill(username);
+    // Supervisor without condominiums is refused before anything is created.
+    await page.getByRole('button', { name: 'Criar conta' }).click();
     await expect(
       page.getByText(
         'Encarregados e coordenadores com atribuição precisam de pelo menos um condomínio.',
       ),
     ).toBeVisible();
     await page.getByTestId('condominium-choices').getByText(condo.name).click();
-    await page.getByRole('button', { name: 'Enviar convite' }).click();
-    await expect(page.getByText(`Convite enviado para ${email}.`)).toBeVisible();
-    await expect(page.getByTestId('invitation-status')).toContainText('aguardando');
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    await expect(page.getByTestId('credentials-username')).toHaveText(username);
+    const password = (await page.getByTestId('credentials-password').textContent())!.trim();
+    expect(password).toMatch(/^\d{8}$/);
+    await page.getByRole('button', { name: 'Concluir' }).click();
+    await page.getByRole('link', { name: 'Abrir a conta' }).click();
+    await expect(page.getByTestId('status-detail')).toContainText('A conta pode entrar.');
 
-    // Duplicate e-mail is refused.
+    // A duplicate username is refused (case-insensitive).
     await page.goto('/admin/team/new');
     await page.locator('#staff-name').fill('Duplicado');
-    await page.locator('#staff-email').fill(email.toUpperCase());
+    await page.locator('#staff-username').fill(username.toUpperCase());
     await page.getByTestId('condominium-choices').getByText(condo.name).click();
-    await page.getByRole('button', { name: 'Enviar convite' }).click();
-    await expect(page.getByText('Já existe uma conta com este e-mail.')).toBeVisible();
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    await expect(page.getByText('Este nome de usuário já está em uso.')).toBeVisible();
 
-    // The invitation link opens "Create your password" (no password was ever set by an admin).
-    const html = await latestMailTo(email);
-    const link = /href="([^"]*token_hash=[^"]+)"/.exec(html)?.[1]?.replace(/&amp;/g, '&');
-    expect(link).toContain('/reset-password?token_hash=');
-    expect(link).toContain('type=invite');
     await page.evaluate(() => localStorage.removeItem('zpc.auth'));
-    await page.goto(link!);
-    await expect(page.getByRole('heading', { name: 'Criar sua senha' })).toBeVisible();
-    const password = 'Invited-Passw0rd';
-    await page.locator('#new-password').fill(password);
-    await page.locator('#confirm-password').fill(password);
-    await page.getByRole('button', { name: 'Criar senha e ativar conta' }).click();
-    await expect(page).toHaveURL('/login');
-    await expect(page.getByText('Senha criada.')).toBeVisible();
-
-    await page.locator('#email').fill(email);
+    await page.goto('/login');
+    await page.locator('#username').fill(username);
     await page.locator('#password').fill(password);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL('/app');
@@ -544,7 +513,7 @@ test.describe('staff administration', () => {
       await supPage.evaluate(() => window.dispatchEvent(new Event('focus')));
       await expect(supPage).toHaveURL('/login');
       await login(supPage, 'supervisor');
-      await expect(supPage.getByRole('alert')).toContainText('bloqueada');
+      await expect(supPage.getByRole('alert')).toHaveText('Usuário ou senha incorretos.');
 
       // Assignments are kept while suspended.
       const { count } = await serviceClient()
@@ -579,7 +548,8 @@ test.describe('staff administration', () => {
       await expect(page.getByTestId('status-detail')).toContainText('Desativado em');
       await page.evaluate(() => localStorage.removeItem('zpc.auth'));
       await login(page, 'recovery', E2E_PASSWORD);
-      await expect(page.getByRole('alert')).toContainText('bloqueada');
+      // Blocked accounts get the same answer as a wrong password (no account enumeration).
+      await expect(page.getByRole('alert')).toHaveText('Usuário ou senha incorretos.');
       const { data } = await serviceClient()
         .from('profiles')
         .select('full_name, is_active')

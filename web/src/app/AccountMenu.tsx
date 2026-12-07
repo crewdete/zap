@@ -60,7 +60,7 @@ export function AccountMenu() {
         <div className="menu menu--account" role="menu" aria-label={t('account.menu')}>
           <div className="menu__header">
             <strong>{profile.full_name}</strong>
-            <span className="text-secondary text-sm">{profile.email}</span>
+            <span className="text-secondary text-sm">{profile.username}</span>
           </div>
           <div className="menu__separator" />
           <dl className="menu__details">

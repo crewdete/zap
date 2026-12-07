@@ -103,7 +103,7 @@ async function open(browser: Browser, mobile: boolean, who: Staff | 'admin') {
   });
   if (who === 'admin') {
     await page.goto('/login');
-    await page.locator('#email').fill(user('admin').email);
+    await page.locator('#username').fill(user('admin').username);
     await page.locator('#password').fill(E2E_PASSWORD);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByTestId('role-badge')).toBeVisible();

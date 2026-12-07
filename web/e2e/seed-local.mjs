@@ -80,6 +80,7 @@ for (const u of E2E_USERS) {
   const target = {
     id,
     full_name: u.fullName,
+    username: u.username,
     email: u.email,
     role: u.role,
     condominium_scope: u.scope,
@@ -129,5 +130,5 @@ for (const u of E2E_USERS) {
       .eq('id', id);
     if (e) throw e;
   }
-  console.log(`seeded ${u.role.padEnd(11)} ${u.email}`);
+  console.log(`seeded ${u.role.padEnd(11)} ${u.username}`);
 }

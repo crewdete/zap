@@ -13,20 +13,18 @@ import {
   StatusBadge,
 } from '../components/AdminUi';
 import { Icon } from '../components/Icon';
-import { STAFF_COLUMNS, matches, staffState, type StaffAuthStatus, type StaffRow } from './types';
+import { STAFF_COLUMNS, matches, staffState, type StaffRow } from './types';
 
 interface TeamData {
   staff: StaffRow[];
   assignments: Map<string, number>;
-  auth: Map<string, StaffAuthStatus>;
 }
 
 async function loadTeam(): Promise<TeamData> {
   const sb = getSupabase();
-  const [p, a, s] = await Promise.all([
+  const [p, a] = await Promise.all([
     sb.from('profiles').select(STAFF_COLUMNS).order('full_name'),
     sb.from('user_condominiums').select('user_id'),
-    sb.rpc('admin_staff_auth_status'),
   ]);
   const assignments = new Map<string, number>();
   for (const r of unwrap(a) as { user_id: string }[])
@@ -34,7 +32,6 @@ async function loadTeam(): Promise<TeamData> {
   return {
     staff: unwrap(p) as StaffRow[],
     assignments,
-    auth: new Map((unwrap(s) as StaffAuthStatus[]).map((r) => [r.user_id, r])),
   };
 }
 
@@ -54,7 +51,7 @@ export function TeamPage() {
       (s) =>
         (role === 'all' || s.role === role) &&
         (status === 'all' || staffState(s) === status) &&
-        (!query || matches(`${s.full_name} ${s.email}`, query)),
+        (!query || matches(`${s.full_name} ${s.username}`, query)),
     );
   }, [state, query, role, status]);
 
@@ -71,7 +68,7 @@ export function TeamPage() {
           ) : (
             <Link className="btn btn--primary" to="/admin/team/new">
               <Icon name="plus" />
-              {t('admin.team.invite')}
+              {t('admin.team.create')}
             </Link>
           )
         }
@@ -134,14 +131,13 @@ export function TeamPage() {
                 <tbody>
                   {rows.map((s) => {
                     const st = staffState(s);
-                    const pending = st === 'active' && !state.data.auth.get(s.id)?.confirmed_at;
                     return (
-                      <tr key={s.id} data-inactive={st !== 'active'} data-email={s.email}>
+                      <tr key={s.id} data-inactive={st !== 'active'} data-username={s.username}>
                         <td className="table__cell--main">
                           <Link className="table__primary" to={`/admin/team/${s.id}`}>
                             {s.full_name}
                           </Link>
-                          <span className="table__sub">{s.email}</span>
+                          <span className="table__sub">{s.username}</span>
                         </td>
                         <td data-label={t('admin.team.colRole')}>{t(`roles.${s.role}`)}</td>
                         <td data-label={t('admin.team.colAccess')}>
@@ -154,7 +150,6 @@ export function TeamPage() {
                         <td data-label={t('admin.common.status')}>
                           <span className="row">
                             <StatusBadge kind={st} />
-                            {pending && <StatusBadge kind="pending" />}
                           </span>
                         </td>
                         <td className="table__actions">

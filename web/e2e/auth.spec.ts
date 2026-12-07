@@ -47,8 +47,8 @@ test('2. valid credentials sign in (admin lands on the admin area)', async ({ pa
 });
 
 test('3. invalid credentials show an error and do not sign in', async ({ page }) => {
-  await login(page, 'admin', 'Wrong-Password-1');
-  await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
+  await login(page, 'admin', '00000000');
+  await expect(page.getByRole('alert')).toHaveText('Usuário ou senha incorretos.');
   await expect(page).toHaveURL('/login');
   expect(await page.evaluate(() => localStorage.getItem('zpc.auth'))).toBeNull();
 });
@@ -56,8 +56,18 @@ test('3. invalid credentials show an error and do not sign in', async ({ page })
 test('3b. client-side validation of the login form', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByText('Informe o e-mail.')).toBeVisible();
+  await expect(page.getByText('Informe o nome de usuário.')).toBeVisible();
   await expect(page.getByText('Informe a senha.')).toBeVisible();
+  await page.locator('#username').fill('a@b.co');
+  await page.locator('#password').fill('abc123');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByText(/Use de 3 a 32 caracteres/)).toBeVisible();
+  await expect(page.getByText('A senha tem exatamente 8 dígitos (somente números).')).toBeVisible();
+  // The username is not case-sensitive (stored in lower case).
+  await page.locator('#username').fill(user('admin').username.toUpperCase());
+  await page.locator('#password').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL('/admin');
 });
 
 test('4. the session survives a page refresh', async ({ page }) => {
@@ -282,7 +292,7 @@ test('9. a general coordinator keeps global scope, including new condominiums', 
 async function expectSignedOut(page: Page) {
   await expect.poll(() => page.evaluate(() => localStorage.getItem('zpc.auth'))).toBeNull();
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.locator('#email')).toBeVisible();
+  await expect(page.locator('#username')).toBeVisible();
 }
 
 test('10. language preference persists per user and does not affect other users', async ({
@@ -369,66 +379,6 @@ test('12. no privileged credential reaches the browser', async ({ page }) => {
     // The guard in src/lib/env.ts mentions the bare prefix; an actual key has material after it.
     expect(body).not.toMatch(/sb_secret_[A-Za-z0-9_-]{8,}/);
   }
-});
-
-test('password recovery: email link → new password → sign in', async ({ page }) => {
-  const u = user('recovery');
-  const svc = serviceClient();
-  const mailpit = 'http://127.0.0.1:54324';
-  await fetch(`${mailpit}/api/v1/messages`, { method: 'DELETE' });
-
-  await page.goto('/forgot-password');
-  await page.locator('#email').fill(u.email);
-  await page.getByRole('button', { name: 'Enviar link' }).click();
-  await expect(page.getByText('Verifique seu e-mail')).toBeVisible();
-
-  let html = '';
-  await expect
-    .poll(async () => {
-      const list = (await (
-        await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${u.email}`)}`)
-      ).json()) as { messages?: { ID: string }[] };
-      const id = list.messages?.[0]?.ID;
-      if (!id) return false;
-      html = ((await (await fetch(`${mailpit}/api/v1/message/${id}`)).json()) as { HTML: string })
-        .HTML;
-      return true;
-    })
-    .toBe(true);
-  const link = /href="([^"]*token_hash=[^"]+)"/.exec(html)?.[1]?.replace(/&amp;/g, '&');
-  expect(link).toContain('/reset-password?token_hash=');
-
-  await page.goto(link!);
-  await expect(page.getByRole('heading', { name: 'Criar nova senha' })).toBeVisible();
-  await expect(page).toHaveURL('/reset-password'); // token removed from the address bar
-
-  await page.locator('#new-password').fill('weakpassword');
-  await page.locator('#confirm-password').fill('weakpassword');
-  await page.getByRole('button', { name: 'Salvar nova senha' }).click();
-  await expect(
-    page.getByText('A senha deve conter letras maiúsculas, minúsculas e números.'),
-  ).toBeVisible();
-
-  const newPassword = 'Brand-New-Passw0rd';
-  await page.locator('#new-password').fill(newPassword);
-  await page.locator('#confirm-password').fill(newPassword);
-  await page.getByRole('button', { name: 'Salvar nova senha' }).click();
-  await expect(page).toHaveURL('/login');
-  await expect(page.getByText('Senha alterada com sucesso.')).toBeVisible();
-
-  await login(page, 'recovery', E2E_PASSWORD);
-  await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
-  await login(page, 'recovery', newPassword);
-  await expect(page).toHaveURL('/app');
-
-  // The link is single-use.
-  await page.context().clearCookies();
-  await page.evaluate(() => localStorage.removeItem('zpc.auth'));
-  await page.goto(link!);
-  await expect(page.getByRole('heading', { name: 'Link inválido ou expirado' })).toBeVisible();
-
-  const id = await profileId(u.email);
-  await svc.auth.admin.updateUserById(id, { password: E2E_PASSWORD });
 });
 
 test('responsive: mobile drawer navigation', async ({ page }) => {

@@ -55,17 +55,17 @@ resident form in a new tab, without login.
 
 ## 3. Credentials (demo-only, fictional)
 
-Shared password for every demo account: **`Demo-Zap-2026`**
+Shared password for every demo account: **`58306142`** (8 digits, like every account; sign in with the username)
 
-| Profile | E-mail | Access |
+| Profile | Username | Access |
 |---|---|---|
-| ADM | `adm@demo.zap.test` | Everything an administrator sees (role button) |
-| Coordenação (TODOS) | `coordenacao@demo.zap.test` | All four condominiums + dashboard (role button) |
-| Encarregado | `encarregado@demo.zap.test` | Jardim Botânico, Vila Serena (role button) |
-| Coordenação (restricted) | `patricia@demo.zap.test` | Vila Serena, Parque das Acácias. No dashboard. |
-| Encarregado | `diego@demo.zap.test` | Jardim Botânico, Mirante do Lago |
-| Encarregado | `rafael@demo.zap.test` | Mirante do Lago |
-| Encarregado | `bruno@demo.zap.test` | Parque das Acácias |
+| ADM | `adm` | Everything an administrator sees (role button) |
+| Coordenação (TODOS) | `coordenacao` | All four condominiums + dashboard (role button) |
+| Encarregado | `encarregado` | Jardim Botânico, Vila Serena (role button) |
+| Coordenação (restricted) | `patricia` | Vila Serena, Parque das Acácias. No dashboard. |
+| Encarregado | `diego` | Jardim Botânico, Mirante do Lago |
+| Encarregado | `rafael` | Mirante do Lago |
+| Encarregado | `bruno` | Parque das Acácias |
 
 The extra accounts can be used on the normal `/login` page, for example to see the restricted
 coordinator view. They exist **only** in the local demo database.

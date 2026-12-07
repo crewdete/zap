@@ -7,25 +7,22 @@ vi.mock('../lib/publicUrl', async (orig) => ({
 
 import { deepLinkPath } from './deepLink';
 import { shouldOfferDesktop } from './DesktopDownload';
-import { recoveryRedirectUrl } from '../lib/publicUrl';
 
 const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36';
 
 describe('desktop deep links', () => {
   it('maps zappro:// links to the app screens, keeping the query', () => {
-    expect(deepLinkPath('zappro://reset-password?token_hash=ab12&type=recovery')).toBe(
-      '/reset-password?token_hash=ab12&type=recovery',
-    );
-    expect(deepLinkPath('zappro:///reset-password?type=invite&token_hash=x')).toBe(
-      '/reset-password?type=invite&token_hash=x',
-    );
     expect(deepLinkPath('zappro://login')).toBe('/login');
+    expect(deepLinkPath('zappro:///admin/team?x=1')).toBe('/admin/team?x=1');
     expect(deepLinkPath('zappro://admin/occurrences/123')).toBe('/admin/occurrences/123');
     expect(deepLinkPath('zappro://app#frag')).toBe('/app');
   });
   it('ignores other schemes, unknown screens, credentials and traversal', () => {
     for (const bad of [
-      'https://evil.example/reset-password',
+      'https://evil.example/login',
+      // e-mail flows no longer exist (username sign-in): their old links open nothing
+      'zappro://reset-password?token_hash=ab12&type=recovery',
+      'zappro://forgot-password',
       'zappro://q/AAAA',
       'zappro://evil.example/x',
       'zappro://user:pw@login',
@@ -58,11 +55,5 @@ describe('desktop download entry', () => {
         false,
       ),
     ).toBe(false);
-  });
-});
-
-describe('recovery redirect', () => {
-  it('opens the desktop app via its scheme only inside the app', () => {
-    expect(recoveryRedirectUrl(true)).toBe('zappro://reset-password');
   });
 });

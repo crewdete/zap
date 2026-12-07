@@ -45,7 +45,7 @@ export async function profileId(email: string): Promise<string> {
 export async function login(page: Page, key: string, password = E2E_PASSWORD) {
   const u = user(key);
   await page.goto('/login');
-  await page.locator('#email').fill(u.email);
+  await page.locator('#username').fill(u.username);
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: /^(Entrar|Sign in|Iniciar sesión)$/ }).click();
 }
@@ -94,6 +94,11 @@ export function localSql(query: string): string {
   return execFileSync('psql', [dbUrl, '-qAtX', '-v', 'ON_ERROR_STOP=1', '-c', query], {
     encoding: 'utf8',
   }).trim();
+}
+
+/** Clears the sign-in lockout ledger (auth-login) so tests start from a clean state. */
+export function resetLoginLimits() {
+  localSql('delete from private.login_attempts');
 }
 
 /** Clears the public form's rate-limit ledger so tests start from a clean state. */

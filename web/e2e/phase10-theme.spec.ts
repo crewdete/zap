@@ -41,7 +41,7 @@ test('System is the default and follows the operating system', async ({ browser 
     const ctx = await browser.newContext({ colorScheme: scheme });
     const page = await ctx.newPage();
     await page.goto('/login');
-    await expect(page.locator('#email')).toBeVisible();
+    await expect(page.locator('#username')).toBeVisible();
     expect(await dataTheme(page)).toBeNull();
     expect(await bodyBg(page)).toBe(bg);
     await shot(page, `theme-system-${scheme}-login`);

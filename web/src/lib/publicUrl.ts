@@ -126,12 +126,3 @@ export function publicAppBaseUrl(
 export function authRedirectUrl(path: string): string {
   return `${publicAppBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
 }
-
-/**
- * Where a password-reset link should open. In the desktop app it is the app itself
- * (zappro://reset-password, docs/DESKTOP.md § Deep links; the Supabase redirect allowlist must
- * contain it, otherwise Supabase falls back to the website). Elsewhere, the website.
- */
-export function recoveryRedirectUrl(desktop: boolean = isDesktopApp()): string {
-  return desktop ? 'zappro://reset-password' : authRedirectUrl('/reset-password');
-}

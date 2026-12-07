@@ -24,7 +24,7 @@ export interface EnvironmentRow {
 export interface StaffRow {
   id: string;
   full_name: string;
-  email: string;
+  username: string;
   phone: string | null;
   role: AppRole;
   condominium_scope: CondominiumScope;
@@ -37,12 +37,10 @@ export interface StaffRow {
 }
 
 export const STAFF_COLUMNS =
-  'id, full_name, email, phone, role, condominium_scope, is_active, deactivated_at, suspended_at, suspension_reason, sessions_revoked_at, created_at';
+  'id, full_name, username, phone, role, condominium_scope, is_active, deactivated_at, suspended_at, suspension_reason, sessions_revoked_at, created_at';
 
 export interface StaffAuthStatus {
   user_id: string;
-  invited_at: string | null;
-  confirmed_at: string | null;
   last_sign_in_at: string | null;
   banned_until: string | null;
 }

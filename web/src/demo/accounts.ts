@@ -8,22 +8,22 @@ import type { AppRole } from '../auth/types';
 export interface DemoAccount {
   key: 'admin' | 'coordinator' | 'supervisor';
   role: AppRole;
-  email: string;
+  username: string;
   name: string;
 }
 
 export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
-  { key: 'admin', role: 'admin', email: 'adm@demo.zap.test', name: 'Helena Duarte (demo)' },
+  { key: 'admin', role: 'admin', username: 'adm', name: 'Helena Duarte (demo)' },
   {
     key: 'supervisor',
     role: 'supervisor',
-    email: 'encarregado@demo.zap.test',
+    username: 'encarregado',
     name: 'Joana Prado (demo)',
   },
   {
     key: 'coordinator',
     role: 'coordinator',
-    email: 'coordenacao@demo.zap.test',
+    username: 'coordenacao',
     name: 'Marcos Vieira (demo)',
   },
 ];

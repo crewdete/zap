@@ -28,7 +28,7 @@ async function trackCsp(page: Page): Promise<string[]> {
 
 async function signInAdmin(page: Page, base: string) {
   await page.goto(`${base}/login`);
-  await page.locator('#email').fill(user('admin').email);
+  await page.locator('#username').fill(user('admin').username);
   await page.locator('#password').fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByTestId('role-badge')).toBeVisible();

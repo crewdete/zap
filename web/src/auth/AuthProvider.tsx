@@ -8,13 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import { FunctionsHttpError, type Session } from '@supabase/supabase-js';
 import { disablePushForThisDevice } from '../notifications/push';
 import { getSupabase } from '../lib/supabase';
 import { useI18n } from '../i18n/I18nProvider';
 import type { Locale } from '../i18n/locales';
 import type { MessageKey } from '../i18n/translate';
-import { authErrorMessage } from './errors';
+import { authErrorMessage, normalizeUsername } from './errors';
 import { PROFILE_COLUMNS, type Profile } from './types';
 
 /**
@@ -30,14 +30,7 @@ import { PROFILE_COLUMNS, type Profile } from './types';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn' | 'error';
 export type AuthNotice =
-  | 'sessionExpired'
-  | 'deactivated'
-  | 'suspended'
-  | 'noProfile'
-  | 'signedOut'
-  | 'passwordUpdated'
-  | 'accountActivated'
-  | 'loginRequired';
+  'sessionExpired' | 'deactivated' | 'suspended' | 'noProfile' | 'signedOut' | 'loginRequired';
 
 interface AuthValue {
   status: AuthStatus;
@@ -45,7 +38,7 @@ interface AuthValue {
   profile: Profile | null;
   notice: AuthNotice | null;
   clearNotice: () => void;
-  signIn: (email: string, password: string, captchaToken?: string) => Promise<MessageKey | null>;
+  signIn: (username: string, password: string, captchaToken?: string) => Promise<MessageKey | null>;
   signOut: (notice?: AuthNotice, scope?: 'local' | 'global') => Promise<void>;
   retry: () => void;
   /** Persists the language to the user's own profile (only their row; see migration 0004). */
@@ -86,6 +79,39 @@ async function fetchProfile(userId: string, validateUser: boolean): Promise<Prof
   if (!data.is_active) return { kind: 'inactive' };
   if (data.suspended_at) return { kind: 'suspended' };
   return { kind: 'ok', profile: data };
+}
+
+/**
+ * Username sign-in (docs/AUTHENTICATION.md): the auth-login Edge Function checks the lockout,
+ * resolves the account on the server and returns a normal Supabase Auth session, which is
+ * installed here. From then on supabase-js manages it exactly like any other session.
+ */
+async function signInWithUsername(
+  username: string,
+  password: string,
+  captchaToken?: string,
+): Promise<MessageKey | null> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.functions.invoke<{
+    access_token: string;
+    refresh_token: string;
+  }>('auth-login', {
+    body: { username, password, ...(captchaToken ? { captcha_token: captchaToken } : {}) },
+  });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const res = error.context as Response;
+      const json = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
+      return authErrorMessage({ code: json.error?.code, status: res.status });
+    }
+    return 'auth.errors.network';
+  }
+  if (!data?.access_token || !data.refresh_token) return 'auth.errors.generic';
+  const { error: sessionError } = await supabase.auth.setSession({
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+  });
+  return sessionError ? authErrorMessage(sessionError) : null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -135,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setEntry(null);
         return;
       }
-      // SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED, PASSWORD_RECOVERY
+      // SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED
       setSession(nextSession);
     });
     return () => data.subscription.unsubscribe();
@@ -212,14 +238,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, profileReady, signOut]);
 
-  const signIn = useCallback(async (email: string, password: string, captchaToken?: string) => {
+  const signIn = useCallback(async (username: string, password: string, captchaToken?: string) => {
     setNotice(null);
-    const { error } = await getSupabase().auth.signInWithPassword({
-      email: email.trim(),
-      password,
-      ...(captchaToken ? { options: { captchaToken } } : {}),
-    });
-    return error ? authErrorMessage(error) : null;
+    return signInWithUsername(normalizeUsername(username), password, captchaToken);
   }, []);
 
   const updateLocale = useCallback(

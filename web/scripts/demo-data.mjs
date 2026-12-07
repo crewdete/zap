@@ -4,15 +4,19 @@
  * accounts are created only in the local demo database; the password is documented in
  * docs/DEMO_ENVIRONMENT.md and protects nothing real.
  */
-export const DEMO_PASSWORD = 'Demo-Zap-2026';
+export const DEMO_PASSWORD = '58306142'; // accounts sign in with 8 digits (docs/AUTHENTICATION.md)
 
-/** Dedicated demonstration identities (reserved `.test` domain, fictional names). */
+/**
+ * Dedicated demonstration identities (fictional names). They sign in with `username`; the
+ * reserved `.test` address is only the Auth user's internal identifier (no e-mail is sent).
+ */
 export const DEMO_STAFF = [
   {
     key: 'admin',
     role: 'admin',
     scope: 'all',
     condominiums: [],
+    username: 'adm',
     email: 'adm@demo.zap.test',
     name: 'Helena Duarte (demo)',
   },
@@ -21,6 +25,7 @@ export const DEMO_STAFF = [
     role: 'coordinator',
     scope: 'all',
     condominiums: [],
+    username: 'coordenacao',
     email: 'coordenacao@demo.zap.test',
     name: 'Marcos Vieira (demo)',
   },
@@ -29,6 +34,7 @@ export const DEMO_STAFF = [
     role: 'coordinator',
     scope: 'assigned',
     condominiums: ['C2', 'C4'],
+    username: 'patricia',
     email: 'patricia@demo.zap.test',
     name: 'Patrícia Lopes (demo)',
   },
@@ -37,6 +43,7 @@ export const DEMO_STAFF = [
     role: 'supervisor',
     scope: 'assigned',
     condominiums: ['C1', 'C2'],
+    username: 'encarregado',
     email: 'encarregado@demo.zap.test',
     name: 'Joana Prado (demo)',
   },
@@ -45,6 +52,7 @@ export const DEMO_STAFF = [
     role: 'supervisor',
     scope: 'assigned',
     condominiums: ['C1', 'C3'],
+    username: 'diego',
     email: 'diego@demo.zap.test',
     name: 'Diego Ramos (demo)',
   },
@@ -53,6 +61,7 @@ export const DEMO_STAFF = [
     role: 'supervisor',
     scope: 'assigned',
     condominiums: ['C3'],
+    username: 'rafael',
     email: 'rafael@demo.zap.test',
     name: 'Rafael Nunes (demo)',
   },
@@ -61,6 +70,7 @@ export const DEMO_STAFF = [
     role: 'supervisor',
     scope: 'assigned',
     condominiums: ['C4'],
+    username: 'bruno',
     email: 'bruno@demo.zap.test',
     name: 'Bruno Teixeira (demo)',
   },

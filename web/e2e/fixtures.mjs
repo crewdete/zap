@@ -2,7 +2,9 @@
  * Local E2E fixtures. These accounts exist only in the local Supabase stack created by
  * `npx supabase start` and are re-created by `npm run e2e:seed`. Never use them elsewhere.
  */
-export const E2E_PASSWORD = 'Local-Test-Passw0rd';
+// Accounts sign in with a username and an 8-digit password (docs/AUTHENTICATION.md). The
+// e-mail below is only the Auth user's internal identifier on the reserved .test domain.
+export const E2E_PASSWORD = '47205918';
 
 export const E2E_CONDOMINIUMS = [
   { key: 'aurora', name: 'Condomínio Teste Aurora', address: 'Rua de Teste, 100' },
@@ -13,6 +15,7 @@ export const E2E_CONDOMINIUMS = [
 export const E2E_USERS = [
   {
     key: 'admin',
+    username: 'admin',
     email: 'admin@zap.test',
     fullName: 'Ana Administradora',
     role: 'admin',
@@ -22,6 +25,7 @@ export const E2E_USERS = [
   },
   {
     key: 'generalCoordinator',
+    username: 'coord.geral',
     email: 'coord.geral@zap.test',
     fullName: 'Carlos Coordenador',
     role: 'coordinator',
@@ -31,6 +35,7 @@ export const E2E_USERS = [
   },
   {
     key: 'assignedCoordinator',
+    username: 'coord.atribuido',
     email: 'coord.atribuido@zap.test',
     fullName: 'Clara Coordenadora',
     role: 'coordinator',
@@ -40,6 +45,7 @@ export const E2E_USERS = [
   },
   {
     key: 'supervisor',
+    username: 'encarregado',
     email: 'encarregado@zap.test',
     fullName: 'Eduardo Encarregado',
     role: 'supervisor',
@@ -49,6 +55,7 @@ export const E2E_USERS = [
   },
   {
     key: 'deactivated',
+    username: 'desativado',
     email: 'desativado@zap.test',
     fullName: 'Diego Desativado',
     role: 'supervisor',
@@ -58,6 +65,7 @@ export const E2E_USERS = [
   },
   {
     key: 'recovery',
+    username: 'recuperacao',
     email: 'recuperacao@zap.test',
     fullName: 'Rita Recuperação',
     role: 'supervisor',

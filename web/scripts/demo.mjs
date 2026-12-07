@@ -337,7 +337,7 @@ async function seed(status) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const already = localSql(
-    `select count(*) from public.profiles where email = '${DEMO_STAFF[0].email}'`,
+    `select count(*) from public.profiles where username = '${DEMO_STAFF[0].username}'`,
   );
   if (already !== '0') {
     log('demo data already present (use `npm run demo:reset` for a fresh copy).');
@@ -411,7 +411,8 @@ async function seed(status) {
   const { error: pe } = await svc.from('profiles').insert({
     id: admin.id,
     full_name: admin.name,
-    email: admin.email,
+    username: admin.username,
+    email: null,
     role: 'admin',
     condominium_scope: 'all',
     is_active: true,
@@ -472,7 +473,8 @@ async function seed(status) {
     const { error } = await svc.from('profiles').insert({
       id: staff[s.key].id,
       full_name: s.name,
-      email: s.email,
+      username: s.username,
+      email: null,
       role: s.role,
       condominium_scope: s.scope,
       is_active: !assigned,

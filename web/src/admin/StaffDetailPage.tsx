@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { validateEmail } from '../auth/errors';
+import { validateUsername, normalizeUsername } from '../auth/errors';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/translate';
 import { getSupabase } from '../lib/supabase';
 import { dbErrorKey } from '../lib/dbErrors';
-import { accessRedirectUrl, callAdminUsers, type StaffStatus } from '../lib/adminUsers';
+import { callAdminUsers, type StaffStatus } from '../lib/adminUsers';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { Alert } from '../components/Alert';
 import { LoadError, LoadingBlock, PageHeader, StatusBadge, TextField } from '../components/AdminUi';
@@ -17,6 +17,7 @@ import {
   validateAccess,
   type AccessValue,
 } from './StaffAccessFields';
+import { CredentialsCard } from './CredentialsCard';
 import { STAFF_COLUMNS, byName, staffState, type StaffAuthStatus, type StaffRow } from './types';
 
 interface DetailData {
@@ -42,25 +43,24 @@ async function loadStaff(id: string): Promise<DetailData> {
   };
 }
 
-type Pending = { kind: 'status'; status: StaffStatus } | { kind: 'sessions' } | { kind: 'resend' };
+type Pending =
+  { kind: 'status'; status: StaffStatus } | { kind: 'sessions' } | { kind: 'password' };
 
 /**
  * One staff member: personal data, role/scope/assignments, effective permissions, account
- * status (suspend / deactivate / reactivate), sessions and access e-mail. Administrators
+ * status (suspend / deactivate / reactivate), sessions and a new password. Administrators
  * cannot change their own role, scope or status (BR-55); the database refuses it too.
  */
 export function StaffDetailPage() {
   const { id = '' } = useParams();
-  const location = useLocation();
   const { t, formatDateTime } = useI18n();
   const { profile } = useAuth();
   const { state, reload } = useLoad(() => loadStaff(id), [id]);
-  const invited = location.state as { invited?: 'sent' | 'notSent'; email?: string } | null;
-  const [notice, setNotice] = useState<string | null>(() =>
-    invited?.invited === 'sent' ? t('admin.staff.invited', { email: invited.email ?? '' }) : null,
-  );
-  const [warning, setWarning] = useState<MessageKey | null>(
-    invited?.invited === 'notSent' ? 'admin.staff.inviteNotSent' : null,
+  const [notice, setNotice] = useState<string | null>(null);
+  const [warning, setWarning] = useState<MessageKey | null>(null);
+  // A newly generated password, shown once (never stored, never in the URL or history).
+  const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(
+    null,
   );
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState('');
@@ -86,7 +86,6 @@ export function StaffDetailPage() {
 
   const isSelf = profile?.id === staff.id;
   const st = staffState(staff);
-  const invitePending = !auth?.confirmed_at;
 
   const done = (message: string) => {
     setPending(null);
@@ -112,15 +111,19 @@ export function StaffDetailPage() {
       else done(t('admin.staff.sessionsEnded'));
       return;
     }
-    if (pending.kind === 'resend') {
-      const r = await callAdminUsers({
-        action: 'resend_access_email',
+    if (pending.kind === 'password') {
+      const r = await callAdminUsers<{ username: string; password: string }>({
+        action: 'reset_password',
         user_id: staff.id,
-        redirect_to: accessRedirectUrl(),
       });
       setBusy(false);
-      if (!r.ok) setDialogError(r.error);
-      else done(t('admin.staff.resent', { email: staff.email }));
+      if (!r.ok) {
+        setDialogError(r.error);
+        return;
+      }
+      setPending(null);
+      setNotice(null);
+      setCredentials({ username: r.data.username, password: r.data.password });
       return;
     }
     const r = await callAdminUsers<{ auth_updated: boolean }>({
@@ -157,12 +160,12 @@ export function StaffDetailPage() {
         confirm: 'admin.staff.endSessions',
         danger: true,
       };
-    if (pending?.kind === 'resend')
+    if (pending?.kind === 'password')
       return {
-        title: 'admin.staff.resendTitle',
-        body: invitePending ? 'admin.staff.resendInviteBody' : 'admin.staff.resendRecoveryBody',
-        confirm: 'admin.staff.resend',
-        danger: false,
+        title: 'admin.staff.newPasswordTitle',
+        body: 'admin.staff.newPasswordBody',
+        confirm: 'admin.staff.newPassword',
+        danger: true,
       };
     const s = pending?.kind === 'status' ? pending.status : 'active';
     if (s === 'suspended')
@@ -193,11 +196,10 @@ export function StaffDetailPage() {
       <PageHeader
         back={back}
         title={staff.full_name}
-        subtitle={`${t(`roles.${staff.role}`)} · ${staff.email}`}
+        subtitle={`${t(`roles.${staff.role}`)} · ${staff.username}`}
         badge={
           <span className="row">
             <StatusBadge kind={st} />
-            {st === 'active' && invitePending && <StatusBadge kind="pending" />}
           </span>
         }
       />
@@ -205,6 +207,17 @@ export function StaffDetailPage() {
         {notice && <Alert kind="success">{notice}</Alert>}
         {warning && <Alert kind="error">{t(warning)}</Alert>}
         {isSelf && <Alert kind="info">{t('admin.staff.selfNotice')}</Alert>}
+        {credentials && (
+          <CredentialsCard
+            username={credentials.username}
+            password={credentials.password}
+            doneLabel={t('admin.credentials.done')}
+            onDone={() => {
+              setCredentials(null);
+              done(t('admin.staff.newPasswordDone'));
+            }}
+          />
+        )}
 
         <InfoCard staff={staff} onSaved={() => done(t('admin.common.saved'))} />
 
@@ -274,16 +287,6 @@ export function StaffDetailPage() {
           </h2>
           <dl className="details">
             <div>
-              <dt>{t('admin.staff.invitation')}</dt>
-              <dd data-testid="invitation-status">
-                {auth?.confirmed_at
-                  ? t('admin.staff.confirmedAt', { date: formatDateTime(auth.confirmed_at) })
-                  : auth?.invited_at
-                    ? t('admin.staff.invitedAt', { date: formatDateTime(auth.invited_at) })
-                    : t('admin.staff.notInvited')}
-              </dd>
-            </div>
-            <div>
               <dt>{t('admin.staff.lastSignIn')}</dt>
               <dd>
                 {auth?.last_sign_in_at
@@ -302,10 +305,11 @@ export function StaffDetailPage() {
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={st !== 'active'}
-              onClick={() => open({ kind: 'resend' })}
+              disabled={isSelf || st !== 'active'}
+              onClick={() => open({ kind: 'password' })}
+              data-testid="new-password"
             >
-              {t('admin.staff.resend')}
+              {t('admin.staff.newPassword')}
             </button>
             <button
               type="button"
@@ -322,7 +326,7 @@ export function StaffDetailPage() {
       {pending && (
         <ConfirmDialog
           title={t(dt.title, { name: staff.full_name })}
-          description={t(dt.body, { name: staff.full_name, email: staff.email })}
+          description={t(dt.body, { name: staff.full_name })}
           confirmLabel={t(dt.confirm)}
           danger={dt.danger}
           busy={busy}
@@ -352,49 +356,43 @@ function InfoCard({ staff, onSaved }: { staff: StaffRow; onSaved: () => void }) 
   const { t } = useI18n();
   const [fullName, setFullName] = useState(staff.full_name);
   const [phone, setPhone] = useState(staff.phone ?? '');
-  const [email, setEmail] = useState(staff.email);
-  const [errors, setErrors] = useState<Partial<Record<'name' | 'email' | 'phone', MessageKey>>>({});
+  const [username, setUsername] = useState(staff.username);
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'username' | 'phone', MessageKey>>>(
+    {},
+  );
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
 
   const changed =
     fullName.trim() !== staff.full_name ||
     (phone.trim() || null) !== staff.phone ||
-    email.trim().toLowerCase() !== staff.email.toLowerCase();
+    normalizeUsername(username) !== staff.username;
 
   const save = async () => {
     const v: typeof errors = {};
     if (!fullName.trim()) v.name = 'admin.validation.required';
     else if (fullName.trim().length > 200) v.name = 'admin.validation.tooLong';
     if (phone.trim().length > 40) v.phone = 'admin.validation.tooLong';
-    const emailError = validateEmail(email);
-    if (emailError) v.email = emailError;
+    const usernameError = validateUsername(username);
+    if (usernameError) v.username = usernameError;
     setErrors(v);
     if (Object.keys(v).length) return;
     setBusy(true);
     setError(null);
+    // Username changes are administrator-only (database guard trigger, unique index).
     const { error: e } = await getSupabase()
       .from('profiles')
-      .update({ full_name: fullName.trim(), phone: phone.trim() || null })
+      .update({
+        full_name: fullName.trim(),
+        phone: phone.trim() || null,
+        username: normalizeUsername(username),
+      })
       .eq('id', staff.id);
+    setBusy(false);
     if (e) {
-      setBusy(false);
-      setError(dbErrorKey(e));
+      setError(e.code === '23505' ? 'admin.errors.usernameExists' : dbErrorKey(e));
       return;
     }
-    if (email.trim().toLowerCase() !== staff.email.toLowerCase()) {
-      const r = await callAdminUsers({
-        action: 'update_email',
-        user_id: staff.id,
-        email: email.trim(),
-      });
-      if (!r.ok) {
-        setBusy(false);
-        setError(r.error);
-        return;
-      }
-    }
-    setBusy(false);
     onSaved();
   };
 
@@ -425,14 +423,15 @@ function InfoCard({ staff, onSaved }: { staff: StaffRow; onSaved: () => void }) 
           />
         </div>
         <TextField
-          id="staff-email"
-          type="email"
-          label={t('admin.staff.email')}
-          hint={t('admin.staff.emailChangeHint')}
-          value={email}
-          onChange={setEmail}
+          id="staff-username"
+          label={t('admin.staff.username')}
+          hint={t('admin.staff.usernameHint')}
+          value={username}
+          onChange={setUsername}
           required
-          error={errors.email ? t(errors.email) : null}
+          maxLength={32}
+          autoComplete="off"
+          error={errors.username ? t(errors.username) : null}
         />
         <TextField
           id="staff-phone"

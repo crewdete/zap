@@ -8,7 +8,8 @@ export type CondominiumScope = 'all' | 'assigned';
 export interface Profile {
   id: string;
   full_name: string;
-  email: string;
+  /** Sign-in name (docs/AUTHENTICATION.md). Accounts have no e-mail. */
+  username: string;
   role: AppRole;
   condominium_scope: CondominiumScope;
   is_active: boolean;
@@ -18,4 +19,4 @@ export interface Profile {
 }
 
 export const PROFILE_COLUMNS =
-  'id, full_name, email, role, condominium_scope, is_active, suspended_at, preferred_locale';
+  'id, full_name, username, role, condominium_scope, is_active, suspended_at, preferred_locale';

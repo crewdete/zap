@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canAccessArea, homePathFor, isGeneralCoordinator, safeRedirectPath } from './access';
-import { authErrorMessage, validateEmail, validateNewPassword } from './errors';
+import { PASSWORD_PATTERN, authErrorMessage, normalizeUsername, validateUsername } from './errors';
 import { assertPublicKey } from '../lib/env';
 
 describe('area access (UI only; the database enforces permissions)', () => {
@@ -41,7 +41,9 @@ describe('auth error mapping', () => {
       'auth.errors.invalidCredentials',
     );
     expect(authErrorMessage({ code: 'over_request_rate_limit' })).toBe('auth.errors.rateLimited');
-    expect(authErrorMessage({ code: 'weak_password' })).toBe('auth.errors.weakPassword');
+    expect(authErrorMessage({ code: 'locked', status: 429 })).toBe('auth.errors.accountLocked');
+    expect(authErrorMessage({ code: 'rate_limited', status: 429 })).toBe('auth.errors.rateLimited');
+    expect(authErrorMessage({ code: 'captcha_failed' })).toBe('auth.errors.captchaFailed');
     expect(authErrorMessage({ name: 'AuthRetryableFetchError', status: 0 })).toBe(
       'auth.errors.network',
     );
@@ -52,15 +54,20 @@ describe('auth error mapping', () => {
 });
 
 describe('client-side validation', () => {
-  it('validates email', () => {
-    expect(validateEmail('')).toBe('auth.errors.emailRequired');
-    expect(validateEmail('not-an-email')).toBe('auth.errors.emailInvalid');
-    expect(validateEmail('a@b.co')).toBeNull();
+  it('validates usernames like the database (profiles_username_format)', () => {
+    expect(validateUsername('')).toBe('auth.errors.usernameRequired');
+    expect(validateUsername('ab')).toBe('auth.errors.usernameInvalid');
+    expect(validateUsername('.joao')).toBe('auth.errors.usernameInvalid');
+    expect(validateUsername('joão')).toBe('auth.errors.usernameInvalid');
+    expect(validateUsername('a@b.co')).toBe('auth.errors.usernameInvalid');
+    expect(validateUsername(' Joao.Silva ')).toBeNull();
+    expect(normalizeUsername(' Joao.Silva ')).toBe('joao.silva');
   });
-  it('mirrors the server password policy', () => {
-    expect(validateNewPassword('Short1')).toBe('auth.errors.passwordTooShort');
-    expect(validateNewPassword('alllowercase123')).toBe('auth.errors.passwordComposition');
-    expect(validateNewPassword('Valid-Passw0rd')).toBeNull();
+  it('accepts exactly 8 digits as a password', () => {
+    expect(PASSWORD_PATTERN.test('01234567')).toBe(true);
+    expect(PASSWORD_PATTERN.test('1234567')).toBe(false);
+    expect(PASSWORD_PATTERN.test('123456789')).toBe(false);
+    expect(PASSWORD_PATTERN.test('1234567a')).toBe(false);
   });
 });
 

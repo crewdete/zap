@@ -43,7 +43,7 @@ export function DemoPage() {
     setBusy(account.key);
     setFailed(false);
     if (status === 'signedIn') await signOut('signedOut', 'local');
-    const error = await signIn(account.email, demoPassword());
+    const error = await signIn(account.username, demoPassword());
     setBusy(null);
     if (error) {
       setFailed(true);
@@ -150,7 +150,7 @@ export function DemoPage() {
             {DEMO_ACCOUNTS.map((a) => (
               <li key={a.key}>
                 <span className="demo__credential-role">{t(`demo.roles.${a.key}.title`)}</span>
-                <code>{a.email}</code>
+                <code>{a.username}</code>
               </li>
             ))}
           </ul>

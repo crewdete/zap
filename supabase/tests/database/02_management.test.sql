@@ -215,20 +215,20 @@ select pg_temp.login_as('00000000-0000-4000-8000-0000000003c1');
 set local role authenticated;
 select throws_ok($$select public.admin_set_staff_access('00000000-0000-4000-8000-0000000003b1', 'admin', 'all', '{}')$$,
   '42501', null, 'a general coordinator cannot change anyone''s access');
-select throws_ok($$select public.admin_create_staff_profile('00000000-0000-4000-8000-0000000003d1', 'X', 'p3-new@test.local', null, 'supervisor', 'assigned', array['33333333-0000-4000-8000-00000000000a']::uuid[])$$,
+select throws_ok($$select public.admin_create_account_profile('00000000-0000-4000-8000-0000000003d1', 'X', 'p3-new', null, 'supervisor', 'assigned', array['33333333-0000-4000-8000-00000000000a']::uuid[])$$,
   '42501', null, 'a coordinator cannot create staff');
 select is((select count(*)::int from public.admin_staff_auth_status()), 0, 'non-admins get no Auth status data');
 reset role;
 
 select pg_temp.login_as('00000000-0000-4000-8000-0000000003a1');
 set local role authenticated;
-select lives_ok($$select public.admin_create_staff_profile('00000000-0000-4000-8000-0000000003d1', ' New Person ', 'P3-New@Test.Local', '', 'supervisor', null, array['33333333-0000-4000-8000-00000000000a']::uuid[])$$,
+select lives_ok($$select public.admin_create_account_profile('00000000-0000-4000-8000-0000000003d1', ' New Person ', ' P3-New ', '', 'supervisor', null, array['33333333-0000-4000-8000-00000000000a']::uuid[])$$,
   'admin creates a staff profile with its assignments in one call');
 select ok((select count(*) from public.admin_staff_auth_status()) >= 7, 'admins read sign-in facts of staff');
 select lives_ok($$insert into public.user_condominiums (user_id, condominium_id) values ('00000000-0000-4000-8000-0000000003d1', '33333333-0000-4000-8000-00000000000c')$$,
   'admins may also add a single assignment directly (RLS: admin only)');
 reset role;
-select ok((select full_name = 'New Person' and email = 'p3-new@test.local' and role = 'supervisor'
+select ok((select full_name = 'New Person' and username = 'p3-new' and email is null and role = 'supervisor'
              and condominium_scope = 'assigned' and created_by = '00000000-0000-4000-8000-0000000003a1'
            from public.profiles where id = '00000000-0000-4000-8000-0000000003d1'),
   'the new profile is normalised and attributed to the administrator');

@@ -105,7 +105,7 @@ export function CondominiumTeamPanel({ condominium }: { condominium: Condominium
                     {s.full_name}
                   </Link>
                   <div className="item-list__meta">
-                    {t(`roles.${s.role}`)} · {s.email}
+                    {t(`roles.${s.role}`)} · {s.username}
                   </div>
                 </div>
                 <StatusBadge kind={staffState(s)} />
@@ -255,7 +255,7 @@ function AssignDialog({
               <span className="choice__text">
                 <span className="choice__title">{s.full_name}</span>
                 <span className="choice__hint">
-                  {t(`roles.${s.role}`)} · {s.email}
+                  {t(`roles.${s.role}`)} · {s.username}
                   {staffState(s) !== 'active' && ` · ${t(`admin.status.${staffState(s)}`)}`}
                 </span>
               </span>

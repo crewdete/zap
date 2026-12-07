@@ -1,5 +1,6 @@
 export interface E2EUser {
   key: string;
+  username: string;
   email: string;
   fullName: string;
   role: 'admin' | 'coordinator' | 'supervisor';

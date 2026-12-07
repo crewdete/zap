@@ -11,8 +11,7 @@ export function getSupabase(): SupabaseClient {
       auth: {
         persistSession: true, // session restored after refresh (localStorage)
         autoRefreshToken: true,
-        // Password recovery uses token_hash + verifyOtp on /reset-password, so tokens
-        // are never read from the URL automatically.
+        // No e-mail links exist (username sign-in): sessions never arrive in the URL.
         detectSessionInUrl: false,
         storageKey: 'zpc.auth',
       },

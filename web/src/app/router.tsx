@@ -2,16 +2,14 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { PublicOnly, RequireArea, RequireAuth, RootRedirect } from '../auth/guards';
 import { AppShell } from './AppShell';
-import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundInShell, NotFoundPage } from '../pages/NotFoundPage';
-import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { RouteErrorPage } from '../pages/RouteErrorPage';
 import { CondominiumsPage } from '../admin/CondominiumsPage';
 import { CondominiumDetailPage } from '../admin/CondominiumDetailPage';
 import { TeamPage } from '../admin/TeamPage';
-import { StaffInvitePage } from '../admin/StaffInvitePage';
+import { StaffCreatePage } from '../admin/StaffCreatePage';
 import { StaffDetailPage } from '../admin/StaffDetailPage';
 import { QrCodesPage } from '../admin/QrCodesPage';
 import { QrCodeDetailPage } from '../admin/QrCodeDetailPage';
@@ -67,7 +65,7 @@ const ADMIN_PAGES = [
   { path: 'condominiums', element: <CondominiumsPage /> },
   { path: 'condominiums/:id', element: <CondominiumDetailPage /> },
   { path: 'team', element: <TeamPage /> },
-  { path: 'team/new', element: demoUnavailable ?? <StaffInvitePage /> },
+  { path: 'team/new', element: demoUnavailable ?? <StaffCreatePage /> },
   { path: 'team/:id', element: demoUnavailable ?? <StaffDetailPage /> },
   { path: 'qr-codes', element: <QrCodesPage /> },
   { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
@@ -99,15 +97,6 @@ export const router = createBrowserRouter([
           </PublicOnly>
         ),
       },
-      {
-        path: '/forgot-password',
-        element: (
-          <PublicOnly>
-            <ForgotPasswordPage />
-          </PublicOnly>
-        ),
-      },
-      { path: '/reset-password', element: <ResetPasswordPage /> },
       // Notification deep links (push and shared links): routed to the user's own area after login.
       {
         path: '/occurrences/:id',

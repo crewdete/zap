@@ -40,77 +40,39 @@ const en = {
   auth: {
     login: {
       title: 'Sign in',
-      subtitle: 'Use your account email and password.',
-      email: 'Email',
+      subtitle: 'Sign in with your username and 8-digit password.',
       password: 'Password',
       showPassword: 'Show password',
       hidePassword: 'Hide password',
       submit: 'Sign in',
       submitting: 'Signing in…',
-      forgot: 'Forgot your password?',
       noSignup: 'Accounts are created by Zap Pro administration. There is no public sign-up.',
-    },
-    forgot: {
-      title: 'Recover password',
-      description: 'Enter your account email. We will send you a link to create a new password.',
-      submit: 'Send link',
-      submitting: 'Sending…',
-      successTitle: 'Check your email',
-      successBody:
-        'If an account exists for {email}, you will receive a link to reset your password. The link expires in 1 hour.',
-    },
-    reset: {
-      title: 'Create a new password',
-      description: 'Choose a new password for your account.',
-      newPassword: 'New password',
-      confirmPassword: 'Confirm new password',
-      requirements:
-        'At least 10 characters, including uppercase letters, lowercase letters and numbers.',
-      submit: 'Save new password',
-      submitting: 'Saving…',
-      verifying: 'Validating the recovery link…',
-      invalidTitle: 'Invalid or expired link',
-      invalidBody: 'This recovery link is no longer valid. Please request a new one.',
-      requestNew: 'Request a new link',
+      username: 'Username',
+      forgotHint: 'Forgot your password? Ask an administrator (ADM) to generate a new one.',
     },
     errors: {
-      emailRequired: 'Enter your email.',
-      emailInvalid: 'Enter a valid email address.',
       passwordRequired: 'Enter your password.',
-      invalidCredentials: 'Incorrect email or password.',
+      invalidCredentials: 'Incorrect username or password.',
       rateLimited: 'Too many attempts. Wait a few minutes and try again.',
       accountLocked:
-        'Too many failed sign-in attempts for this account. Wait 15 minutes and try again, or reset your password.',
+        'Too many failed sign-in attempts. Wait 15 minutes and try again, or ask an administrator for a new password.',
       captchaFailed: 'The security check failed. Please try again.',
       captchaRequired: 'Complete the security check before continuing.',
       network: 'Could not reach the server. Check your connection.',
       userBanned: 'This account is blocked. Please contact administration.',
-      weakPassword: 'The password does not meet the security requirements.',
-      samePassword: 'The new password must be different from the current one.',
-      passwordTooShort: 'The password must be at least 10 characters long.',
-      passwordComposition:
-        'The password must include uppercase letters, lowercase letters and numbers.',
-      passwordMismatch: 'The passwords do not match.',
       generic: 'An unexpected error occurred. Please try again.',
+      usernameRequired: 'Enter your username.',
+      usernameInvalid:
+        'Use 3 to 32 characters: lowercase letters without accents, numbers, dot, hyphen or underscore.',
+      passwordDigits: 'The password has exactly 8 digits (numbers only).',
     },
     reasons: {
       sessionExpired: 'Your session has expired. Please sign in again.',
       deactivated: 'Your account has been deactivated. Please contact Zap Pro administration.',
       noProfile: 'Your account is not set up to access the system. Please contact administration.',
       signedOut: 'You have signed out.',
-      passwordUpdated: 'Password changed successfully.',
       loginRequired: 'Sign in to continue.',
       suspended: 'Your access has been temporarily suspended. Contact Zap Pro administration.',
-      accountActivated: 'Password created. Sign in with your email and new password.',
-    },
-    invite: {
-      title: 'Create your password',
-      description: 'Welcome to Zap Pro Connect. Choose a password to activate your account.',
-      submit: 'Create password and activate',
-      verifying: 'Checking the invitation…',
-      invalidTitle: 'Invalid or expired invitation',
-      invalidBody:
-        'This invitation link is no longer valid. Ask the administration for a new invitation.',
     },
   },
   roles: {
@@ -198,7 +160,6 @@ const en = {
       inactive: 'Inactive',
       suspended: 'Suspended',
       deactivated: 'Deactivated',
-      pending: 'Invitation pending',
       outdated: 'Previous version',
     },
     validation: {
@@ -219,11 +180,12 @@ const en = {
         'Field supervisors and assigned coordinators need at least one condominium.',
       inactiveCondominium: 'The condominium is inactive.',
       inactiveEnvironment: 'The environment or its condominium is inactive.',
-      emailExists: 'An account with this email already exists.',
-      blockedAccount: 'The account is suspended or deactivated.',
       invalid: 'Invalid data. Review the fields and try again.',
       scopeConflict:
         'Someone with access to ALL condominiums cannot also have individual assignments.',
+      usernameExists: 'This username is already in use.',
+      selfPassword:
+        'You cannot generate a new password for your own account: ask another administrator.',
     },
     condominiums: {
       title: 'Condominiums',
@@ -298,9 +260,8 @@ const en = {
     team: {
       title: 'Team',
       subtitle: 'Zap Pro team accounts: roles, scope, assigned condominiums and status.',
-      invite: 'Invite person',
       empty: 'No people yet',
-      searchPlaceholder: 'Search by name or email',
+      searchPlaceholder: 'Search by name or username',
       filterRole: 'Filter by role',
       allRoles: 'All roles',
       colName: 'Name',
@@ -325,22 +286,18 @@ const en = {
       removeTitle: 'Remove assignment?',
       removeBody: '{name} will lose access to {condominium} immediately.',
       removed: 'Assignment removed.',
+      create: 'Create account',
     },
     staff: {
-      inviteTitle: 'Invite person',
-      inviteSubtitle:
-        'The person receives an email to create their own password. Administrators never see or set passwords.',
       sectionInfo: 'Personal details',
       sectionAccess: 'Role and access',
       sectionPermissions: 'Effective permissions',
       sectionStatus: 'Account status',
       sectionSessions: 'Access and sessions',
       fullName: 'Full name',
-      email: 'Email',
       phone: 'Phone',
       locale: 'Language',
-      localeHint:
-        'The invitation e-mail and the app will use this language. The person can change it later.',
+      localeHint: 'The app will use this language for the person. They can change it later.',
       role: 'Role',
       roleHint: {
         admin: 'Full access to administration and to every condominium.',
@@ -355,15 +312,9 @@ const en = {
       noCondominiums: 'No active condominiums yet.',
       adminAllNote: 'Administrators access every condominium; there are no assignments.',
       generalNote: 'People with ALL access every condominium automatically.',
-      sendInvite: 'Send invitation',
-      sending: 'Sending…',
-      invited: 'Invitation sent to {email}.',
-      inviteNotSent:
-        'The account was created, but the invitation email was not sent. Use "Resend access email".',
       notFound: 'Person not found',
       selfNotice:
         'This is your own account. You cannot change your own role, scope or status: ask another administrator.',
-      emailChangeHint: 'The email is the person’s sign-in.',
       saveAccess: 'Save access',
       accessSaved: 'Access updated. The change applies immediately, including to open sessions.',
       accessHelp: 'Access rules are enforced by the database on every query.',
@@ -400,18 +351,9 @@ const en = {
         'The status was saved and data access is already blocked, but the authentication service did not confirm the sign-in block. Try saving again.',
       suspendedSince: 'Suspended on {date}. Reason: {reason}',
       deactivatedSince: 'Deactivated on {date}.',
-      invitation: 'Invitation',
-      invitedAt: 'Invitation sent on {date} — waiting for the password to be created.',
-      confirmedAt: 'Account activated on {date}.',
-      notInvited: 'No invitation recorded.',
       lastSignIn: 'Last sign-in',
       neverSignedIn: 'Has not signed in yet.',
       lastRevoked: 'Sessions last ended on',
-      resend: 'Resend access email',
-      resendTitle: 'Resend access email?',
-      resendInviteBody: 'A new invitation will be sent to {email}.',
-      resendRecoveryBody: 'A link to create a new password will be sent to {email}.',
-      resent: 'Email sent to {email}.',
       endSessions: 'End sessions',
       endSessionsTitle: 'End all sessions of {name}?',
       endSessionsBody:
@@ -419,6 +361,23 @@ const en = {
       sessionsEnded: 'Sessions ended.',
       allNote:
         'With ALL, the person accesses every condominium, including those added later. The individual selection is locked.',
+      createTitle: 'Create account',
+      createSubtitle:
+        'The account is active at once, with a random 8-digit password shown only once. There is no e-mail or invitation.',
+      username: 'Username',
+      usernameHint:
+        'Used to sign in. 3 to 32 characters: lowercase letters, numbers, dot, hyphen or underscore.',
+      createAccount: 'Create account',
+      creating: 'Creating…',
+      createdTitle: 'Account created',
+      createdBody:
+        'The account is already active. Hand the sign-in details to the person securely.',
+      openAccount: 'Open the account',
+      newPassword: 'Generate new password',
+      newPasswordTitle: 'Generate a new password for {name}?',
+      newPasswordBody:
+        'The current password stops working and every open session ends. The new 8-digit password is shown only once.',
+      newPasswordDone: 'New password generated. Previous sessions were ended.',
     },
     qr: {
       title: 'QR Codes',
@@ -545,6 +504,16 @@ const en = {
       editChild: 'Edit {name}',
       childrenNeedSave: 'Save the structure to manage the environments of each level.',
       childInactive: 'inactive',
+    },
+    credentials: {
+      title: 'Sign-in details',
+      onceWarning:
+        'Write it down or copy it now: this password will not be shown again. Not even administrators can look it up later; if it is lost, generate a new one.',
+      username: 'Username',
+      password: 'Password',
+      copy: 'Copy',
+      copied: 'Copied',
+      done: 'Done',
     },
   },
   notifications: {
@@ -951,7 +920,7 @@ const en = {
     noForms: 'No demo form available. Restore the demo on the computer that runs it.',
     credentialsTitle: 'Manual sign-in on another device',
     credentialsBody:
-      'On the sign-in screen, use one of these e-mails with the demo password {password}.',
+      'On the sign-in screen, use one of these usernames with the demo password {password}.',
     resetBody:
       'To return to the initial data, run “npm run demo:reset” on the computer that runs the demo.',
     signInFailed: 'Could not sign in with the demo profile. Restore the demo and try again.',
@@ -963,7 +932,7 @@ const en = {
     accountsDisabled: 'Account management unavailable in the demo',
     unavailableTitle: 'Unavailable in the demo',
     unavailableBody:
-      'Team account management (invitations, suspensions, roles and assignments) is not part of this demo. The team list remains available to browse.',
+      'Team account management (creation, new passwords, suspensions, roles and assignments) is not part of this demo. The team list remains available to browse.',
     unavailableBack: 'Back to the team',
     roles: {
       admin: {

@@ -50,15 +50,11 @@ test.beforeAll(() => {
   assertLocalEnv();
   localSql('delete from private.public_submission_attempts');
   // The language menu saves the choice on the (demo) profile; start every run in pt-BR.
-  localSql(
-    "update public.profiles set preferred_locale = 'pt-BR' where email like '%@demo.zap.test'",
-  );
+  localSql("update public.profiles set preferred_locale = 'pt-BR' where full_name like '%(demo)'");
 });
 
 test.afterAll(() => {
-  localSql(
-    "update public.profiles set preferred_locale = 'pt-BR' where email like '%@demo.zap.test'",
-  );
+  localSql("update public.profiles set preferred_locale = 'pt-BR' where full_name like '%(demo)'");
 });
 
 test.describe('demo access and role selection', () => {
@@ -75,7 +71,7 @@ test.describe('demo access and role selection', () => {
     await expect(page.getByTestId('demo-forms').locator('a')).toHaveCount(4);
     await page.getByTestId('demo-credentials').locator('summary').click();
     await expect(page.getByTestId('demo-credentials')).toContainText(DEMO_PASSWORD);
-    await expect(page.getByTestId('demo-credentials')).toContainText('adm@demo.zap.test');
+    await expect(page.getByTestId('demo-credentials')).toContainText('adm');
     // The login page links back to the demo page in a demo build.
     await page.goto('/login');
     await expect(page.getByTestId('login-demo-link')).toBeVisible();
@@ -139,7 +135,7 @@ test.describe('no account management in the demo', () => {
     await page.goto('/admin/team/new');
     await expect(page.getByTestId('demo-unavailable')).toBeVisible();
     await expect(page.locator('input[type=email]')).toHaveCount(0);
-    const someone = localSql("select id from public.profiles where email = 'diego@demo.zap.test'");
+    const someone = localSql("select id from public.profiles where username = 'diego'");
     await page.goto(`/admin/team/${someone}`);
     await expect(page.getByTestId('demo-unavailable')).toBeVisible();
     await page.goto(`/admin/condominiums/${condoId('Condomínio Vila Serena (DEMO)')}`);
@@ -154,9 +150,9 @@ test.describe('no account management in the demo', () => {
 test.describe('demo data', () => {
   test('is isolated: only fictional demo identities, DEMO condominiums, no service key in the build', async () => {
     const emails = localSql(
-      "select string_agg(email, ',' order by email) from public.profiles where email like '%@demo.zap.test'",
+      "select string_agg(username, ',' order by username) from public.profiles where full_name like '%(demo)'",
     ).split(',');
-    expect(emails.sort()).toEqual(DEMO_STAFF.map((s) => s.email).sort());
+    expect(emails.sort()).toEqual(DEMO_STAFF.map((s) => s.username).sort());
     // Every demo occurrence belongs to a DEMO condominium and was created by the demo seed.
     expect(
       localSql(`select count(*) from public.occurrences o

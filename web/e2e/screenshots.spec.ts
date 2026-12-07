@@ -30,20 +30,6 @@ test.describe('desktop', () => {
     await shot(page, '01-login-desktop');
   });
 
-  test('03 password recovery', async ({ page }) => {
-    await page.goto('/forgot-password');
-    await shot(page, '03-password-recovery');
-    await page.locator('#email').fill('alguem@exemplo.com');
-    await page.getByRole('button', { name: 'Enviar link' }).click();
-    await expect(page.getByText('Verifique seu e-mail')).toBeVisible();
-    await shot(page, '03b-password-recovery-sent');
-  });
-
-  test('03c reset link invalid', async ({ page }) => {
-    await page.goto('/reset-password');
-    await shot(page, '03c-reset-link-invalid');
-  });
-
   test('04 admin shell', async ({ page }) => {
     await homeReady(page, 'admin');
     await shot(page, '04-admin-shell-desktop');

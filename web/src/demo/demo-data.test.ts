@@ -8,7 +8,7 @@ describe('demo runner constants', () => {
     for (const account of DEMO_ACCOUNTS) {
       const seeded = DEMO_STAFF.find((s) => s.key === account.key);
       expect(seeded, account.key).toBeDefined();
-      expect(seeded!.email).toBe(account.email);
+      expect(seeded!.username).toBe(account.username);
       expect(seeded!.name).toBe(account.name);
       expect(seeded!.role).toBe(account.role);
     }
@@ -17,6 +17,7 @@ describe('demo runner constants', () => {
   it('every demo identity is a fictional, clearly marked account on the reserved .test domain', () => {
     for (const s of DEMO_STAFF) {
       expect(s.email).toMatch(/^[a-z0-9.]+@demo\.zap\.test$/);
+      expect(s.username).toMatch(/^[a-z0-9][a-z0-9._-]{2,31}$/);
       expect(s.name).toMatch(/\(demo\)$/);
     }
   });

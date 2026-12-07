@@ -40,15 +40,13 @@ export function PageHeader({
   );
 }
 
-export type StatusKind =
-  'active' | 'inactive' | 'suspended' | 'deactivated' | 'pending' | 'outdated';
+export type StatusKind = 'active' | 'inactive' | 'suspended' | 'deactivated' | 'outdated';
 
 const STATUS_CLASS: Record<StatusKind, string> = {
   active: 'badge badge--green',
   inactive: 'badge',
   deactivated: 'badge',
   suspended: 'badge badge--red',
-  pending: 'badge badge--blue',
   outdated: 'badge badge--orange',
 };
 

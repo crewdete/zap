@@ -44,74 +44,39 @@ const ptBR = {
   auth: {
     login: {
       title: 'Entrar',
-      subtitle: 'Acesse com o e-mail e a senha da sua conta.',
-      email: 'E-mail',
+      subtitle: 'Acesse com o seu nome de usuário e a senha de 8 dígitos.',
       password: 'Senha',
       showPassword: 'Mostrar senha',
       hidePassword: 'Ocultar senha',
       submit: 'Entrar',
       submitting: 'Entrando…',
-      forgot: 'Esqueceu a senha?',
       noSignup: 'As contas são criadas pela administração da Zap Pro. Não há cadastro público.',
-    },
-    forgot: {
-      title: 'Recuperar senha',
-      description: 'Informe o e-mail da sua conta. Enviaremos um link para criar uma nova senha.',
-      submit: 'Enviar link',
-      submitting: 'Enviando…',
-      successTitle: 'Verifique seu e-mail',
-      successBody:
-        'Se houver uma conta com o e-mail {email}, você receberá um link para redefinir a senha. O link expira em 1 hora.',
-    },
-    reset: {
-      title: 'Criar nova senha',
-      description: 'Escolha uma nova senha para a sua conta.',
-      newPassword: 'Nova senha',
-      confirmPassword: 'Confirmar nova senha',
-      requirements: 'Mínimo de 10 caracteres, com letras maiúsculas, minúsculas e números.',
-      submit: 'Salvar nova senha',
-      submitting: 'Salvando…',
-      verifying: 'Validando o link de recuperação…',
-      invalidTitle: 'Link inválido ou expirado',
-      invalidBody: 'Este link de recuperação não é mais válido. Solicite um novo link.',
-      requestNew: 'Solicitar novo link',
+      username: 'Usuário',
+      forgotHint: 'Esqueceu a senha? Peça a um administrador (ADM) que gere uma nova.',
     },
     errors: {
-      emailRequired: 'Informe o e-mail.',
-      emailInvalid: 'Informe um e-mail válido.',
       passwordRequired: 'Informe a senha.',
-      invalidCredentials: 'E-mail ou senha incorretos.',
+      invalidCredentials: 'Usuário ou senha incorretos.',
       rateLimited: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
       accountLocked:
-        'Muitas tentativas de entrada sem sucesso nesta conta. Aguarde 15 minutos e tente novamente, ou redefina sua senha.',
+        'Muitas tentativas de acesso sem sucesso. Aguarde 15 minutos e tente novamente, ou peça uma nova senha a um administrador.',
       captchaFailed: 'A verificação de segurança falhou. Tente novamente.',
       captchaRequired: 'Conclua a verificação de segurança antes de continuar.',
       network: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
       userBanned: 'Esta conta está bloqueada. Fale com a administração.',
-      weakPassword: 'A senha não atende aos requisitos de segurança.',
-      samePassword: 'A nova senha deve ser diferente da senha atual.',
-      passwordTooShort: 'A senha deve ter pelo menos 10 caracteres.',
-      passwordComposition: 'A senha deve conter letras maiúsculas, minúsculas e números.',
-      passwordMismatch: 'As senhas não coincidem.',
       generic: 'Ocorreu um erro inesperado. Tente novamente.',
+      usernameRequired: 'Informe o nome de usuário.',
+      usernameInvalid:
+        'Use de 3 a 32 caracteres: letras minúsculas sem acento, números, ponto, hífen ou sublinhado.',
+      passwordDigits: 'A senha tem exatamente 8 dígitos (somente números).',
     },
     reasons: {
       sessionExpired: 'Sua sessão expirou. Entre novamente.',
       deactivated: 'Sua conta foi desativada. Fale com a administração da Zap Pro.',
       noProfile: 'Sua conta não está configurada para acessar o sistema. Fale com a administração.',
       signedOut: 'Você saiu da sua conta.',
-      passwordUpdated: 'Senha alterada com sucesso.',
       loginRequired: 'Entre para continuar.',
       suspended: 'Seu acesso foi suspenso temporariamente. Fale com a administração da Zap Pro.',
-      accountActivated: 'Senha criada. Entre com o seu e-mail e a nova senha.',
-    },
-    invite: {
-      title: 'Criar sua senha',
-      description: 'Bem-vindo(a) à Zap Pro Connect. Escolha uma senha para ativar a sua conta.',
-      submit: 'Criar senha e ativar conta',
-      verifying: 'Validando o convite…',
-      invalidTitle: 'Convite inválido ou expirado',
-      invalidBody: 'Este link de convite não é mais válido. Peça um novo convite à administração.',
     },
   },
   roles: {
@@ -198,7 +163,6 @@ const ptBR = {
       inactive: 'Inativo',
       suspended: 'Suspenso',
       deactivated: 'Desativado',
-      pending: 'Convite pendente',
       outdated: 'Versão anterior',
     },
     validation: {
@@ -220,11 +184,12 @@ const ptBR = {
         'Encarregados e coordenadores com atribuição precisam de pelo menos um condomínio.',
       inactiveCondominium: 'O condomínio está inativo.',
       inactiveEnvironment: 'O ambiente ou o condomínio está inativo.',
-      emailExists: 'Já existe uma conta com este e-mail.',
-      blockedAccount: 'A conta está suspensa ou desativada.',
       invalid: 'Dados inválidos. Revise os campos e tente novamente.',
       scopeConflict:
         'Quem tem acesso a TODOS os condomínios não pode ter atribuições individuais ao mesmo tempo.',
+      usernameExists: 'Este nome de usuário já está em uso.',
+      selfPassword:
+        'Você não pode gerar uma nova senha para a sua própria conta: peça a outro administrador.',
     },
     condominiums: {
       title: 'Condomínios',
@@ -300,9 +265,8 @@ const ptBR = {
     team: {
       title: 'Equipe',
       subtitle: 'Contas da equipe Zap Pro: perfis, abrangência, condomínios atribuídos e situação.',
-      invite: 'Convidar pessoa',
       empty: 'Nenhuma pessoa cadastrada',
-      searchPlaceholder: 'Buscar por nome ou e-mail',
+      searchPlaceholder: 'Buscar por nome ou usuário',
       filterRole: 'Filtrar por perfil',
       allRoles: 'Todos os perfis',
       colName: 'Nome',
@@ -326,22 +290,18 @@ const ptBR = {
       removeTitle: 'Remover atribuição?',
       removeBody: '{name} perderá o acesso a {condominium} imediatamente.',
       removed: 'Atribuição removida.',
+      create: 'Criar conta',
     },
     staff: {
-      inviteTitle: 'Convidar pessoa',
-      inviteSubtitle:
-        'A pessoa recebe um e-mail para criar a própria senha. A administração nunca vê nem define senhas.',
       sectionInfo: 'Dados pessoais',
       sectionAccess: 'Perfil e acesso',
       sectionPermissions: 'Permissões efetivas',
       sectionStatus: 'Situação da conta',
       sectionSessions: 'Acesso e sessões',
       fullName: 'Nome completo',
-      email: 'E-mail',
       phone: 'Telefone',
       locale: 'Idioma',
-      localeHint:
-        'O e-mail de convite e o aplicativo usarão este idioma. A pessoa pode alterá-lo depois.',
+      localeHint: 'O aplicativo usará este idioma para a pessoa. Ela pode alterá-lo depois.',
       role: 'Perfil',
       roleHint: {
         admin: 'Acesso total à administração e a todos os condomínios.',
@@ -356,15 +316,9 @@ const ptBR = {
       noCondominiums: 'Nenhum condomínio ativo cadastrado.',
       adminAllNote: 'Administradores acessam todos os condomínios; não há atribuições.',
       generalNote: 'Pessoas com TODOS acessam todos os condomínios automaticamente.',
-      sendInvite: 'Enviar convite',
-      sending: 'Enviando…',
-      invited: 'Convite enviado para {email}.',
-      inviteNotSent:
-        'A conta foi criada, mas o e-mail de convite não foi enviado. Use "Reenviar e-mail de acesso".',
       notFound: 'Pessoa não encontrada',
       selfNotice:
         'Esta é a sua conta. Você não pode alterar o seu próprio perfil, abrangência ou situação: peça a outro administrador.',
-      emailChangeHint: 'O e-mail é o login da pessoa.',
       saveAccess: 'Salvar acesso',
       accessSaved:
         'Acesso atualizado. A mudança vale imediatamente, inclusive para sessões abertas.',
@@ -402,18 +356,9 @@ const ptBR = {
         'A situação foi salva e o acesso aos dados já está bloqueado, mas o bloqueio de login não foi confirmado pelo serviço de autenticação. Tente salvar novamente.',
       suspendedSince: 'Suspenso em {date}. Motivo: {reason}',
       deactivatedSince: 'Desativado em {date}.',
-      invitation: 'Convite',
-      invitedAt: 'Convite enviado em {date} — aguardando a criação da senha.',
-      confirmedAt: 'Conta ativada em {date}.',
-      notInvited: 'Sem convite registrado.',
       lastSignIn: 'Último acesso',
       neverSignedIn: 'Ainda não acessou o sistema.',
       lastRevoked: 'Sessões encerradas pela última vez em',
-      resend: 'Reenviar e-mail de acesso',
-      resendTitle: 'Reenviar e-mail de acesso?',
-      resendInviteBody: 'Um novo convite será enviado para {email}.',
-      resendRecoveryBody: 'Um link para criar uma nova senha será enviado para {email}.',
-      resent: 'E-mail enviado para {email}.',
       endSessions: 'Encerrar sessões',
       endSessionsTitle: 'Encerrar as sessões de {name}?',
       endSessionsBody:
@@ -421,6 +366,22 @@ const ptBR = {
       sessionsEnded: 'Sessões encerradas.',
       allNote:
         'Com TODOS, a pessoa acessa todos os condomínios, inclusive os cadastrados depois. A seleção individual fica bloqueada.',
+      createTitle: 'Criar conta',
+      createSubtitle:
+        'A conta fica ativa na hora, com uma senha aleatória de 8 dígitos exibida uma única vez. Não há e-mail nem convite.',
+      username: 'Nome de usuário',
+      usernameHint:
+        'Usado para entrar. 3 a 32 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.',
+      createAccount: 'Criar conta',
+      creating: 'Criando…',
+      createdTitle: 'Conta criada',
+      createdBody: 'A conta já está ativa. Entregue os dados de acesso à pessoa de forma segura.',
+      openAccount: 'Abrir a conta',
+      newPassword: 'Gerar nova senha',
+      newPasswordTitle: 'Gerar nova senha para {name}?',
+      newPasswordBody:
+        'A senha atual deixa de funcionar e todas as sessões abertas são encerradas. A nova senha de 8 dígitos será exibida uma única vez.',
+      newPasswordDone: 'Nova senha gerada. As sessões anteriores foram encerradas.',
     },
     qr: {
       title: 'QR Codes',
@@ -547,6 +508,16 @@ const ptBR = {
       editChild: 'Editar {name}',
       childrenNeedSave: 'Salve a estrutura para gerenciar os ambientes de cada nível.',
       childInactive: 'desativado',
+    },
+    credentials: {
+      title: 'Dados de acesso',
+      onceWarning:
+        'Anote ou copie agora: esta senha não será exibida novamente. Nem a administração consegue consultá-la depois; se for perdida, gere uma nova.',
+      username: 'Usuário',
+      password: 'Senha',
+      copy: 'Copiar',
+      copied: 'Copiado',
+      done: 'Concluir',
     },
   },
   notifications: {
@@ -955,7 +926,7 @@ const ptBR = {
       'Nenhum formulário de demonstração disponível. Restaure a demonstração no computador que a executa.',
     credentialsTitle: 'Acesso manual em outro dispositivo',
     credentialsBody:
-      'Na tela de login, use um destes e-mails com a senha de demonstração {password}.',
+      'Na tela de login, use um destes nomes de usuário com a senha de demonstração {password}.',
     resetBody:
       'Para voltar aos dados iniciais, rode “npm run demo:reset” no computador que executa a demonstração.',
     signInFailed:
@@ -969,7 +940,7 @@ const ptBR = {
     accountsDisabled: 'Gestão de contas indisponível na demonstração',
     unavailableTitle: 'Indisponível na demonstração',
     unavailableBody:
-      'A gestão de contas da equipe (convites, suspensões, perfis e vínculos) não faz parte desta demonstração. A lista da equipe continua disponível para consulta.',
+      'A gestão de contas da equipe (criação, novas senhas, suspensões, perfis e vínculos) não faz parte desta demonstração. A lista da equipe continua disponível para consulta.',
     unavailableBack: 'Voltar para a equipe',
     roles: {
       admin: {

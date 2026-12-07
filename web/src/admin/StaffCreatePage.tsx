@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/translate';
-import { validateEmail } from '../auth/errors';
+import { normalizeUsername, validateUsername } from '../auth/errors';
 import { getSupabase } from '../lib/supabase';
-import { accessRedirectUrl, callAdminUsers } from '../lib/adminUsers';
+import { callAdminUsers } from '../lib/adminUsers';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { Alert } from '../components/Alert';
 import { LoadError, LoadingBlock, PageHeader, TextField } from '../components/AdminUi';
@@ -14,6 +14,7 @@ import {
   validateAccess,
   type AccessValue,
 } from './StaffAccessFields';
+import { CredentialsCard } from './CredentialsCard';
 import { byName } from './types';
 import { LOCALE_NAMES, SUPPORTED_LOCALES, isLocale, type Locale } from '../i18n/locales';
 
@@ -24,36 +25,42 @@ async function loadCondominiums() {
 }
 
 /**
- * Invite a staff member. The account is created by the admin-users Edge Function, which then
- * emails a one-time link; the person chooses their own password (no password is ever set here).
+ * Create a staff account (administrators only; docs/AUTHENTICATION.md). The admin-users Edge
+ * Function creates the account active at once with a random 8-digit password, which is shown
+ * here ONCE — it is never stored and cannot be displayed again (a new one can be generated).
+ * No e-mail exists or is sent.
  */
-export function StaffInvitePage() {
+export function StaffCreatePage() {
   const { t, locale } = useI18n();
-  const navigate = useNavigate();
   const { state, reload } = useLoad(loadCondominiums, []);
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
-  // Language of the invitation e-mail and of the app for the new person; defaults to the
-  // administrator's current language.
-  const [inviteLocale, setInviteLocale] = useState<Locale>(locale);
+  // Language of the app for the new person; defaults to the administrator's current language.
+  const [accountLocale, setAccountLocale] = useState<Locale>(locale);
   const [access, setAccess] = useState<AccessValue>({
     role: 'supervisor',
     scope: 'assigned',
     condominiumIds: new Set(),
   });
   const [errors, setErrors] = useState<
-    Partial<Record<'name' | 'email' | 'phone' | 'access', MessageKey>>
+    Partial<Record<'name' | 'username' | 'phone' | 'access', MessageKey>>
   >({});
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<{
+    userId: string;
+    username: string;
+    password: string;
+  } | null>(null);
+  const [credentialsSeen, setCredentialsSeen] = useState(false);
 
   const submit = async () => {
     const v: typeof errors = {};
     if (!fullName.trim()) v.name = 'admin.validation.required';
     else if (fullName.trim().length > 200) v.name = 'admin.validation.tooLong';
-    const emailError = validateEmail(email);
-    if (emailError) v.email = emailError;
+    const usernameError = validateUsername(username);
+    if (usernameError) v.username = usernameError;
     if (phone.trim().length > 40) v.phone = 'admin.validation.tooLong';
     const accessError = validateAccess(access);
     if (accessError) v.access = accessError;
@@ -62,33 +69,69 @@ export function StaffInvitePage() {
     setBusy(true);
     setError(null);
     const scope = effectiveScope(access);
-    const result = await callAdminUsers<{ user_id: string; invitation_sent: boolean }>({
-      action: 'invite',
-      email: email.trim(),
+    const result = await callAdminUsers<{ user_id: string; username: string; password: string }>({
+      action: 'create_account',
+      username: normalizeUsername(username),
       full_name: fullName.trim(),
       phone: phone.trim() || null,
       role: access.role,
       condominium_scope: scope,
       condominium_ids: scope === 'assigned' ? [...access.condominiumIds] : [],
-      redirect_to: accessRedirectUrl(),
-      locale: inviteLocale,
+      locale: accountLocale,
     });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
-    navigate(`/admin/team/${result.data.user_id}`, {
-      state: { invited: result.data.invitation_sent ? 'sent' : 'notSent', email: email.trim() },
+    setCreated({
+      userId: result.data.user_id,
+      username: result.data.username,
+      password: result.data.password,
     });
   };
+
+  if (created) {
+    return (
+      <div className="page page--narrow">
+        <PageHeader
+          back={{ to: '/admin/team', label: t('admin.team.title') }}
+          title={t('admin.staff.createdTitle')}
+          subtitle={fullName.trim()}
+        />
+        <div className="stack">
+          <Alert kind="success">{t('admin.staff.createdBody')}</Alert>
+          {!credentialsSeen ? (
+            <CredentialsCard
+              username={created.username}
+              password={created.password}
+              doneLabel={t('admin.credentials.done')}
+              onDone={() => {
+                setCredentialsSeen(true);
+                setCreated((c) => (c ? { ...c, password: '' } : c));
+              }}
+            />
+          ) : (
+            <div className="row">
+              <Link className="btn btn--primary" to={`/admin/team/${created.userId}`}>
+                {t('admin.staff.openAccount')}
+              </Link>
+              <Link className="btn btn--secondary" to="/admin/team">
+                {t('admin.team.title')}
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page page--narrow">
       <PageHeader
         back={{ to: '/admin/team', label: t('admin.team.title') }}
-        title={t('admin.staff.inviteTitle')}
-        subtitle={t('admin.staff.inviteSubtitle')}
+        title={t('admin.staff.createTitle')}
+        subtitle={t('admin.staff.createSubtitle')}
       />
       {state.status === 'loading' && <LoadingBlock />}
       {state.status === 'error' && <LoadError onRetry={reload} />}
@@ -102,8 +145,8 @@ export function StaffInvitePage() {
           }}
         >
           {error && <Alert kind="error">{t(error)}</Alert>}
-          <section className="card stack" aria-labelledby="invite-info">
-            <h2 id="invite-info" className="section-title">
+          <section className="card stack" aria-labelledby="create-info">
+            <h2 id="create-info" className="section-title">
               {t('admin.staff.sectionInfo')}
             </h2>
             <div className="form-grid form-grid--2">
@@ -120,14 +163,15 @@ export function StaffInvitePage() {
                 />
               </div>
               <TextField
-                id="staff-email"
-                type="email"
-                label={t('admin.staff.email')}
-                value={email}
-                onChange={setEmail}
+                id="staff-username"
+                label={t('admin.staff.username')}
+                hint={t('admin.staff.usernameHint')}
+                value={username}
+                onChange={setUsername}
                 required
+                maxLength={32}
                 autoComplete="off"
-                error={errors.email ? t(errors.email) : null}
+                error={errors.username ? t(errors.username) : null}
               />
               <TextField
                 id="staff-phone"
@@ -146,9 +190,9 @@ export function StaffInvitePage() {
                 <select
                   id="staff-locale"
                   className="input"
-                  value={inviteLocale}
+                  value={accountLocale}
                   onChange={(e) => {
-                    if (isLocale(e.target.value)) setInviteLocale(e.target.value);
+                    if (isLocale(e.target.value)) setAccountLocale(e.target.value);
                   }}
                   data-testid="staff-locale"
                 >
@@ -162,8 +206,8 @@ export function StaffInvitePage() {
               </div>
             </div>
           </section>
-          <section className="card stack" aria-labelledby="invite-access">
-            <h2 id="invite-access" className="section-title">
+          <section className="card stack" aria-labelledby="create-access">
+            <h2 id="create-access" className="section-title">
               {t('admin.staff.sectionAccess')}
             </h2>
             <StaffAccessFields
@@ -175,7 +219,7 @@ export function StaffInvitePage() {
           </section>
           <div className="form-actions">
             <button type="submit" className="btn btn--primary" disabled={busy}>
-              {busy ? t('admin.staff.sending') : t('admin.staff.sendInvite')}
+              {busy ? t('admin.staff.creating') : t('admin.staff.createAccount')}
             </button>
           </div>
         </form>

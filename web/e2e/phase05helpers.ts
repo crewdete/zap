@@ -14,6 +14,9 @@ export const PROTOCOL = /^ZP-\d{4}-[2-9A-HJ-NP-Z]{6}$/;
 
 export interface Staff {
   id: string;
+  /** Sign-in name. */
+  username: string;
+  /** Internal Auth identifier (reserved .test domain); used only for API-level sign-in in tests. */
   email: string;
   name: string;
 }
@@ -26,7 +29,11 @@ export async function createStaff(
   condominiumIds: string[],
 ): Promise<Staff> {
   const svc = serviceClient();
-  const email = `p5-${key}-${RUN}@zap.test`.toLowerCase();
+  const username = `p5-${key}-${RUN}`
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, 32);
+  const email = `${username}@zap.test`;
   const name = `${key[0]!.toUpperCase()}${key.slice(1)} ${RUN}`;
   const { data, error } = await svc.auth.admin.createUser({
     email,
@@ -39,6 +46,7 @@ export async function createStaff(
   const { error: e1 } = await svc.from('profiles').insert({
     id,
     full_name: name,
+    username,
     email,
     role,
     condominium_scope: scope,
@@ -60,7 +68,7 @@ export async function createStaff(
       .eq('id', id);
     if (e3) throw e3;
   }
-  return { id, email, name };
+  return { id, username, email, name };
 }
 
 /** Condominium + environment on TÉRREO + active QR Code. */
@@ -177,7 +185,7 @@ export async function submitManifestation(
 
 export async function loginAs(page: Page, staff: Staff, expectHome = true) {
   await page.goto('/login');
-  await page.locator('#email').fill(staff.email);
+  await page.locator('#username').fill(staff.username);
   await page.locator('#password').fill(E2E_PASSWORD);
   await page.getByRole('button', { name: /^(Entrar|Sign in|Iniciar sesión)$/ }).click();
   if (expectHome) await expect(page.getByTestId('role-badge')).toBeVisible();

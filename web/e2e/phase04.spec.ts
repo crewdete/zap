@@ -23,7 +23,6 @@ import {
  */
 
 const RUN = Date.now().toString(36).slice(-5).toUpperCase();
-const MAILPIT = 'http://127.0.0.1:54324';
 const ASSETS = path.resolve(process.cwd(), 'e2e', 'assets');
 const PROTOCOL = /^ZP-\d{4}-[2-9A-HJ-NP-Z]{6}$/;
 
@@ -561,17 +560,16 @@ test.describe('building structure editor', () => {
 
 // ----------------------------------------------------------------------------- staff TODOS
 test.describe('staff assignment: TODOS', () => {
-  test('an encarregado invited with TODOS also sees condominiums created later', async ({
+  test('an encarregado created with TODOS also sees condominiums created later', async ({
     page,
   }) => {
     const { condo: first } = await newCondominium('Todos A');
-    const email = `todos.${RUN.toLowerCase()}@zap.test`;
-    await fetch(`${MAILPIT}/api/v1/messages`, { method: 'DELETE' });
+    const username = `todos.${RUN.toLowerCase()}`;
 
     await loginAndWait(page, 'admin');
     await page.goto('/admin/team/new');
     await page.locator('#staff-name').fill(`Tina Todos ${RUN}`);
-    await page.locator('#staff-email').fill(email);
+    await page.locator('#staff-username').fill(username);
     await page.getByRole('radio', { name: /Encarregado/ }).check();
     // Individual selection first, then TODOS: individual choices are locked (no mixed state).
     const choices = page.getByTestId('condominium-choices');
@@ -581,11 +579,18 @@ test.describe('staff assignment: TODOS', () => {
     await expect(choices).toHaveAttribute('data-all', 'true');
     await expect(choices.getByRole('checkbox', { name: first.name })).toBeDisabled();
     await expect(page.getByTestId('scope-note')).toBeVisible();
-    await page.getByRole('button', { name: 'Enviar convite' }).click();
-    await expect(page.getByText(`Convite enviado para ${email}.`)).toBeVisible();
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    await expect(page.getByTestId('credentials-username')).toHaveText(username);
+    const password = (await page.getByTestId('credentials-password').textContent())!.trim();
+    expect(password).toMatch(/^\d{8}$/);
 
     const svc = serviceClient();
-    const id = await profileId(email);
+    const { data: created } = await svc
+      .from('profiles')
+      .select('id')
+      .eq('username', username)
+      .single();
+    const id = created!.id as string;
     const { data: profile } = await svc
       .from('profiles')
       .select('role, condominium_scope')
@@ -604,27 +609,13 @@ test.describe('staff assignment: TODOS', () => {
       .insert({ user_id: id, condominium_id: first.id });
     expect(mixed?.code).toBe('23514');
 
-    // The person creates a password from the invitation and signs in.
-    const list = (await (
-      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)
-    ).json()) as { messages: { ID: string }[] };
-    const html = (
-      (await (await fetch(`${MAILPIT}/api/v1/message/${list.messages[0]!.ID}`)).json()) as {
-        HTML: string;
-      }
-    ).HTML;
-    const link = /href="([^"]*token_hash=[^"]+)"/.exec(html)![1]!.replace(/&amp;/g, '&');
+    // The person signs in with the username and the password shown once.
     await page.evaluate(() => localStorage.removeItem('zpc.auth'));
-    await page.goto(link);
-    await page.locator('#new-password').fill('Todos-Passw0rd');
-    await page.locator('#confirm-password').fill('Todos-Passw0rd');
-    await page.getByRole('button', { name: 'Criar senha e ativar conta' }).click();
-    await expect(page).toHaveURL('/login');
-
-    // A condominium created AFTER the invitation is included automatically.
+    // A condominium created AFTER the account is included automatically.
     const { condo: later } = await newCondominium('Todos B');
-    await page.locator('#email').fill(email);
-    await page.locator('#password').fill('Todos-Passw0rd');
+    await page.goto('/login');
+    await page.locator('#username').fill(username);
+    await page.locator('#password').fill(password);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL('/app');
     // The home preview is capped (12 items, alphabetical) and a developer database holds

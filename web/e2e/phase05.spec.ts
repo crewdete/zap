@@ -19,6 +19,7 @@ import {
   type Staff,
 } from './phase05helpers';
 import { verifyVapid } from './webpushDecrypt';
+import { E2E_PASSWORD } from './fixtures.mjs';
 
 /**
  * Phase 05 validation against the real local stack (Postgres + RLS, Auth, Storage, Realtime,
@@ -356,8 +357,8 @@ test.describe('notifications', () => {
     // ADM: sees it, may add observations, no status buttons.
     const adm = await newPage(browser);
     await adm.goto('/login');
-    await adm.locator('#email').fill(user('admin').email);
-    await adm.locator('#password').fill('Local-Test-Passw0rd');
+    await adm.locator('#username').fill(user('admin').username);
+    await adm.locator('#password').fill(E2E_PASSWORD);
     await adm.getByRole('button', { name: 'Entrar' }).click();
     await expect(adm).toHaveURL('/admin');
     await adm.goto(`/occurrences/${occurrenceId}`);
