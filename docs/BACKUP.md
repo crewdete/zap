@@ -59,5 +59,16 @@ Rotate the token:
 
 ## Verification
 
-The restore was tested on a disposable local stack: production backup, then restore, then
-every table's fingerprint compared. Results are in the release report (CHANGELOG 1.1.0).
+Tested on 2026-12-08:
+
+- **Local round-trip with Storage files.** A local stack held test data: 22 tables, 5,242 rows
+  and 28 Storage files (photos and videos).
+  1. `backup-run.sh` exported everything and encrypted the archive.
+  2. The archive was decrypted and its `SHA256SUMS` checked.
+  3. The data was restored into a freshly reset database: **22/22 tables `fingerprint_ok`**.
+  4. `backup-restore-storage.sh` re-uploaded the files: **28/28 byte-identical**.
+- **First production backup (2026-12-08 17:39 UTC).**
+  - Content: schema `20261214100000`, 22 tables, 82 rows. Production had 0 Storage objects at that time.
+  - Wrong or missing tokens are refused with 401; POST with 405.
+  - Verification: the encrypted archive was decrypted, its checksums passed, and it was restored into an empty local database, never into production. **22/22 tables `fingerprint_ok`**.
+  - The local copy was then wiped.
