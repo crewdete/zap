@@ -1,0 +1,11 @@
+{
+  "version": "1.1.0",
+  "notes": "ZAP PRO | CONNECT 1.1.0",
+  "pub_date": "2026-12-08T17:59:40Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWjNaU2dSTlJwRU56RmlxQi9OYmVSV3lOaG92b1RkZU9rTE5razcrbjU3eEtaQ3o1UVJIUEdQa0ZERDJJUUNZcjUrYWgvSFBrUmMzdzNOMnl3MVN0bEt6c1VWNUVqT1EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzUyNzc1CWZpbGU6WmFwUHJvQ29ubmVjdF8xLjEuMF94NjQtc2V0dXAuZXhlCkJpRlJwL3NpZmhhQVY1am92QU1JVlZ6OUxsdXlzVnlZWnk4djRGalNPbHcyVHVYMFN6N2F4Q3JrQ1ZZR3JCVTZQcEpOUVV6SHduRTBPK1Mxekc5WURRPT0K",
+      "url": "https://github.com/crewdete/zap/releases/download/v1.1.0/ZapProConnect_1.1.0_x64-setup.exe"
+    }
+  }
+}
