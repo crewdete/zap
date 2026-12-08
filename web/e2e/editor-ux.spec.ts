@@ -25,6 +25,17 @@ async function version(condominiumId: string) {
 }
 
 /** 2 garages, 3 floors, one leisure area around TÉRREO (server-side setup). */
+/** The tower's levels in structure order (each with its default environment and QR, BR-98). */
+const LEVELS = [
+  '3º ANDAR',
+  '2º ANDAR',
+  '1º ANDAR',
+  'TÉRREO',
+  'GARAGEM -1',
+  'GARAGEM -2',
+  'PISCINA',
+];
+
 async function tower(suffix: string) {
   const q = await condominiumWithQr(suffix);
   const { data: ground } = await svc()
@@ -237,10 +248,9 @@ test.describe('structure: sections around TÉRREO', () => {
     expect(nums('floor')).toEqual([1, 2, 3]);
     expect(nums('garage')).toEqual([-2, -1]);
     // The environment and QR Code of the fixture are still on TÉRREO.
-    await expect(item(panel, 'TÉRREO').getByTestId('structure-child')).toHaveAttribute(
-      'data-name',
-      'Hall de entrada',
-    );
+    await expect(
+      item(panel, 'TÉRREO').locator('[data-testid="structure-child"][data-name="Hall de entrada"]'),
+    ).toHaveCount(1);
   });
 });
 
@@ -259,7 +269,9 @@ test.describe('environments from their parent level', () => {
           .select('*', { count: 'exact', head: true })
           .eq('condominium_id', condo.id)
       ).count;
-    expect(await qrCount()).toBe(1);
+    // The fixture's QR plus one per level's default environment (BR-98).
+    const base = (await qrCount())!;
+    expect(base).toBeGreaterThan(1);
 
     // Without QR (the default): only the environment.
     await item(panel, '2º ANDAR').getByTestId('structure-add-child').click();
@@ -270,11 +282,13 @@ test.describe('environments from their parent level', () => {
     await dialog.locator('#environment-location').fill('Ao lado do elevador');
     await dialog.getByRole('button', { name: 'Criar ambiente' }).click();
     await expect(dialog).toHaveCount(0);
-    const hall = item(panel, '2º ANDAR').getByTestId('structure-child');
+    const hall = item(panel, '2º ANDAR').locator(
+      '[data-testid="structure-child"][data-default="false"]',
+    );
     await expect(hall).toHaveAttribute('data-name', 'Hall');
     await expect(hall).toContainText('Ao lado do elevador');
     await expect(hall).toContainText('0 QR Code(s)');
-    expect(await qrCount()).toBe(1);
+    expect(await qrCount()).toBe(base);
 
     // With QR: environment and permanent QR Code together.
     await item(panel, 'GARAGEM -1').getByTestId('structure-add-child').click();
@@ -285,10 +299,12 @@ test.describe('environments from their parent level', () => {
     await expect(panel.getByTestId('structure-notice')).toHaveText(
       'Ambiente Portão criado com o QR Code.',
     );
-    const portao = item(panel, 'GARAGEM -1').getByTestId('structure-child');
+    const portao = item(panel, 'GARAGEM -1').locator(
+      '[data-testid="structure-child"][data-default="false"]',
+    );
     await expect(portao).toHaveAttribute('data-name', 'Portão');
     await expect(portao).toContainText('1 QR Code(s)');
-    expect(await qrCount()).toBe(2);
+    expect(await qrCount()).toBe(base + 1);
     const { data: codes } = await svc()
       .from('qr_codes')
       .select('public_token, condominium_id, environment_id, environments(name)')
@@ -305,8 +321,10 @@ test.describe('environments from their parent level', () => {
     await dialog.getByRole('button', { name: 'Criar ambiente' }).click();
     await expect(dialog).toContainText('Já existe um ambiente ativo com este nome neste nível.');
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
-    expect(await qrCount()).toBe(2);
-    await expect(item(panel, 'GARAGEM -1').getByTestId('structure-child')).toHaveCount(1);
+    expect(await qrCount()).toBe(base + 1);
+    await expect(
+      item(panel, 'GARAGEM -1').locator('[data-testid="structure-child"][data-default="false"]'),
+    ).toHaveCount(1);
 
     // The QR Code link from the notice opens the new code.
     await item(panel, 'PISCINA').getByTestId('structure-add-child').click();
@@ -344,23 +362,20 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     await page.goto(`/admin/condominiums/${condo.id}`);
     await page.getByRole('tab', { name: 'QR Codes' }).click();
 
-    // Batch: environments by level; the one with an active QR Code is marked and locked.
+    // Batch: environments by level; those with an active QR Code (the fixture's and the 7
+    // levels' default environments, BR-98) are marked and locked.
     await page.getByTestId('qr-batch-open').click();
     const dialog = page.getByTestId('qr-batch-dialog');
     const items = dialog.getByTestId('qr-batch-item');
-    await expect(items).toHaveCount(5);
+    await expect(items).toHaveCount(12);
+    await expect(dialog.locator('[data-place="2º ANDAR → Andar 2"] input')).toBeDisabled();
     await expect(
       dialog.locator('[data-testid="qr-batch-item"][data-place="TÉRREO → Hall de entrada"]'),
     ).toContainText('já tem QR Code ativo');
     await expect(
       dialog.locator('[data-place="TÉRREO → Hall de entrada"] input[type="checkbox"]'),
     ).toBeDisabled();
-    await expect(dialog.locator('fieldset legend')).toHaveText([
-      '2º ANDAR',
-      '1º ANDAR',
-      'TÉRREO',
-      'GARAGEM -1',
-    ]);
+    await expect(dialog.locator('fieldset legend')).toHaveText(LEVELS);
     await dialog.getByTestId('qr-batch-select-all').click();
     await expect(dialog.getByTestId('qr-batch-count')).toHaveText('4 selecionado(s)');
     await dialog.getByTestId('qr-batch-clear').click();
@@ -402,21 +417,16 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
       .eq('is_active', true);
     const perEnv = new Map<string, number>();
     for (const c of codes!) perEnv.set(c.environment_id, (perEnv.get(c.environment_id) ?? 0) + 1);
-    expect([...perEnv.values()]).toEqual([1, 1, 1, 1]);
+    expect([...perEnv.values()]).toEqual(Array(11).fill(1));
 
     // Grouped list: one group per real parent, in structure order, with counts.
     const groups = page.getByTestId('qr-group');
-    await expect(groups).toHaveCount(4);
-    await expect(groups.getByTestId('qr-group-toggle')).toContainText([
-      '2º ANDAR',
-      '1º ANDAR',
-      'TÉRREO',
-      'GARAGEM -1',
-    ]);
+    await expect(groups).toHaveCount(7);
+    await expect(groups.getByTestId('qr-group-toggle')).toContainText(LEVELS);
     await expect(page.locator('[data-group="1º ANDAR"]').getByTestId('qr-group-count')).toHaveText(
-      '1 QR Code(s)',
+      '2 QR Code(s)',
     );
-    expect(await page.locator('tr[data-token]').count()).toBe(4);
+    expect(await page.locator('tr[data-token]').count()).toBe(11);
     // Collapse / expand.
     const terreo = page.locator('[data-group="TÉRREO"]');
     await terreo.getByTestId('qr-group-toggle').click();
@@ -424,11 +434,11 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     await expect(terreo.locator('tr[data-token]')).toHaveCount(0);
     await expect(terreo.getByTestId('qr-group-toggle')).toHaveAttribute('aria-expanded', 'false');
     await terreo.getByTestId('qr-group-toggle').click();
-    await expect(terreo.locator('tr[data-token]')).toHaveCount(1);
+    await expect(terreo.locator('tr[data-token]')).toHaveCount(2);
     await page.getByTestId('qr-toggle-all').click();
     await expect(page.locator('tr[data-token]')).toHaveCount(0);
     await page.getByTestId('qr-toggle-all').click();
-    await expect(page.locator('tr[data-token]')).toHaveCount(4);
+    await expect(page.locator('tr[data-token]')).toHaveCount(11);
     // Search and status filter still work inside the groups.
     await page.getByRole('searchbox').fill('hall');
     await expect(groups).toHaveCount(3);
@@ -439,7 +449,7 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     await page.getByLabel('Filtrar por situação').selectOption('inactive');
     await expect(page.getByText('Nenhum resultado para os filtros selecionados.')).toBeVisible();
     await page.getByLabel('Filtrar por situação').selectOption('all');
-    await expect(page.locator('tr[data-token]')).toHaveCount(4);
+    await expect(page.locator('tr[data-token]')).toHaveCount(11);
 
     // A new batch only offers the environment still without an active QR Code.
     await page.getByTestId('qr-batch-open').click();

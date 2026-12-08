@@ -106,14 +106,14 @@ test.describe('condominium management', () => {
     // Edit keeps the same internal id.
     await page.getByRole('link', { name }).click();
     const id = page.url().split('/').pop()!;
-    await page.getByRole('button', { name: 'Editar' }).click();
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
     await page.locator('#condominium-address').fill('Av. de Teste, 20');
     await page.getByTestId('condominium-dialog').getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Av. de Teste, 20')).toBeVisible();
     expect(page.url()).toContain(id);
 
     // Deactivate with confirmation, then reactivate.
-    await page.getByRole('button', { name: 'Desativar' }).click();
+    await page.getByRole('button', { name: 'Desativar', exact: true }).first().click();
     await expect(page.getByTestId('confirm-dialog')).toContainText('Desativar condomínio?');
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Desativar' }).click();
     await expect(page.getByText('Condomínio desativado.')).toBeVisible();
@@ -231,11 +231,14 @@ test.describe('environments', () => {
         level(parent!).locator(`[data-testid="structure-child"][data-name="${name}"]`),
       ).toHaveCount(1);
     }
-    await expect(panel.getByTestId('structure-child')).toHaveCount(4);
-    expect(await children('GARAGEM -1')).toEqual(['Garagem G1']);
-    expect(await children('TÉRREO')).toEqual(['Salão de festas', 'Academia']);
-    expect(await children('1º ANDAR')).toEqual(['Salão de festas']);
-    await expect(level('GARAGEM -1').getByTestId('structure-child')).toContainText('Subsolo 1');
+    // Every level also has its default environment (created with the level, BR-98).
+    await expect(panel.getByTestId('structure-child')).toHaveCount(7);
+    expect(await children('GARAGEM -1')).toEqual(['Estacionamento G1', 'Garagem G1']);
+    expect(await children('TÉRREO')).toEqual(['Hall', 'Salão de festas', 'Academia']);
+    expect(await children('1º ANDAR')).toEqual(['Andar 1', 'Salão de festas']);
+    await expect(
+      level('GARAGEM -1').locator('[data-testid="structure-child"][data-name="Garagem G1"]'),
+    ).toContainText('Subsolo 1');
     const { data: stored } = await svc
       .from('environments')
       .select('name, level_id')
@@ -250,17 +253,18 @@ test.describe('environments', () => {
 
     // Manual order among siblings: move "Academia" above "Salão de festas" on TÉRREO.
     await expect(
-      page.getByRole('button', { name: 'Mover TÉRREO → Salão de festas para cima' }),
+      page.getByRole('button', { name: 'Mover TÉRREO → Hall para cima' }),
     ).toBeDisabled();
     await page.getByRole('button', { name: 'Mover TÉRREO → Academia para cima' }).click();
-    await expect.poll(() => children('TÉRREO')).toEqual(['Academia', 'Salão de festas']);
+    await expect.poll(() => children('TÉRREO')).toEqual(['Hall', 'Academia', 'Salão de festas']);
     const { data: ordered } = await svc
       .from('environments')
       .select('name')
       .eq('condominium_id', condo.id)
       .order('sort_order');
-    // Display order, top to bottom: 1º ANDAR, TÉRREO, GARAGEM -1.
-    expect(ordered!.map((e) => e.name)).toEqual([
+    // Display order, top to bottom: 1º ANDAR, TÉRREO, GARAGEM -1 (defaults left out here).
+    const defaults = ['Hall', 'Andar 1', 'Estacionamento G1'];
+    expect(ordered!.map((e) => e.name).filter((n) => !defaults.includes(n))).toEqual([
       'Salão de festas',
       'Academia',
       'Salão de festas',
@@ -292,7 +296,7 @@ test.describe('environments', () => {
     await loginAndWait(page, 'generalCoordinator');
     const gc = (await storedSession(page)).access_token;
     const gcEnvs = await restAs(gc, `environments?condominium_id=eq.${condo.id}&select=name`);
-    expect((await gcEnvs.json()).length).toBe(4);
+    expect((await gcEnvs.json()).length).toBe(7);
   });
 });
 
@@ -619,7 +623,7 @@ test.describe('fixed form and QR Codes', () => {
       .getByTestId('new-environment-dialog')
       .getByRole('button', { name: 'Criar ambiente' })
       .click();
-    await expect(page.getByTestId('structure-child')).toHaveCount(1);
+    await expect(page.getByTestId('structure-child')).toHaveCount(2); // + the default "Hall"
     await page.getByRole('tab', { name: 'QR Codes' }).click();
     await page.getByRole('button', { name: 'Gerar QR Code' }).click();
     await page.locator('#qr-environment').selectOption({ label: 'TÉRREO → Hall de entrada' });
@@ -682,6 +686,7 @@ test.describe('fixed form and QR Codes', () => {
       .from('environments')
       .select('id')
       .eq('condominium_id', condo.id)
+      .eq('name', 'Hall de entrada')
       .single();
     await svc.from('environments').update({ name: 'Hall social' }).eq('id', env!.id);
     await page.reload();

@@ -302,7 +302,7 @@ test.describe('building structure editor', () => {
     await dialog.getByRole('button', { name: 'Cadastrar condomínio' }).click();
     await expect(page.getByText(`Condomínio ${name} cadastrado.`)).toBeVisible();
 
-    // Persisted exactly, numbered from the position; no child environment was created.
+    // Persisted exactly, numbered from the position; each level got its default environment.
     const svc = serviceClient();
     const { data: condo } = await svc
       .from('condominiums')
@@ -324,18 +324,28 @@ test.describe('building structure editor', () => {
       { kind: 'garage', name: null, number: -2, sort_order: null },
       { kind: 'leisure', name: 'PISCINA', number: null, sort_order: 1 },
     ]);
-    const { count: envs } = await svc
+    const { data: envs } = await svc
       .from('environments')
-      .select('*', { count: 'exact', head: true })
+      .select('name, is_default')
       .eq('condominium_id', condo!.id);
-    expect(envs).toBe(0);
+    expect(envs!.sort((a, b) => (a.name < b.name ? -1 : 1))).toEqual(
+      [
+        'Andar 1',
+        'Andar 2',
+        'Andar 3',
+        'Estacionamento G1',
+        'Estacionamento G2',
+        'Hall',
+        'Área comum',
+      ].map((name) => ({ name, is_default: true })),
+    );
 
     // The structure tab shows the same structure; editing name/address does not touch it.
     await page.getByRole('link', { name }).click();
     await page.getByRole('tab', { name: 'Estrutura' }).click();
     await expect(cards(page.getByTestId('structure-panel'))).toHaveCount(7);
     expect(await cardLabels(page.getByTestId('structure-panel'))).toEqual(labelsNow);
-    await page.getByRole('button', { name: 'Editar' }).click();
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
     await page.locator('#condominium-name').fill(`${name} B`);
     await page.getByTestId('condominium-dialog').getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByTestId('condominium-dialog')).toHaveCount(0);

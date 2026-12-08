@@ -3,11 +3,7 @@
  * runs inside the Tauri window; the website never executes this module.
  */
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
-import {
-  isPermissionGranted,
-  requestPermission,
-  sendNotification,
-} from '@tauri-apps/plugin-notification';
+import { getCurrentWindow, UserAttentionType } from '@tauri-apps/api/window';
 import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
@@ -36,14 +32,24 @@ export async function startDesktop(): Promise<void> {
   }
 }
 
-/** A native Windows notification. Asks for permission once; silent if refused. */
-export async function notifyNative(title: string, body: string): Promise<void> {
+/**
+ * Visual-only attention (no sound, no pop-up): flashes the taskbar button until the window is
+ * brought to the foreground (Windows FlashWindowEx through Tauri). `false` stops it.
+ */
+export async function attention(on: boolean): Promise<void> {
   try {
-    let granted = await isPermissionGranted();
-    if (!granted) granted = (await requestPermission()) === 'granted';
-    if (granted) sendNotification({ title, body });
+    await getCurrentWindow().requestUserAttention(on ? UserAttentionType.Critical : null);
   } catch {
-    /* notifications unavailable */
+    /* not available: nothing to show */
+  }
+}
+
+/** Whether the app window is the one the user is looking at. */
+export async function windowFocused(): Promise<boolean> {
+  try {
+    return await getCurrentWindow().isFocused();
+  } catch {
+    return document.hasFocus();
   }
 }
 

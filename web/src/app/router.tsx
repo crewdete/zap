@@ -13,6 +13,7 @@ import { StaffCreatePage } from '../admin/StaffCreatePage';
 import { StaffDetailPage } from '../admin/StaffDetailPage';
 import { QrCodesPage } from '../admin/QrCodesPage';
 import { QrCodeDetailPage } from '../admin/QrCodeDetailPage';
+import { SettingsPage } from '../settings/SettingsPage';
 import { OccurrenceCondominiumsPage } from '../occurrences/OccurrenceCondominiumsPage';
 import { OccurrenceListPage } from '../occurrences/OccurrenceListPage';
 import { OccurrenceDetailPage } from '../occurrences/OccurrenceDetailPage';
@@ -70,6 +71,7 @@ const ADMIN_PAGES = [
   { path: 'qr-codes', element: <QrCodesPage /> },
   { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
   { path: 'dashboard', element: dashboard },
+  { path: 'settings', element: <SettingsPage /> },
 ];
 
 /** Occurrence pages (Phase 05), the same in both areas; the database scopes the data. */
@@ -154,12 +156,14 @@ export const router = createBrowserRouter([
           },
           // Supervision dashboard (Phase 06): the page and the database admit only coordinators
           // with TODOS here; restricted coordinators and encarregados see a refusal.
-          ...[...OCCURRENCE_PAGES, { path: 'dashboard', element: dashboard }].map(
-            ({ path, element }) => ({
-              path,
-              element: <RequireArea area="operations">{element}</RequireArea>,
-            }),
-          ),
+          ...[
+            ...OCCURRENCE_PAGES,
+            { path: 'dashboard', element: dashboard },
+            { path: 'settings', element: <SettingsPage /> },
+          ].map(({ path, element }) => ({
+            path,
+            element: <RequireArea area="operations">{element}</RequireArea>,
+          })),
           { path: '*', element: <NotFoundInShell /> },
         ],
       },

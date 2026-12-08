@@ -6,6 +6,9 @@
 -- Everything runs in one transaction that is rolled back.
 -- =============================================================================
 begin;
+-- Default environments per new level (20261214100000) are covered by 11_default_environments;
+-- this file keeps testing the structure rules on levels without automatic children.
+alter table public.condominium_levels disable trigger condominium_levels_default_environment;
 select plan(76);  -- Phase 08: structure rules updated to the definitive model
 
 -- ---------------------------------------------------------------- fixtures --

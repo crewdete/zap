@@ -1,28 +1,67 @@
 name: Desktop release (Windows)
 
-# Builds the PRODUCTION Windows installer (Tauri 2, NSIS, per-user) and publishes it as a
-# GitHub Release when a tag v<version> is pushed (docs/RELEASES.md, docs/DESKTOP.md).
+# Publishes the Windows app as a GitHub Release v<web/package.json version>, with automatic
+# updates (Tauri updater, docs/DESKTOP.md § Updates). Runs when the version changes on main.
 #
-# - Backend: the production Supabase project, public values only (URL + publishable key,
-#   the same ones the website ships). No secret is used or embedded.
-# - Not code-signed (no certificate): Windows SmartScreen shows a warning on first run.
-# - No automatic updater: the base tauri.conf.json has none; new versions are installed
-#   manually from the Releases page.
-# - Before publishing, the installer is tested on a clean runner (install, launch, single
-#   instance, deep link, upgrade to a local 1.0.1 build, uninstall). The 1.0.1 build is a
-#   test artifact only and is never published.
+# Assets of every release:
+#   ZapProConnect_<v>_x64-setup.exe  versioned installer (also the update package)
+#   ZapProConnect-Setup.exe          same file, fixed name: the website's direct download link
+#                                    https://github.com/crewdete/zap/releases/latest/download/ZapProConnect-Setup.exe
+#   ZapProConnect_<v>_x64-setup.exe.sig  updater signature (minisign, release key)
+#   latest.json                      update manifest read by installed apps from
+#                                    .../releases/latest/download/latest.json
+#   SHA256SUMS.txt
+#
+# Signing (update packages only; the installer itself is not Authenticode-signed):
+#  * With the repository secret TAURI_SIGNING_PRIVATE_KEY the installer is signed here and the
+#    release is published in one run.
+#  * Without it: phase A builds, tests and creates a DRAFT release; the release key holder signs
+#    the draft installer offline and commits desktop/release/<v>/ (the .sig and latest.json);
+#    phase B (this workflow again) verifies the signature against the public key built into the
+#    app and the draft file's SHA-256, attaches them and publishes. The key is never in the repo.
+# The backend is the production Supabase project (public URL + publishable key only).
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['web/package.json', 'desktop/release/**', '.github/workflows/desktop-release.yml']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.s.outputs.version }}
+      phase: ${{ steps.s.outputs.phase }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: s
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          v=$(node -p 'require("./web/package.json").version')
+          state=$(gh release view "v$v" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo none)
+          if [ "$state" = published ]; then phase=done
+          elif [ "$state" = draft ] && [ -f "desktop/release/$v/latest.json" ]; then phase=finalize
+          elif [ "$state" = draft ]; then phase=await-signature
+          else phase=build; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"; echo "phase=$phase" >> "$GITHUB_OUTPUT"
+          echo "::notice::v$v: release state '$state', signing key in CI: $HAS_KEY -> phase '$phase'"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.phase == 'build'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
+      VERSION: ${{ needs.plan.outputs.version }}
       VITE_SUPABASE_URL: https://wuoctfmpcxwanspeyxcb.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_sotPcQSihzRrlNUd40a10g_jI_8tXXs
       VITE_APP_ENV: production
@@ -35,12 +74,6 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             desktop/package-lock.json
-      - name: Tag matches the app version
-        shell: bash
-        run: |
-          v=$(node -p 'require("./web/package.json").version')
-          test "${GITHUB_REF_NAME}" = "v$v" || { echo "::error::tag ${GITHUB_REF_NAME} != v$v"; exit 1; }
-          echo "VERSION=$v" >> "$GITHUB_ENV"
       - name: Rust toolchain
         run: rustup default stable && rustc --version
       - uses: Swatinem/rust-cache@v2
@@ -58,6 +91,13 @@ jobs:
             echo "::error::non-production value in the bundle"; exit 1
           fi
           node scripts/check-bundle-secrets.mjs dist-desktop
+      - name: Updater configuration in the app
+        shell: bash
+        run: |
+          node -e '
+            const c = require("./desktop/src-tauri/tauri.conf.json").plugins.updater;
+            if (!c || !c.pubkey || !c.endpoints?.[0]?.startsWith("https://github.com/crewdete/zap/releases/latest/download/latest.json")) process.exit(1);
+            console.log("updater endpoint:", c.endpoints[0]);'
       - name: Production backend reachable
         shell: bash
         run: |
@@ -65,28 +105,40 @@ jobs:
       - name: Tauri CLI
         working-directory: desktop
         run: npm ci
-      - name: Build installer (release)
+      - name: Build installer
         working-directory: desktop
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          npx tauri build
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            npx tauri build
+          fi
           mkdir -p "$RUNNER_TEMP/out"
-          cp "src-tauri/target/release/bundle/nsis/Zap Pro Connect_${VERSION}_x64-setup.exe" "$RUNNER_TEMP/out/"
-          cd "$RUNNER_TEMP/out" && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -la
-      - name: Upgrade-test build (never published)
-        working-directory: desktop
+          src="src-tauri/target/release/bundle/nsis/Zap Pro Connect_${VERSION}_x64-setup.exe"
+          cp "$src" "$RUNNER_TEMP/out/ZapProConnect_${VERSION}_x64-setup.exe"
+          cp "$src" "$RUNNER_TEMP/out/ZapProConnect-Setup.exe"
+          if [ -f "$src.sig" ]; then cp "$src.sig" "$RUNNER_TEMP/out/ZapProConnect_${VERSION}_x64-setup.exe.sig"; fi
+          cd "$RUNNER_TEMP/out" && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Previous release installer (upgrade test)
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo '{"version":"1.0.1"}' > upgrade-test.json
-          npx tauri build --config upgrade-test.json
-          mkdir -p "$RUNNER_TEMP/test"
-          cp src-tauri/target/release/bundle/nsis/*_1.0.1_x64-setup.exe "$RUNNER_TEMP/test/"
-      - name: Install, launch, single instance, deep link, upgrade, uninstall
+          prev=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')
+          mkdir -p "$RUNNER_TEMP/prev"
+          gh release download "$prev" --pattern '*_x64-setup.exe' --dir "$RUNNER_TEMP/prev"
+          ls "$RUNNER_TEMP/prev"
+          echo "PREV_VERSION=${prev#v}" >> "$GITHUB_ENV"
+      - name: Install previous release, launch, single instance, deep link, upgrade to this build, uninstall
         shell: pwsh
         run: |
-          $v1 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_x64-setup.exe").FullName
-          $v2 = (Get-ChildItem "$env:RUNNER_TEMP\test\*_1.0.1_x64-setup.exe").FullName
-          ./desktop/scripts/windows-smoke.ps1 -V1 $v1 -V2 $v2 -OutDir "$env:RUNNER_TEMP\shots"
+          $v1 = (Get-ChildItem "$env:RUNNER_TEMP\prev\*_x64-setup.exe" | Select-Object -First 1).FullName
+          $v2 = "$env:RUNNER_TEMP\out\ZapProConnect_$($env:VERSION)_x64-setup.exe"
+          ./desktop/scripts/windows-smoke.ps1 -V1 $v1 -V2 $v2 -V1Version $env:PREV_VERSION -V2Version $env:VERSION -OutDir "$env:RUNNER_TEMP\shots"
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -94,22 +146,61 @@ jobs:
           name: release-smoke-screenshots
           path: ${{ runner.temp }}/shots/*.png
           retention-days: 30
-      - name: Publish GitHub Release
+      - name: Create the release (published when signed here, otherwise a draft)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          out="$RUNNER_TEMP/out"
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           ZAP PRO | CONNECT for Windows ${VERSION} (commit ${GITHUB_SHA::12}).
 
-          **Download:** \`Zap Pro Connect_${VERSION}_x64-setup.exe\` below. Windows 10/11 x64; WebView2 is installed automatically if missing. Installs for the current user (no administrator rights needed).
+          **Download:** \`ZapProConnect-Setup.exe\` below (Windows 10/11 x64; per-user install, no administrator rights). Same server, accounts and permissions as https://zappro-beige.vercel.app.
 
-          - Uses the same server, accounts and permissions as https://zappro-beige.vercel.app.
-          - **Not code-signed.** Windows SmartScreen may show "Windows protected your PC": click **More info** → **Run anyway**. Check the file against \`SHA256SUMS.txt\` if in doubt.
-          - No automatic updates: install new versions manually from this page.
+          - **Automatic updates:** from this version on, the app shows "Nova atualização disponível" at the bottom of the window when a newer version is published, and installs it after "Atualizar agora". Updates are verified with the app's built-in signing key.
+          - **If you installed 1.0.0:** that version cannot update itself. Download and run this installer once; it upgrades in place and keeps your session and preferences.
+          - **Not Authenticode-signed:** Windows SmartScreen may show "Windows protected your PC" on first install: click **More info** → **Run anyway**. Check the file against \`SHA256SUMS.txt\` if in doubt.
           EOF
           sed -i 's/^          //' "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" \
-            "$RUNNER_TEMP/out/Zap Pro Connect_${VERSION}_x64-setup.exe" \
-            "$RUNNER_TEMP/out/SHA256SUMS.txt" \
-            --title "ZAP PRO | CONNECT ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+          assets=("$out/ZapProConnect_${VERSION}_x64-setup.exe" "$out/ZapProConnect-Setup.exe" "$out/SHA256SUMS.txt")
+          if [ -f "$out/ZapProConnect_${VERSION}_x64-setup.exe.sig" ]; then
+            url="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/ZapProConnect_${VERSION}_x64-setup.exe"
+            node desktop/scripts/make-latest-json.mjs "$VERSION" "$url" "$out/ZapProConnect_${VERSION}_x64-setup.exe.sig" "ZAP PRO | CONNECT ${VERSION}" > "$out/latest.json"
+            assets+=("$out/ZapProConnect_${VERSION}_x64-setup.exe.sig" "$out/latest.json")
+            gh release create "v$VERSION" "${assets[@]}" --target "$GITHUB_SHA" --title "ZAP PRO | CONNECT ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          else
+            gh release create "v$VERSION" "${assets[@]}" --target "$GITHUB_SHA" --title "ZAP PRO | CONNECT ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --draft
+            echo "::notice::Draft release v$VERSION created: sign the installer and commit desktop/release/$VERSION/ to publish it."
+          fi
+
+  finalize:
+    needs: plan
+    if: needs.plan.outputs.phase == 'finalize'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the committed signature against the draft installer and the app's public key
+        run: |
+          d="desktop/release/$VERSION"; f="ZapProConnect_${VERSION}_x64-setup.exe"
+          mkdir -p "$RUNNER_TEMP/draft"
+          gh release download "v$VERSION" --pattern "$f" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/draft"
+          (cd "$RUNNER_TEMP/draft" && grep " ${f}\$" SHA256SUMS.txt | sha256sum -c -)
+          pub=$(node -p 'require("./desktop/src-tauri/tauri.conf.json").plugins.updater.pubkey')
+          node desktop/scripts/verify-update-signature.mjs "$RUNNER_TEMP/draft/$f" "$d/$f.sig" "$pub"
+          node -e '
+            const [m, v, sig, file] = process.argv.slice(1);
+            const j = require(require("path").resolve(m)); const p = j.platforms["windows-x86_64"];
+            const want = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/v${v}/${file}`;
+            if (j.version !== v || p.url !== want || p.signature !== require("fs").readFileSync(sig, "utf8").trim()) {
+              console.error("latest.json does not match", j); process.exit(1);
+            }
+            console.log("latest.json OK:", p.url);' "$d/latest.json" "$VERSION" "$d/$f.sig" "$f"
+      - name: Attach the signature and manifest, publish
+        run: |
+          d="desktop/release/$VERSION"
+          gh release upload "v$VERSION" "$d/ZapProConnect_${VERSION}_x64-setup.exe.sig" "$d/latest.json" --clobber
+          gh release edit "v$VERSION" --draft=false --latest
+          gh release view "v$VERSION" --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'

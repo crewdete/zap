@@ -25,6 +25,8 @@ export interface ChildEnvironment {
   location?: string | null;
   is_active: boolean;
   qrCount?: number;
+  /** The level's automatic default environment (BR-98). */
+  isDefault?: boolean;
 }
 
 /** Actions on child environments (Structure tab only; the creation wizard has none). */
@@ -307,6 +309,7 @@ export function StructureEditor({
               data-testid="structure-child"
               data-name={c.name}
               data-inactive={!c.is_active}
+              data-default={!!c.isDefault}
             >
               <span className="structure__child-mark" aria-hidden="true">
                 └

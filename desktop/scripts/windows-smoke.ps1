@@ -14,6 +14,8 @@ param(
   [Parameter(Mandatory)] [string] $V1,
   [Parameter(Mandatory)] [string] $V2,
   [Parameter(Mandatory)] [string] $OutDir,
+  [string] $V1Version = '1.0.0',
+  [string] $V2Version = '1.0.1',
   [string] $Identifier = 'com.zappro.connect',
   [string] $Product = 'Zap Pro Connect'
 )
@@ -71,7 +73,7 @@ $marker = Join-Path $data 'zpc-upgrade-marker.txt'
 Install $V1
 $entry = UninstallEntry
 Check ($null -ne $entry) 'uninstall entry registered (per user)'
-Check ($entry.DisplayVersion -eq '1.0.0') "installed version 1.0.0 (got $($entry.DisplayVersion))"
+Check ($entry.DisplayVersion -eq $V1Version) "installed version $V1Version (got $($entry.DisplayVersion))"
 Check (Test-Path 'HKCU:\Software\Classes\zappro') 'zappro:// scheme registered'
 $cmd = (Get-ItemProperty 'HKCU:\Software\Classes\zappro\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
 Check ($cmd -like '*%1*') "zappro:// opens the app ($cmd)"
@@ -102,7 +104,7 @@ StopApp $exe.Name
 # 5. upgrade to v2 over v1
 Install $V2
 $entry = UninstallEntry
-Check ($entry.DisplayVersion -eq '1.0.1') "upgraded to 1.0.1 (got $($entry.DisplayVersion))"
+Check ($entry.DisplayVersion -eq $V2Version) "upgraded to $V2Version (got $($entry.DisplayVersion))"
 Check (Test-Path $marker) 'app data marker kept by the upgrade'
 Check (Test-Path (Join-Path $data 'EBWebView')) 'WebView profile (sessions, preferences) kept by the upgrade'
 Write-Host "      profile files before upgrade: $profileFiles"

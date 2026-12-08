@@ -28,6 +28,24 @@ const ptBR = {
       failed: 'Não foi possível atualizar. Tente novamente.',
     },
     download: 'Baixar o aplicativo para Windows',
+    sidebarDownload: 'Baixar aplicativo Windows',
+    updateAvailable: 'Nova atualização disponível',
+    updateNow: 'Atualizar agora',
+    updateLater: 'Depois',
+    updateInstalling: 'Atualizando…',
+  },
+  settings: {
+    title: 'Configurações',
+    subtitle: 'Preferências deste dispositivo.',
+    general: 'Geral',
+    darkMode: 'Modo escuro',
+    darkModeHint: 'Usa cores escuras em toda a interface.',
+    autostart: 'Abrir ao iniciar o Windows',
+    autostartHint: 'O aplicativo abre automaticamente quando você entra no Windows.',
+    windowsApp: 'Aplicativo Windows',
+    notifications: 'Permitir notificações',
+    notificationsHint:
+      'Destaca o ícone na barra de tarefas quando chega uma nova notificação. Sem som.',
   },
   theme: {
     label: 'Tema',
@@ -101,7 +119,6 @@ const ptBR = {
     qrCodes: 'QR Codes',
     occurrences: 'Ocorrências',
     dashboard: 'Painel de supervisão',
-    audit: 'Auditoria',
     settings: 'Configurações',
   },
   topbar: {

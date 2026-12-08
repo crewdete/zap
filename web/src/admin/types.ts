@@ -19,6 +19,8 @@ export interface EnvironmentRow {
   sort_order: number;
   is_active: boolean;
   archived_at: string | null;
+  /** The level's automatic default environment (BR-98). */
+  is_default?: boolean;
 }
 
 export interface StaffRow {

@@ -1,0 +1,48 @@
+name: Production backup
+
+# Daily backup of the production database AND Storage files (docs/BACKUP.md), kept outside
+# Supabase as an encrypted workflow artifact (AES-256, 90 days). Needs two repository secrets:
+#   BACKUP_TOKEN       the backup-export token (its SHA-256 is set in private.backup_settings)
+#   BACKUP_PASSPHRASE  encrypts the archive; without it the archive cannot be read
+# Without them the job only reports that it is not configured. The repository is public, so
+# only the encrypted file is ever uploaded.
+on:
+  schedule:
+    - cron: '17 6 * * *'   # daily, 03:17 in São Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_URL: https://wuoctfmpcxwanspeyxcb.supabase.co/functions/v1/backup-export
+      BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configured?
+        id: cfg
+        run: |
+          if [ -z "$BACKUP_TOKEN" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::Backup not configured: add the BACKUP_TOKEN and BACKUP_PASSPHRASE repository secrets (docs/BACKUP.md)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Export database and Storage, verify, encrypt
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          scripts/backup-run.sh "$RUNNER_TEMP/backup"
+          ls -la "$RUNNER_TEMP/backup"
+      - name: Keep the encrypted archive (90 days)
+        if: steps.cfg.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zpc-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/backup/*.tar.gz.gpg
+          retention-days: 90
+          if-no-files-found: error

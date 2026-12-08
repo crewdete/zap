@@ -28,8 +28,7 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
           { label: 'nav.condominiums', icon: 'building', to: '/admin/condominiums' },
           { label: 'nav.team', icon: 'users', to: '/admin/team' },
           { label: 'nav.qrCodes', icon: 'qr', to: '/admin/qr-codes' },
-          { label: 'nav.audit', icon: 'shield' },
-          { label: 'nav.settings', icon: 'settings' },
+          { label: 'nav.settings', icon: 'settings', to: '/admin/settings' },
         ],
       },
       {
@@ -50,6 +49,7 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
         ...(canViewDashboard(profile)
           ? [{ label: 'nav.dashboard', icon: 'chart', to: '/app/dashboard' } as const]
           : []),
+        { label: 'nav.settings', icon: 'settings', to: '/app/settings' },
       ],
     },
   ];

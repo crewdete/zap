@@ -36,7 +36,7 @@ interface StructureData {
 }
 
 const ENV_COLUMNS =
-  'id, condominium_id, name, location, sort_order, is_active, archived_at, level_id';
+  'id, condominium_id, name, location, sort_order, is_active, archived_at, level_id, is_default';
 
 async function loadStructure(condominiumId: string): Promise<StructureData> {
   const sb = getSupabase();
@@ -65,13 +65,17 @@ async function loadStructure(condominiumId: string): Promise<StructureData> {
   const envCounts = new Map<string, number>();
   const children = new Map<string, ChildEnvironment[]>();
   for (const env of environments) {
-    if (env.is_active) envCounts.set(env.level_id, (envCounts.get(env.level_id) ?? 0) + 1);
+    // The level's automatic default environment (BR-98) does not block removing the level:
+    // it is archived together with it (BR-100). Only other active environments do.
+    if (env.is_active && !env.is_default)
+      envCounts.set(env.level_id, (envCounts.get(env.level_id) ?? 0) + 1);
     const list = children.get(env.level_id) ?? [];
     list.push({
       id: env.id,
       name: env.name,
       location: env.location,
       is_active: env.is_active,
+      isDefault: !!env.is_default,
       qrCount: qrCounts.get(env.id) ?? 0,
     });
     children.set(env.level_id, list);

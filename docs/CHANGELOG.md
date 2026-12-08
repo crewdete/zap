@@ -3,7 +3,37 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
-## [Unreleased] — Condominium editor reorganisation
+## [1.1.0] — Default environments, Settings, Windows updates, backup
+
+### Added
+- **Default environment + QR Code for every new level** (migration `20261214100000`): TÉRREO →
+  "Hall", floor → "Andar N", garage → "Estacionamento GN", leisure area → "Área comum", each with
+  exactly one active QR Code, created in the same transaction as the level. Generated names of
+  floors and garages follow the level's number after a reorder; a name edited by the ADM is kept.
+  Removing a level archives its default environment (QR Code deactivated, history kept). Levels
+  that already existed get no retroactive environment; no existing name changes.
+- **Settings page** (all roles): dark mode; in the Windows app also "Abrir ao iniciar o Windows"
+  and "Permitir notificações" (taskbar highlight, no sound).
+- **Website sidebar: "Baixar aplicativo Windows"**, a direct installer download (not shown in the app).
+- **Windows automatic updates**: signed update packages (Tauri updater, minisign key), manifest at
+  `releases/latest/download/latest.json`, discreet bar "Nova atualização disponível · Atualizar agora".
+  Version 1.0.0 had no updater: users of 1.0.0 install 1.1.0 once by hand.
+- **Backup**: `backup-export` Edge Function (token-protected, read-only), `scripts/backup-run.sh`,
+  `scripts/backup-restore.mjs`, daily encrypted backup workflow (docs/BACKUP.md).
+
+### Changed
+- Windows app notifications are visual only: the taskbar button flashes instead of a Windows toast.
+- "Iniciar com o Windows" moved from the account menu to Settings.
+
+### Removed
+- The "Auditoria" sidebar placeholder (it had no page). Occurrence history and the database
+  audit log are unchanged.
+
+### Migration notes
+- `20261214100000_default_environments.sql`: additive (2 columns with defaults, 1 private table,
+  functions, triggers, replaced `write_condominium_structure`); no row updated or deleted; instant.
+
+## [1.0.0] — Condominium editor reorganisation
 
 ### Fixed (correction)
 - **Structure shown upside down.** The editor listed GARAGENS above TÉRREO and floors below it

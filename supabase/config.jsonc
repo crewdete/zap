@@ -523,6 +523,10 @@
     // enforces its own lockout and returns a normal Supabase Auth session.
     "auth-login": {
       "verify_jwt": false
+    },
+    // Backup export (docs/BACKUP.md): no user session; it requires its own BACKUP_TOKEN.
+    "backup-export": {
+      "verify_jwt": false
     }
   },
 

@@ -78,7 +78,12 @@ async function buildTower(condominiumId: string) {
 const item = (scope: Page | Locator, label: string) =>
   scope.locator(`[data-testid="structure-item"][data-label="${label}"]`);
 
+// Children the ADM created (each level's automatic default environment, BR-98, left out).
 const childNames = (scope: Locator) =>
+  scope
+    .locator('[data-testid="structure-child"][data-default="false"]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-name')));
+const allChildNames = (scope: Locator) =>
   scope
     .getByTestId('structure-child')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-name')));
@@ -132,16 +137,19 @@ test.describe('structure and hierarchy', () => {
   }) => {
     const { condo } = await condominiumWithQr('P8 Torre');
     await buildTower(condo.id);
-    // The fixture's QR environment is the only child so far (on TÉRREO): nothing automatic.
-    const envCount = async () =>
+    // Each level has its automatic default environment (BR-98); besides those, the fixture's
+    // QR environment is the only child so far (on TÉRREO).
+    const envCount = async (isDefault = false) =>
       (
         await svc()
           .from('environments')
           .select('*', { count: 'exact', head: true })
           .eq('condominium_id', condo.id)
           .eq('is_active', true)
+          .eq('is_default', isDefault)
       ).count;
     expect(await envCount()).toBe(1);
+    expect(await envCount(true)).toBe(8);
 
     await loginAndWait(page, 'admin');
     await page.goto(`/admin/condominiums/${condo.id}`);
@@ -162,7 +170,7 @@ test.describe('structure and hierarchy', () => {
     // Every saved level offers an optional child; none has one yet except TÉRREO.
     await expect(panel.getByTestId('structure-add-child')).toHaveCount(8);
     await expect.poll(() => childNames(item(panel, 'TÉRREO'))).toEqual(['Hall de entrada']);
-    await expect(item(panel, '3º ANDAR').getByTestId('structure-child')).toHaveCount(0);
+    await expect(item(panel, '3º ANDAR').locator('[data-default="false"]')).toHaveCount(0);
 
     // Same name under two parents is allowed.
     let dialog = await addChild(page, panel, '1º ANDAR', 'Hall');
@@ -180,7 +188,7 @@ test.describe('structure and hierarchy', () => {
     await addChild(page, panel, 'ÁREA DE LAZER — COBERTURA', 'Piscina');
     await addChild(page, panel, 'GARAGEM -2', 'Circulação');
     expect(await envCount()).toBe(5);
-    await expect(item(panel, '3º ANDAR').getByTestId('structure-child')).toHaveCount(0);
+    await expect(item(panel, '3º ANDAR').locator('[data-default="false"]')).toHaveCount(0);
 
     // Environments live in the Structure tab: there is no separate "Ambientes" tab.
     await expect(page.getByRole('tab', { name: 'Ambientes' })).toHaveCount(0);
@@ -256,6 +264,11 @@ test.describe('structure and hierarchy', () => {
         'ÁREA DE LAZER — COBERTURA',
       ]);
     await expect.poll(() => childNames(item(panel, '1º ANDAR'))).toEqual(['Depósito']);
+    // The moved floor's default environment follows its new number (BR-99).
+    await expect
+      .poll(() => allChildNames(item(panel, '1º ANDAR')))
+      .toEqual(['Depósito', 'Andar 1']);
+    await expect.poll(() => allChildNames(item(panel, '3º ANDAR'))).toEqual(['Andar 3']);
     await expect.poll(() => childNames(item(panel, 'GARAGEM -1'))).toEqual(['Vagas visitantes']);
     await expect
       .poll(() => childNames(item(panel, 'ÁREA DE LAZER — EXTERNA')))
@@ -453,7 +466,7 @@ test.describe('occurrence location (one visible location; original kept in the d
     await admin.getByRole('tab', { name: 'Estrutura' }).click();
     const panel = admin.getByTestId('structure-panel');
     await expect.poll(() => childNames(item(panel, '1º ANDAR'))).toEqual(['Hall social']);
-    await expect(item(panel, '2º ANDAR').getByTestId('structure-child')).toHaveCount(0);
+    await expect(item(panel, '2º ANDAR').locator('[data-default="false"]')).toHaveCount(0);
     await noHorizontalScroll(admin);
   });
 });

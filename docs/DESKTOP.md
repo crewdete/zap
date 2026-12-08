@@ -116,3 +116,37 @@ Until a signed installer is hosted, leave the variable empty. Then the entry doe
   - native notifications on a real Windows desktop session (CI runners have no interactive notification centre);
   - an over-the-air update from a hosted `latest.json` (no host or release key yet);
   - SmartScreen behaviour of an unsigned installer.
+
+## Automatic updates (since 1.1.0)
+
+- **Mechanism:** the official Tauri updater.
+  - The app embeds the updater **public** key (`tauri.conf.json` → `plugins.updater.pubkey`).
+  - It reads `https://github.com/crewdete/zap/releases/latest/download/latest.json`.
+  - It installs only a package whose minisign signature matches that key. The NSIS installer runs in `passive` mode, then the app relaunches.
+- **In the app:**
+  - About 5 s after start, and every 6 h, the app checks for a newer version.
+  - When one exists, a thin bar at the bottom of the window says "Nova atualização disponível", with "Depois" and "Atualizar agora".
+  - "Depois" hides it for 24 h, or until a newer version appears. Nothing is forced.
+  - The account menu keeps "Verificar atualizações".
+- **Releases** (`.github/workflows/desktop-release.yml`): bump `web/package.json` → `version` on `main`. The workflow then:
+  1. builds the production installer;
+  2. tests install → upgrade from the previous published release → uninstall on a clean runner;
+  3. publishes `ZapProConnect_<v>_x64-setup.exe`, `ZapProConnect-Setup.exe` (the website's fixed download link), `.sig`, `latest.json` and `SHA256SUMS.txt`.
+- **Signing key:**
+  - With the repository secret `TAURI_SIGNING_PRIVATE_KEY`, signing happens in CI.
+  - Without it, CI creates a **draft** release. The key holder then:
+    1. signs the draft installer offline: `npx tauri signer sign -f <key> <exe>`;
+    2. writes `latest.json` with `desktop/scripts/make-latest-json.mjs`;
+    3. commits both to `desktop/release/<v>/`.
+
+    CI then verifies the signature against the app's public key and the draft file's SHA-256, attaches both files and publishes.
+  - **Losing the private key means installed apps can no longer be updated automatically**, because a new key needs a manual reinstall. Keep it in a password manager as well as in the GitHub secret.
+- **1.0.0 → 1.1.0:** 1.0.0 was built without the updater, so it cannot update itself. Users of 1.0.0 run the 1.1.0 installer once; it upgrades in place and keeps sessions and preferences. From 1.1.0 on, updates are automatic.
+
+## Notifications in the Windows app (since 1.1.0)
+
+- **Visual only.** When a new notification arrives while the window is not in front, the taskbar button flashes (Windows `FlashWindowEx` through Tauri `requestUserAttention`). There is no sound and no toast.
+- **When it stops:** Windows stops the flashing when the window is focused. The app also clears it when nothing is left unread.
+- **Repeats:** each notification flashes once.
+- **Setting:** Settings → "Permitir notificações", on by default, per Windows user.
+- **Limitation:** the app has no tray icon, and Windows has no reliable API to blink a notification-area icon. The taskbar flash is the closest native behaviour.

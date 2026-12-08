@@ -5,19 +5,17 @@ import { Icon } from '../components/Icon';
 type Bridge = typeof import('./bridge');
 type UpdateState = 'idle' | 'checking' | 'none' | 'installing' | 'failed';
 
-/** Account-menu items shown only in the desktop app: start with Windows, check for updates. */
+/** Account-menu item shown only in the desktop app: check for updates now (Settings holds the rest). */
 export function DesktopMenuItems() {
   const { t } = useI18n();
   const [bridge, setBridge] = useState<Bridge | null>(null);
-  const [autostart, setAutostart] = useState<boolean | null>(null);
   const [update, setUpdate] = useState<UpdateState>('idle');
 
   useEffect(() => {
     let active = true;
-    void import('./bridge').then(async (b) => {
+    void import('./bridge').then((b) => {
       if (!active) return;
       setBridge(b);
-      setAutostart(await b.autostart.isEnabled());
     });
     return () => {
       active = false;
@@ -27,29 +25,6 @@ export function DesktopMenuItems() {
   if (!bridge) return null;
   return (
     <div role="group" aria-label={t('desktop.label')}>
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={autostart === true}
-        className="menu__item"
-        data-testid="desktop-autostart"
-        disabled={autostart === null}
-        onClick={() => {
-          const next = !autostart;
-          void bridge.autostart.set(next).then(
-            () => setAutostart(next),
-            () => setAutostart(autostart),
-          );
-        }}
-      >
-        <Icon name="monitor" />
-        {t('desktop.autostart')}
-        {autostart && (
-          <span className="menu__check">
-            <Icon name="check" />
-          </span>
-        )}
-      </button>
       <button
         type="button"
         role="menuitem"

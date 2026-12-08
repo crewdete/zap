@@ -9,6 +9,12 @@ import { AccountMenu } from './AccountMenu';
 import { navigationFor } from './navigation';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { PushPrompt } from '../notifications/PushPrompt';
+import { SidebarDesktopDownload } from '../desktop/DesktopDownload';
+import { isDesktopApp } from '../lib/publicUrl';
+
+const LazyUpdateBar = isDesktopApp()
+  ? lazy(() => import('../desktop/UpdateBar').then((m) => ({ default: m.UpdateBar })))
+  : null;
 
 // Demo builds only: environment marker linking back to the role selection page. In a normal
 // build __DEMO_BUILD__ is `false` and the component is not part of the bundle.
@@ -101,12 +107,20 @@ export function AppShell() {
             </ul>
           </div>
         ))}
+        <div className="nav-section nav-section--download">
+          <SidebarDesktopDownload />
+        </div>
       </nav>
 
       <main className="content" id="content">
         <PushPrompt />
         <Outlet />
       </main>
+      {LazyUpdateBar && (
+        <Suspense fallback={null}>
+          <LazyUpdateBar />
+        </Suspense>
+      )}
     </div>
   );
 }

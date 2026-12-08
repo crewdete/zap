@@ -78,36 +78,37 @@ jobs:
               plugins: { updater: { pubkey: pub, endpoints: [endpoint],
                 windows: { installMode: "passive" } } } };
             require("fs").writeFileSync("ci-updater.json", JSON.stringify(cfg));
-            require("fs").writeFileSync("ci-v2.json", JSON.stringify({ ...cfg, version: "1.0.1" }));
+            require("fs").writeFileSync("ci-v2.json", JSON.stringify({ ...cfg, version: "99.0.0" }));
           ' "$PUB" "$ENDPOINT"
-      - name: Build installer v1.0.0
+      - name: Build installer (current version)
         working-directory: desktop
         shell: bash
         run: |
+          V=$(node -p 'require("../web/package.json").version'); echo "V1=$V" >> "$GITHUB_ENV"
           npx tauri build --config ci-updater.json
           mkdir -p "$RUNNER_TEMP/out"
-          cp src-tauri/target/release/bundle/nsis/*_1.0.0_x64-setup.exe "$RUNNER_TEMP/out/"
-          cp src-tauri/target/release/bundle/nsis/*_1.0.0_x64-setup.exe.sig "$RUNNER_TEMP/out/"
+          cp src-tauri/target/release/bundle/nsis/*_${V}_x64-setup.exe "$RUNNER_TEMP/out/"
+          cp src-tauri/target/release/bundle/nsis/*_${V}_x64-setup.exe.sig "$RUNNER_TEMP/out/"
           ls -la "$RUNNER_TEMP/out"
-      - name: Build installer v1.0.1 (upgrade test)
+      - name: Build installer 99.0.0 (upgrade test)
         working-directory: desktop
         shell: bash
         run: |
           npx tauri build --config ci-v2.json
-          cp src-tauri/target/release/bundle/nsis/*_1.0.1_x64-setup.exe "$RUNNER_TEMP/out/"
-          cp src-tauri/target/release/bundle/nsis/*_1.0.1_x64-setup.exe.sig "$RUNNER_TEMP/out/"
+          cp src-tauri/target/release/bundle/nsis/*_99.0.0_x64-setup.exe "$RUNNER_TEMP/out/"
+          cp src-tauri/target/release/bundle/nsis/*_99.0.0_x64-setup.exe.sig "$RUNNER_TEMP/out/"
           ls -la "$RUNNER_TEMP/out"
       - name: Update integrity (signatures verified with the public key built into the app)
         working-directory: desktop
         shell: bash
         run: |
           PUB=$(node -p 'require("./ci-updater.json").plugins.updater.pubkey')
-          for v in 1.0.0 1.0.1; do
+          for v in $V1 99.0.0; do
             f=$(ls "$RUNNER_TEMP"/out/*_${v}_x64-setup.exe)
             node scripts/verify-update-signature.mjs "$f" "$f.sig" "$PUB"
           done
           # A tampered package must be refused.
-          f=$(ls "$RUNNER_TEMP"/out/*_1.0.1_x64-setup.exe)
+          f=$(ls "$RUNNER_TEMP"/out/*_99.0.0_x64-setup.exe)
           cp "$f" "$RUNNER_TEMP/tampered.exe"
           printf 'X' | dd of="$RUNNER_TEMP/tampered.exe" bs=1 seek=4096 conv=notrunc 2>/dev/null
           if node scripts/verify-update-signature.mjs "$RUNNER_TEMP/tampered.exe" "$f.sig" "$PUB"; then
@@ -117,16 +118,16 @@ jobs:
       - name: Install, launch, single instance, deep link, upgrade, uninstall
         shell: pwsh
         run: |
-          $v1 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_1.0.0_x64-setup.exe").FullName
-          $v2 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_1.0.1_x64-setup.exe").FullName
-          ./desktop/scripts/windows-smoke.ps1 -V1 $v1 -V2 $v2 -OutDir "$env:RUNNER_TEMP\shots"
+          $v1 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_$($env:V1)_x64-setup.exe").FullName
+          $v2 = (Get-ChildItem "$env:RUNNER_TEMP\out\*_99.0.0_x64-setup.exe").FullName
+          ./desktop/scripts/windows-smoke.ps1 -V1 $v1 -V2 $v2 -V1Version $env:V1 -V2Version '99.0.0' -OutDir "$env:RUNNER_TEMP\shots"
       - name: Upload installer (test build) and screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer-and-screenshots
           path: |
-            ${{ runner.temp }}/out/*_1.0.0_x64-setup.exe
-            ${{ runner.temp }}/out/*_1.0.0_x64-setup.exe.sig
+            ${{ runner.temp }}/out/*_${{ env.V1 }}_x64-setup.exe
+            ${{ runner.temp }}/out/*_${{ env.V1 }}_x64-setup.exe.sig
             ${{ runner.temp }}/shots/*.png
           retention-days: 14

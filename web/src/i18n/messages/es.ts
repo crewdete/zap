@@ -25,6 +25,24 @@ const es = {
       failed: 'No se pudo actualizar. Inténtelo de nuevo.',
     },
     download: 'Descargar la aplicación para Windows',
+    sidebarDownload: 'Descargar app para Windows',
+    updateAvailable: 'Nueva actualización disponible',
+    updateNow: 'Actualizar ahora',
+    updateLater: 'Después',
+    updateInstalling: 'Actualizando…',
+  },
+  settings: {
+    title: 'Configuración',
+    subtitle: 'Preferencias de este dispositivo.',
+    general: 'General',
+    darkMode: 'Modo oscuro',
+    darkModeHint: 'Usa colores oscuros en toda la interfaz.',
+    autostart: 'Abrir al iniciar Windows',
+    autostartHint: 'La aplicación se abre automáticamente al iniciar sesión en Windows.',
+    windowsApp: 'Aplicación para Windows',
+    notifications: 'Permitir notificaciones',
+    notificationsHint:
+      'Destaca el icono en la barra de tareas cuando llega una nueva notificación. Sin sonido.',
   },
   theme: {
     label: 'Tema',
@@ -101,7 +119,6 @@ const es = {
     qrCodes: 'Códigos QR',
     occurrences: 'Incidencias',
     dashboard: 'Panel de supervisión',
-    audit: 'Auditoría',
     settings: 'Configuración',
   },
   topbar: {
