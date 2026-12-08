@@ -364,7 +364,8 @@ test.describe('notifications', () => {
     await adm.goto(`/occurrences/${occurrenceId}`);
     await expect(adm).toHaveURL(`/admin/occurrences/${occurrenceId}`);
     const buttons = adm.getByTestId('occ-actions').getByRole('button');
-    await expect(buttons).toHaveText(['Adicionar observação']);
+    // ADM: no step-by-step status controls; observation and forced completion only (BR-103).
+    await expect(buttons).toHaveText(['Adicionar observação', 'Forçar conclusão']);
     await confirmAction(adm, 'observe', 'ADM: acompanhando (duplicada?).');
     await expect(adm.getByTestId('occ-history')).toContainText('ADM: acompanhando (duplicada?).');
     await adm.context().close();

@@ -149,6 +149,38 @@ const es = {
     condominiumsError: 'No se pudieron cargar los condominios.',
   },
   admin: {
+    delete: {
+      action: 'Eliminar',
+      continue: 'Continuar',
+      confirm: 'Eliminar definitivamente',
+      irreversible: 'Esta acción es permanente y no se puede deshacer.',
+      backupNote:
+        'La eliminación borra los datos del sistema en uso. Las copias de seguridad anteriores se conservan sin cambios según la política de retención y no se borran con esta acción.',
+      typeName: 'Para confirmar, escriba exactamente el nombre: {name}',
+      typeLabel: 'Nombre para confirmar',
+      mismatch: 'El nombre escrito no coincide.',
+      selfError: 'No puede eliminar su propia cuenta.',
+      staffSection: 'Eliminación permanente',
+      staffHelp:
+        'Desactivar es reversible. Eliminar borra la cuenta de forma permanente. Su propia cuenta y el último administrador activo no se pueden eliminar.',
+      staffTitle: '¿Eliminar la cuenta de {name}?',
+      staffIntro: 'La cuenta de {name} se eliminará permanentemente.',
+      staffC1: 'Se eliminan el acceso, la contraseña y todas las sesiones.',
+      staffC2:
+        'Se borran el perfil, las preferencias, los vínculos con condominios y las notificaciones.',
+      staffC3:
+        'En el historial de ocurrencias el nombre se sustituye por "Cuenta eliminada"; los registros de los demás usuarios no cambian.',
+      staffC4: 'Las ocurrencias asumidas por esta persona quedan sin responsable.',
+      staffDone: 'La cuenta de {name} se eliminó permanentemente.',
+      condominiumTitle: '¿Eliminar el condominio {name}?',
+      condominiumIntro:
+        'El condominio {name} y todos sus datos exclusivos se eliminarán permanentemente.',
+      condominiumC1: 'Datos, configuración, niveles y ambientes.',
+      condominiumC2: 'Ocurrencias, manifestaciones, historial, notificaciones y archivos enviados.',
+      condominiumC3: 'Códigos QR (dejan de funcionar) y vínculos del equipo con este condominio.',
+      condominiumC4: 'Las cuentas del equipo y los demás condominios no se ven afectados.',
+      condominiumDone: 'El condominio {name} se eliminó permanentemente.',
+    },
     common: {
       actions: 'Acciones',
       activate: 'Reactivar',
@@ -661,6 +693,14 @@ const es = {
     uploadedBy: '{name} · {date}',
     history: 'Historial',
     cycle: 'Ciclo {n}',
+    acknowledgedBy: 'Enterado registrado por {name}',
+    notAcknowledged: 'Aún sin ENTERADO del encargado',
+    deletedAccount: 'Cuenta eliminada',
+    forcedBanner: 'Conclusión forzada por {name} el {date}.',
+    complimentHint:
+      'Los elogios tienen un flujo simplificado: el encargado y la coordinación solo registran ENTERADO.',
+    forceReason: 'Justificación de la conclusión forzada',
+    forceReasonRequired: 'Indique la justificación de la conclusión forzada.',
     assignedTo: 'Asumida por {name}',
     notAssigned: 'Aún no asumida',
     actions: 'Acciones',
@@ -674,6 +714,7 @@ const es = {
       monitor: 'Iniciar monitoreo',
       validate: 'Validar conclusión',
       reopen: 'Reabrir',
+      force_complete: 'Forzar conclusión',
       observe: 'Agregar observación',
     },
     confirm: {
@@ -686,11 +727,12 @@ const es = {
       validate: '¿Validar la conclusión? Con el CONCLUÍDO del encargado, la ocurrencia se cerrará.',
       reopen:
         '¿Reabrir la ocurrencia? El encargado vuelve a EXECUÇÃO y la coordinación a MONITORAMENTO.',
+      force_complete:
+        '¿Forzar la conclusión? La ocurrencia se cerrará de inmediato, sin importar su estado actual, y saldrá de los indicadores abiertos. El historial registrará su nombre, la fecha y la justificación.',
+      acknowledgeCompliment: '¿Registrar ENTERADO de este elogio?',
       observe: 'Registre una observación o intervención en el historial.',
     },
     waitingAck: 'Esperando el CIENTE de la coordinación para iniciar la ejecución.',
-    adminReadOnly:
-      'Los administradores acompañan las ocurrencias y pueden registrar observaciones. Los estados los cambian el encargado y la coordinación.',
     assignedOther: 'Asumida por {name}. Solo quien la asumió puede continuarla.',
     note: 'Observación',
     reason: 'Motivo de la reapertura',
@@ -712,6 +754,7 @@ const es = {
       observation: 'Observación',
       reopened: 'Reabrió la ocurrencia',
       closed: '¡OCURRENCIA CERRADA!',
+      forceCompleted: 'Forzó la conclusión de la ocurrencia',
       status: '{flow}: {from} → {to}',
     },
     attachmentsCount: '{count} adjunto(s)',

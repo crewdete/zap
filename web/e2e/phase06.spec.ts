@@ -362,7 +362,9 @@ test.describe('occurrence detail hierarchy', () => {
     await loginAs(page, world.supA);
     await page.goto(`/app/occurrences/${world.occ.plainA}`);
     await expect(page.getByTestId('occ-observation')).toHaveClass(/occ-observation--empty/);
-    await expect(page.getByTestId('occ-action-assume')).toBeVisible();
+    // plainA is a compliment: only CIENTE, never ASSUMIR (BR-102).
+    await expect(page.getByTestId('occ-action-acknowledge')).toBeVisible();
+    await expect(page.getByTestId('occ-action-assume')).toHaveCount(0);
   });
 });
 

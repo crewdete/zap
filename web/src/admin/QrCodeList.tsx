@@ -30,7 +30,8 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
   const [batch, setBatch] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StatusFilter>('active');
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // Folders start collapsed each time the section opens; the administrator expands them.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const groups = useMemo(() => {
     if (state.status !== 'ready') return [];
@@ -47,8 +48,9 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
   }, [state, query, status, t]);
 
   const canCreate = !condominium || condominium.is_active;
+  const allOpen = groups.length > 0 && groups.every((g) => expanded.has(g.key));
   const toggleGroup = (key: string) =>
-    setCollapsed((prev) => {
+    setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -126,18 +128,10 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
-                onClick={() =>
-                  setCollapsed(
-                    collapsed.size === groups.length
-                      ? new Set()
-                      : new Set(groups.map((g) => g.key)),
-                  )
-                }
+                onClick={() => setExpanded(allOpen ? new Set() : new Set(groups.map((g) => g.key)))}
                 data-testid="qr-toggle-all"
               >
-                {t(
-                  collapsed.size === groups.length ? 'admin.qr.expandAll' : 'admin.qr.collapseAll',
-                )}
+                {t(allOpen ? 'admin.qr.collapseAll' : 'admin.qr.expandAll')}
               </button>
             )}
           </div>
@@ -146,7 +140,7 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
           ) : (
             <div className="qr-groups" data-testid="qr-table">
               {groups.map((g) => {
-                const open = !collapsed.has(g.key);
+                const open = expanded.has(g.key);
                 const title = groupTitle(g);
                 return (
                   <section

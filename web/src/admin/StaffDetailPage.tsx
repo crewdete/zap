@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { validateUsername, normalizeUsername } from '../auth/errors';
 import { useI18n } from '../i18n/I18nProvider';
@@ -18,6 +18,7 @@ import {
   type AccessValue,
 } from './StaffAccessFields';
 import { CredentialsCard } from './CredentialsCard';
+import { PermanentDeleteDialog } from './PermanentDeleteDialog';
 import { STAFF_COLUMNS, byName, staffState, type StaffAuthStatus, type StaffRow } from './types';
 
 interface DetailData {
@@ -66,6 +67,8 @@ export function StaffDetailPage() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<MessageKey | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
 
   const back = { to: '/admin/team', label: t('admin.team.title') };
   if (state.status === 'loading') return <LoadingBlock />;
@@ -191,6 +194,18 @@ export function StaffDetailPage() {
   };
   const dt = dialogText();
 
+  const remove = async (typed: string) => {
+    setBusy(true);
+    setDialogError(null);
+    const r = await callAdminUsers({ action: 'delete_account', user_id: staff.id, confirm: typed });
+    setBusy(false);
+    if (!r.ok) {
+      setDialogError(r.error);
+      return;
+    }
+    void navigate('/admin/team', { state: { deleted: staff.full_name } });
+  };
+
   return (
     <div className="page page--narrow">
       <PageHeader
@@ -281,6 +296,27 @@ export function StaffDetailPage() {
           </div>
         </section>
 
+        <section className="card stack card--danger" aria-labelledby="delete-title">
+          <h2 id="delete-title" className="section-title">
+            {t('admin.delete.staffSection')}
+          </h2>
+          <p className="text-sm muted">{t('admin.delete.staffHelp')}</p>
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn--danger-outline"
+              disabled={isSelf}
+              data-testid="delete-account"
+              onClick={() => {
+                setDialogError(null);
+                setDeleting(true);
+              }}
+            >
+              {t('admin.delete.action')}
+            </button>
+          </div>
+        </section>
+
         <section className="card stack" aria-labelledby="sessions-title">
           <h2 id="sessions-title" className="section-title">
             {t('admin.staff.sectionSessions')}
@@ -323,6 +359,24 @@ export function StaffDetailPage() {
         </section>
       </div>
 
+      {deleting && (
+        <PermanentDeleteDialog
+          title={t('admin.delete.staffTitle', { name: staff.full_name })}
+          intro={t('admin.delete.staffIntro', { name: staff.full_name })}
+          consequences={[
+            t('admin.delete.staffC1'),
+            t('admin.delete.staffC2'),
+            t('admin.delete.staffC3'),
+            t('admin.delete.staffC4'),
+          ]}
+          name={staff.full_name}
+          altNames={[staff.username]}
+          busy={busy}
+          error={dialogError ? t(dialogError) : null}
+          onConfirm={(typed) => void remove(typed)}
+          onClose={() => setDeleting(false)}
+        />
+      )}
       {pending && (
         <ConfirmDialog
           title={t(dt.title, { name: staff.full_name })}

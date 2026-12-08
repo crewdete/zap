@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/translate';
 import { getSupabase } from '../lib/supabase';
@@ -62,6 +62,7 @@ export function CondominiumsPage() {
   const [status, setStatus] = useState<StatusFilter>('active');
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const deleted = (useLocation().state as { deleted?: string } | null)?.deleted;
 
   const rows = useMemo(() => {
     if (state.status !== 'ready') return [];
@@ -85,6 +86,9 @@ export function CondominiumsPage() {
         }
       />
       {notice && <Alert kind="success">{notice}</Alert>}
+      {deleted && !notice && (
+        <Alert kind="success">{t('admin.delete.condominiumDone', { name: deleted })}</Alert>
+      )}
 
       {state.status === 'loading' && <LoadingBlock />}
       {state.status === 'error' && <LoadError onRetry={reload} />}

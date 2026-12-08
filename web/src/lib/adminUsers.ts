@@ -23,7 +23,9 @@ export type AdminUsersRequest =
       locale?: 'pt-BR' | 'en' | 'es';
     }
   | { action: 'reset_password'; user_id: string }
-  | { action: 'set_status'; user_id: string; status: StaffStatus; reason?: string | null };
+  | { action: 'set_status'; user_id: string; status: StaffStatus; reason?: string | null }
+  | { action: 'delete_account'; user_id: string; confirm: string }
+  | { action: 'delete_condominium'; condominium_id: string; confirm: string };
 
 const CODE_MESSAGES: Record<string, MessageKey> = {
   forbidden: 'admin.errors.forbidden',
@@ -34,6 +36,8 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   self: 'admin.errors.selfPassword',
   assignments_required: 'admin.errors.assignmentsRequired',
   last_admin: 'admin.errors.lastAdmin',
+  self_delete: 'admin.delete.selfError',
+  confirmation_mismatch: 'admin.delete.mismatch',
   not_found: 'admin.errors.notFound',
   invalid: 'admin.errors.invalid',
 };

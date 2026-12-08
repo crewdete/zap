@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { Alert } from '../components/Alert';
 import { isDemoMode } from '../demo/config';
 import { useI18n } from '../i18n/I18nProvider';
 import type { AppRole } from '../auth/types';
@@ -55,6 +56,7 @@ export function TeamPage() {
     );
   }, [state, query, role, status]);
 
+  const deleted = (useLocation().state as { deleted?: string } | null)?.deleted;
   return (
     <div className="page">
       <PageHeader
@@ -73,6 +75,7 @@ export function TeamPage() {
           )
         }
       />
+      {deleted && <Alert kind="success">{t('admin.delete.staffDone', { name: deleted })}</Alert>}
       {state.status === 'loading' && <LoadingBlock />}
       {state.status === 'error' && <LoadError onRetry={reload} />}
       {state.status === 'ready' && state.data.staff.length === 0 && (

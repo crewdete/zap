@@ -3,6 +3,34 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [1.2.0] — Permanent deletion, name sync, forced completion, compliments
+
+### Added
+- **Permanent deletion ("Excluir")** of team accounts and of condominiums, separate from the
+  recoverable deactivation: ADM only, two-step dialog (consequences, then the exact name typed),
+  checked again by the database. Own account and the last active ADM cannot be deleted. Dependent
+  rows go in one transaction; Storage files are removed through the Storage API (queue with retry).
+  History is kept and anonymised ("Conta excluída"). Previous backups are not touched (BR-104/105).
+- **"Forçar conclusão"** for the ADM and coordinators, with confirmation and mandatory justification
+  recorded in the history (BR-103).
+
+### Changed
+- **One name everywhere**: a rename updates every stored copy (history, evidence) by the stable user
+  id; stale copies were corrected (BR-101).
+- **Compliments**: only NOTIFICADO → CIENTE on both sides, enforced by the database (BR-102).
+- ADM occurrence screen: no regular status controls, only observation and "Forçar conclusão".
+- Environment edit form: only "Nome do ambiente" and "Localização"; the parent level is never changed (BR-106).
+- QR Code folders start collapsed each time the section opens.
+- Settings: cards with real padding (an undefined spacing token had made it 0), larger centred switches;
+  settings gear icon redrawn symmetric around its centre.
+
+### Migration notes
+- `20261215100000_supervisor_acknowledged.sql`: adds enum value `acknowledged` (own migration, as
+  enum values cannot be used in the transaction that adds them).
+- `20261215100100_identity_workflows_deletion.sql`: replaces two check constraints (category-aware
+  closure), adds triggers, functions and a private purge queue; the backfill rewrites only stale
+  `actor_name` / `uploaded_by_name` copies. No other row is updated or deleted.
+
 ## [1.1.0] — Default environments, Settings, Windows updates, backup
 
 ### Added

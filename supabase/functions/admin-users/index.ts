@@ -18,7 +18,14 @@
  *    never stored or logged; Supabase Auth keeps only its bcrypt hash.
  *  - No third-party imports.
  *
- * Actions (POST JSON): create_account | reset_password | set_status
+ * Actions (POST JSON): create_account | reset_password | set_status | delete_account |
+ *   delete_condominium | purge_storage
+ *
+ * Permanent deletion (BR-104, BR-105): the database part runs in ONE transaction in
+ * admin_delete_staff / admin_delete_condominium (ADM check, typed confirmation, dependent rows,
+ * Auth user). Files cannot be removed from SQL, so the transaction queues them; this function
+ * then removes them through the Storage API and clears the queue. Anything left (network error)
+ * is retried on every later call of this function. Backup archives are never touched.
  */
 
 import { monitored } from '../_shared/monitor.ts';
@@ -34,6 +41,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+const BUCKETS = ['manifestation-attachments', 'occurrence-evidence'];
 const BAN_FOREVER = '876000h'; // ~100 years; lifted explicitly on reactivation
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,31}$/;
@@ -100,6 +108,8 @@ function dbError(result: { status: number; data: unknown }): HttpError {
   if (pg === '23505') return new HttpError(409, 'duplicate', message);
   if (pg === '23514' && /condominium/i.test(message)) return new HttpError(422, 'assignments_required', message);
   if (pg === '23514' && /last active administrator/i.test(message)) return new HttpError(422, 'last_admin', message);
+  if (pg === '23514' && /confirmation/i.test(message)) return new HttpError(422, 'confirmation_mismatch', message);
+  if (pg === '23514' && /own account/i.test(message)) return new HttpError(422, 'self_delete', message);
   if (pg === '23514') return new HttpError(422, 'invalid', message);
   if (pg === 'P0002') return new HttpError(404, 'not_found', message);
   return new HttpError(400, 'database_error', message);
@@ -294,6 +304,69 @@ async function actionSetStatus(body: Json, token: string) {
   return { user_id: id, status, sign_in_blocked: status !== 'active' && ban.ok, auth_updated: ban.ok };
 }
 
+/** Removes queued Storage files (permanent deletions). Returns how many are still pending. */
+async function purgeStorage(): Promise<{ removed: number; pending: number }> {
+  let removed = 0;
+  for (let round = 0; round < 20; round++) {
+    const claim = await call('/rest/v1/rpc/storage_purge_claim', {
+      method: 'POST',
+      service: true,
+      body: JSON.stringify({ p_limit: 500 }),
+    });
+    const rows = (Array.isArray(claim.data) ? claim.data : []) as { id: number; bucket_id: string; name: string }[];
+    if (!claim.ok || rows.length === 0) break;
+    const done: number[] = [];
+    for (const bucket of new Set(rows.map((r) => r.bucket_id))) {
+      const batch = rows.filter((r) => r.bucket_id === bucket);
+      if (!BUCKETS.includes(bucket)) continue;
+      const res = await call(`/storage/v1/object/${bucket}`, {
+        method: 'DELETE',
+        service: true,
+        body: JSON.stringify({ prefixes: batch.map((r) => r.name) }),
+      });
+      // Deleting a missing object is a success (already gone).
+      if (res.ok) done.push(...batch.map((r) => r.id));
+    }
+    if (done.length === 0) break;
+    await call('/rest/v1/rpc/storage_purge_done', {
+      method: 'POST',
+      service: true,
+      body: JSON.stringify({ p_ids: done }),
+    });
+    removed += done.length;
+  }
+  const left = await call('/rest/v1/rpc/storage_purge_claim', {
+    method: 'POST',
+    service: true,
+    body: JSON.stringify({ p_limit: 1000 }),
+  });
+  return { removed, pending: Array.isArray(left.data) ? left.data.length : 0 };
+}
+
+async function actionDeleteAccount(body: Json, token: string) {
+  const id = uuid(body, 'user_id');
+  const confirm = str(body, 'confirm', 200)!;
+  const res = await call('/rest/v1/rpc/admin_delete_staff', {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ p_user_id: id, p_confirm: confirm }),
+  });
+  if (!res.ok) throw dbError(res);
+  return { user_id: id, deleted: true, storage: await purgeStorage() };
+}
+
+async function actionDeleteCondominium(body: Json, token: string) {
+  const id = uuid(body, 'condominium_id');
+  const confirm = str(body, 'confirm', 200)!;
+  const res = await call('/rest/v1/rpc/admin_delete_condominium', {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ p_condominium_id: id, p_confirm: confirm }),
+  });
+  if (!res.ok) throw dbError(res);
+  return { condominium_id: id, deleted: true, summary: res.data, storage: await purgeStorage() };
+}
+
 Deno.serve(monitored('admin-users', withCors(CORS, async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return reply(405, { error: { code: 'method_not_allowed' } });
@@ -311,6 +384,12 @@ Deno.serve(monitored('admin-users', withCors(CORS, async (req) => {
         return reply(200, await actionResetPassword(body, token, userId));
       case 'set_status':
         return reply(200, await actionSetStatus(body, token));
+      case 'delete_account':
+        return reply(200, await actionDeleteAccount(body, token));
+      case 'delete_condominium':
+        return reply(200, await actionDeleteCondominium(body, token));
+      case 'purge_storage':
+        return reply(200, { storage: await purgeStorage() });
       default:
         throw new HttpError(400, 'unknown_action', 'Unknown action.');
     }

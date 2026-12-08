@@ -144,6 +144,37 @@ const en = {
     condominiumsError: 'The condominiums could not be loaded.',
   },
   admin: {
+    delete: {
+      action: 'Delete',
+      continue: 'Continue',
+      confirm: 'Delete permanently',
+      irreversible: 'This action is permanent and cannot be undone.',
+      backupNote:
+        'Deletion removes the data from the live system. Previous backups are kept unchanged under the retention policy and are not erased by this action.',
+      typeName: 'To confirm, type the name exactly: {name}',
+      typeLabel: 'Name to confirm',
+      mismatch: 'The name you typed does not match.',
+      selfError: 'You cannot delete your own account.',
+      staffSection: 'Permanent deletion',
+      staffHelp:
+        'Deactivation can be undone. Deletion removes the account permanently. Your own account and the last active administrator cannot be deleted.',
+      staffTitle: "Delete {name}'s account?",
+      staffIntro: "{name}'s account will be permanently deleted.",
+      staffC1: 'Access, password and all sessions are removed.',
+      staffC2: 'Profile, preferences, condominium assignments and notifications are erased.',
+      staffC3:
+        'In occurrence history the name is replaced by "Deleted account"; other users\' records do not change.',
+      staffC4: 'Occurrences assumed by this person become unassigned.',
+      staffDone: "{name}'s account was permanently deleted.",
+      condominiumTitle: 'Delete the condominium {name}?',
+      condominiumIntro:
+        'The condominium {name} and all of its exclusive data will be permanently deleted.',
+      condominiumC1: 'Data, settings, levels and environments.',
+      condominiumC2: 'Occurrences, submissions, history, notifications and uploaded files.',
+      condominiumC3: 'QR codes (they stop working) and team assignments to this condominium.',
+      condominiumC4: 'Team accounts and other condominiums are not affected.',
+      condominiumDone: 'The condominium {name} was permanently deleted.',
+    },
     common: {
       actions: 'Actions',
       activate: 'Reactivate',
@@ -653,6 +684,14 @@ const en = {
     uploadedBy: '{name} · {date}',
     history: 'History',
     cycle: 'Cycle {n}',
+    acknowledgedBy: 'Acknowledged by {name}',
+    notAcknowledged: 'Not yet acknowledged by the supervisor',
+    deletedAccount: 'Deleted account',
+    forcedBanner: 'Completion forced by {name} on {date}.',
+    complimentHint:
+      'Compliments have a simplified flow: the supervisor and the coordination only acknowledge them.',
+    forceReason: 'Reason for forcing completion',
+    forceReasonRequired: 'Enter the reason for forcing completion.',
     assignedTo: 'Assumed by {name}',
     notAssigned: 'Not assumed yet',
     actions: 'Actions',
@@ -666,6 +705,7 @@ const en = {
       monitor: 'Start monitoring',
       validate: 'Validate completion',
       reopen: 'Reopen',
+      force_complete: 'Force completion',
       observe: 'Add observation',
     },
     confirm: {
@@ -679,11 +719,12 @@ const en = {
         "Validate the completion? With the field supervisor's CONCLUÍDO, the occurrence will be closed.",
       reopen:
         'Reopen the occurrence? The field supervisor returns to EXECUÇÃO and the coordinator to MONITORAMENTO.',
+      force_complete:
+        'Force completion? The occurrence will be closed immediately, regardless of its current status, and will leave the open indicators. The history will record your name, the date and the reason.',
+      acknowledgeCompliment: 'Acknowledge this compliment?',
       observe: 'Record an observation or intervention in the history.',
     },
     waitingAck: "Waiting for the coordinator's CIENTE to start the execution.",
-    adminReadOnly:
-      'Administrators follow occurrences and may add observations. Statuses are changed by the field supervisor and the coordinator.',
     assignedOther: 'Assumed by {name}. Only the person who assumed it can continue.',
     note: 'Observation',
     reason: 'Reason for reopening',
@@ -705,6 +746,7 @@ const en = {
       observation: 'Observation',
       reopened: 'Reopened the occurrence',
       closed: 'OCCURRENCE CLOSED!',
+      forceCompleted: 'Forced the occurrence to completion',
       status: '{flow}: {from} → {to}',
     },
     attachmentsCount: '{count} attachment(s)',

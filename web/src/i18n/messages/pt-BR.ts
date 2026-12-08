@@ -148,6 +148,37 @@ const ptBR = {
     condominiumsError: 'Não foi possível carregar os condomínios.',
   },
   admin: {
+    delete: {
+      action: 'Excluir',
+      continue: 'Continuar',
+      confirm: 'Excluir definitivamente',
+      irreversible: 'Esta ação é permanente e não pode ser desfeita.',
+      backupNote:
+        'A exclusão remove os dados do sistema em uso. Backups anteriores são mantidos sem alteração, conforme a política de retenção, e não são apagados por esta ação.',
+      typeName: 'Para confirmar, digite exatamente o nome: {name}',
+      typeLabel: 'Nome para confirmação',
+      mismatch: 'O nome digitado não confere.',
+      selfError: 'Você não pode excluir a sua própria conta.',
+      staffSection: 'Exclusão permanente',
+      staffHelp:
+        'Desativar é reversível. Excluir apaga a conta de forma permanente. A sua própria conta e o último administrador ativo não podem ser excluídos.',
+      staffTitle: 'Excluir a conta de {name}?',
+      staffIntro: 'A conta de {name} será excluída permanentemente.',
+      staffC1: 'O acesso, a senha e todas as sessões serão removidos.',
+      staffC2: 'Perfil, preferências, vínculos com condomínios e notificações serão apagados.',
+      staffC3:
+        'No histórico das ocorrências, o nome será substituído por "Conta excluída"; os registros dos demais usuários não mudam.',
+      staffC4: 'Ocorrências assumidas por esta pessoa voltam a ficar sem responsável.',
+      staffDone: 'A conta de {name} foi excluída permanentemente.',
+      condominiumTitle: 'Excluir o condomínio {name}?',
+      condominiumIntro:
+        'O condomínio {name} e todos os seus dados exclusivos serão excluídos permanentemente.',
+      condominiumC1: 'Dados, configurações, níveis e ambientes.',
+      condominiumC2: 'Ocorrências, manifestações, histórico, notificações e arquivos enviados.',
+      condominiumC3: 'QR Codes (deixam de funcionar) e vínculos da equipe com este condomínio.',
+      condominiumC4: 'As contas da equipe e os outros condomínios não são afetados.',
+      condominiumDone: 'O condomínio {name} foi excluído permanentemente.',
+    },
     common: {
       actions: 'Ações',
       activate: 'Reativar',
@@ -658,6 +689,14 @@ const ptBR = {
     uploadedBy: '{name} · {date}',
     history: 'Histórico',
     cycle: 'Ciclo {n}',
+    acknowledgedBy: 'Ciente registrado por {name}',
+    notAcknowledged: 'Ainda sem CIENTE do encarregado',
+    deletedAccount: 'Conta excluída',
+    forcedBanner: 'Conclusão forçada por {name} em {date}.',
+    complimentHint:
+      'Elogios têm fluxo simplificado: o encarregado e a coordenação apenas registram CIENTE.',
+    forceReason: 'Justificativa da conclusão forçada',
+    forceReasonRequired: 'Informe a justificativa da conclusão forçada.',
     assignedTo: 'Assumida por {name}',
     notAssigned: 'Ainda não assumida',
     actions: 'Ações',
@@ -671,6 +710,7 @@ const ptBR = {
       monitor: 'Iniciar monitoramento',
       validate: 'Validar conclusão',
       reopen: 'Reabrir',
+      force_complete: 'Forçar conclusão',
       observe: 'Adicionar observação',
     },
     confirm: {
@@ -683,11 +723,12 @@ const ptBR = {
       validate: 'Validar a conclusão? Com o CONCLUÍDO do encarregado, a ocorrência será encerrada.',
       reopen:
         'Reabrir a ocorrência? O encarregado volta para EXECUÇÃO e a coordenação para MONITORAMENTO.',
+      force_complete:
+        'Forçar a conclusão? A ocorrência será encerrada imediatamente, independentemente do status atual, e sairá dos indicadores em aberto. O registro ficará no histórico com o seu nome, data e justificativa.',
+      acknowledgeCompliment: 'Registrar CIENTE deste elogio?',
       observe: 'Registre uma observação ou intervenção no histórico.',
     },
     waitingAck: 'Aguardando o CIENTE da coordenação para iniciar a execução.',
-    adminReadOnly:
-      'Administradores acompanham as ocorrências e podem registrar observações. Os status são alterados pelo encarregado e pela coordenação.',
     assignedOther: 'Assumida por {name}. Somente quem assumiu pode dar continuidade.',
     note: 'Observação',
     reason: 'Motivo da reabertura',
@@ -709,6 +750,7 @@ const ptBR = {
       observation: 'Observação',
       reopened: 'Reabriu a ocorrência',
       closed: 'OCORRÊNCIA ENCERRADA!',
+      forceCompleted: 'Forçou a conclusão da ocorrência',
       status: '{flow}: {from} → {to}',
     },
     attachmentsCount: '{count} anexo(s)',

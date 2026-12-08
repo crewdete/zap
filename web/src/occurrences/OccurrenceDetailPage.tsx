@@ -17,13 +17,16 @@ import {
   areaBase,
   CLOSED_LABEL,
   COORDINATOR_LABEL,
+  coordinatorSteps,
   EVENT_COLUMNS,
   executionBlocked,
   isClosed,
+  isCompliment,
   MANIFESTATION_COLUMNS,
   OCCURRENCE_COLUMNS,
   statusTone,
   SUPERVISOR_LABEL,
+  supervisorSteps,
   type CoordinatorStatus,
   type ManifestationRow,
   type OccurrenceAction,
@@ -45,14 +48,6 @@ interface Detail {
   limits: MediaLimits | null;
   location: OccurrenceLocation | undefined;
 }
-
-const SUPERVISOR_STEPS: SupervisorStatus[] = ['notified', 'assumed', 'in_execution', 'completed'];
-const COORDINATOR_STEPS: CoordinatorStatus[] = [
-  'notified',
-  'acknowledged',
-  'monitoring',
-  'completion_validated',
-];
 
 function errorKey(error: { code?: string } | null): MessageKey {
   switch (error?.code) {
@@ -147,9 +142,17 @@ export function OccurrenceDetailPage() {
   const m = o.manifestations;
   const closed = isClosed(o);
   const actions = allowedActions(o, profile);
+  const compliment = isCompliment(o);
+  const supSteps = supervisorSteps(o);
+  const coordSteps = coordinatorSteps(o);
   const assignee = [...events]
     .reverse()
-    .find((e) => e.event_type === 'supervisor_status' && e.to_status === 'assumed');
+    .find(
+      (e) =>
+        e.event_type === 'supervisor_status' &&
+        e.to_status === (compliment ? 'acknowledged' : 'assumed'),
+    );
+  const forced = events.find((e) => e.event_type === 'force_completed');
   const mine = o.assigned_to === profile.id;
   const place = placeOf(t, location, m);
 
@@ -178,6 +181,14 @@ export function OccurrenceDetailPage() {
         <div className="closed-banner" role="status" data-testid="occ-closed-banner">
           <Icon name="check" />
           {CLOSED_LABEL}
+          {forced && (
+            <span className="closed-banner__note" data-testid="occ-forced-banner">
+              {t('occurrences.forcedBanner', {
+                name: forced.actor_name ?? t('occurrences.deletedAccount'),
+                date: formatDateTime(forced.created_at),
+              })}
+            </span>
+          )}
         </div>
       )}
       {notice && (
@@ -223,20 +234,22 @@ export function OccurrenceDetailPage() {
             </h2>
             <FlowSteps
               label={t('occurrences.supervisorFlow')}
-              steps={SUPERVISOR_STEPS.map((s) => SUPERVISOR_LABEL[s])}
-              current={SUPERVISOR_STEPS.indexOf(o.supervisor_status)}
+              steps={supSteps.map((s) => SUPERVISOR_LABEL[s])}
+              current={supSteps.indexOf(o.supervisor_status)}
               tone={statusTone(o.supervisor_status)}
               testId="occ-flow-supervisor"
             />
             <p className="text-sm text-secondary occ-assignee" data-testid="occ-assignee">
-              {assignee?.actor_name
-                ? t('occurrences.assignedTo', { name: assignee.actor_name })
-                : t('occurrences.notAssigned')}
+              {assignee
+                ? t(compliment ? 'occurrences.acknowledgedBy' : 'occurrences.assignedTo', {
+                    name: assignee.actor_name ?? t('occurrences.deletedAccount'),
+                  })
+                : t(compliment ? 'occurrences.notAcknowledged' : 'occurrences.notAssigned')}
             </p>
             <FlowSteps
               label={t('occurrences.coordinatorFlow')}
-              steps={COORDINATOR_STEPS.map((s) => COORDINATOR_LABEL[s])}
-              current={COORDINATOR_STEPS.indexOf(o.coordinator_status)}
+              steps={coordSteps.map((s) => COORDINATOR_LABEL[s])}
+              current={coordSteps.indexOf(o.coordinator_status)}
               tone={statusTone(o.coordinator_status)}
               testId="occ-flow-coordinator"
             />
@@ -246,8 +259,10 @@ export function OccurrenceDetailPage() {
             <h2 id="occ-actions-title" className="card__title">
               {t('occurrences.actions')}
             </h2>
-            {profile.role === 'admin' && (
-              <p className="text-sm text-secondary">{t('occurrences.adminReadOnly')}</p>
+            {compliment && (
+              <p className="text-sm text-secondary" data-testid="occ-compliment-hint">
+                {t('occurrences.complimentHint')}
+              </p>
             )}
             {profile.role === 'supervisor' && o.assigned_to && !mine && assignee?.actor_name && (
               <p className="text-sm text-secondary" data-testid="occ-assigned-other">
@@ -271,7 +286,7 @@ export function OccurrenceDetailPage() {
                     className={
                       a === 'observe' || a === 'add_evidence'
                         ? 'btn btn--secondary'
-                        : a === 'reopen'
+                        : a === 'reopen' || a === 'force_complete'
                           ? 'btn btn--danger-outline'
                           : 'btn btn--primary'
                     }
@@ -321,7 +336,7 @@ export function OccurrenceDetailPage() {
                       <MediaList items={items} source="staff" testId={`occ-evidence-${stage}`} />
                       <p className="text-sm text-tertiary">
                         {t('occurrences.uploadedBy', {
-                          name: items[0]!.uploaded_by_name,
+                          name: items[0]!.uploaded_by_name ?? t('occurrences.deletedAccount'),
                           date: formatDateTime(items[items.length - 1]!.created_at),
                         })}
                       </p>
@@ -345,6 +360,7 @@ export function OccurrenceDetailPage() {
       {action && (
         <ActionDialog
           action={action}
+          compliment={compliment}
           occurrenceId={o.id}
           limits={limits}
           onClose={() => setAction(null)}
@@ -420,6 +436,7 @@ function History({ events, staff }: { events: OccurrenceEvent[]; staff: StaffAtt
         else if (e.event_type === 'observation') title = t('occurrences.event.observation');
         else if (e.event_type === 'reopened') title = t('occurrences.event.reopened');
         else if (e.event_type === 'closed') title = t('occurrences.event.closed');
+        else if (e.event_type === 'force_completed') title = t('occurrences.event.forceCompleted');
         else
           title = t('occurrences.event.status', {
             flow: t(
@@ -444,8 +461,8 @@ function History({ events, staff }: { events: OccurrenceEvent[]; staff: StaffAtt
             <div className="timeline__body">
               <p className="timeline__title">{title}</p>
               <p className="timeline__meta">
-                {e.actor_name
-                  ? `${e.actor_name} · ${t(`roles.${e.actor_role ?? 'supervisor'}`)} · `
+                {e.actor_role
+                  ? `${e.actor_name ?? t('occurrences.deletedAccount')} · ${t(`roles.${e.actor_role}`)} · `
                   : ''}
                 <time dateTime={e.created_at}>{formatDateTime(e.created_at)}</time>
               </p>
@@ -471,16 +488,19 @@ const RPC: Record<OccurrenceAction, string> = {
   validate: 'occurrence_validate',
   reopen: 'occurrence_reopen',
   observe: 'occurrence_add_observation',
+  force_complete: 'occurrence_force_complete',
 };
 
 function ActionDialog({
   action,
+  compliment,
   occurrenceId,
   limits,
   onClose,
   onDone,
 }: {
   action: OccurrenceAction;
+  compliment: boolean;
   occurrenceId: string;
   limits: MediaLimits | null;
   onClose: () => void;
@@ -495,8 +515,14 @@ function ActionDialog({
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const withFiles = (action === 'complete' || action === 'add_evidence') && limits !== null;
-  const noteLabel = action === 'reopen' ? t('occurrences.reason') : t('occurrences.note');
-  const noteRequired = action === 'reopen' || action === 'observe';
+  const needsReason = action === 'reopen' || action === 'force_complete';
+  const noteLabel =
+    action === 'reopen'
+      ? t('occurrences.reason')
+      : action === 'force_complete'
+        ? t('occurrences.forceReason')
+        : t('occurrences.note');
+  const noteRequired = needsReason || action === 'observe';
   const onUploads = useCallback((s: { ids: string[]; busy: boolean }) => setUploads(s), []);
 
   const submit = async () => {
@@ -504,11 +530,12 @@ function ActionDialog({
     const text = note.trim();
     if (uploads.busy) return setError('occurrences.waitUploads');
     if (action === 'reopen' && !text) return setError('occurrences.reasonRequired');
+    if (action === 'force_complete' && !text) return setError('occurrences.forceReasonRequired');
     if ((action === 'observe' || action === 'add_evidence') && !text && uploads.ids.length === 0) {
       return setError('occurrences.observationRequired');
     }
     const args: Record<string, unknown> = { p_occurrence_id: occurrenceId };
-    if (action === 'reopen') args.p_reason = text;
+    if (needsReason) args.p_reason = text;
     else if (action !== 'assume') args.p_note = text || null;
     if (action === 'complete' || action === 'add_evidence')
       args.p_uploads = uploads.ids.length ? uploads.ids : null;
@@ -526,7 +553,11 @@ function ActionDialog({
   return (
     <Dialog
       title={t(`occurrences.action.${action}`)}
-      description={t(`occurrences.confirm.${action}`)}
+      description={
+        compliment && action === 'acknowledge'
+          ? t('occurrences.confirm.acknowledgeCompliment')
+          : t(`occurrences.confirm.${action}`)
+      }
       onClose={onClose}
       onSubmit={() => void submit()}
       testId="occ-action-dialog"
@@ -537,7 +568,7 @@ function ActionDialog({
           </button>
           <button
             type="submit"
-            className={action === 'reopen' ? 'btn btn--danger' : 'btn btn--primary'}
+            className={needsReason ? 'btn btn--danger' : 'btn btn--primary'}
             disabled={busy || uploads.busy}
             data-testid="occ-action-confirm"
           >

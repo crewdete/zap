@@ -426,19 +426,28 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     await expect(page.locator('[data-group="1º ANDAR"]').getByTestId('qr-group-count')).toHaveText(
       '2 QR Code(s)',
     );
-    expect(await page.locator('tr[data-token]').count()).toBe(11);
-    // Collapse / expand.
+    // Folders start collapsed every time the section opens.
+    await expect(page.locator('[data-testid="qr-group"][data-open="true"]')).toHaveCount(0);
+    await expect(page.locator('tr[data-token]')).toHaveCount(0);
+    // Expand / collapse one folder.
     const terreo = page.locator('[data-group="TÉRREO"]');
-    await terreo.getByTestId('qr-group-toggle').click();
-    await expect(terreo).toHaveAttribute('data-open', 'false');
-    await expect(terreo.locator('tr[data-token]')).toHaveCount(0);
     await expect(terreo.getByTestId('qr-group-toggle')).toHaveAttribute('aria-expanded', 'false');
     await terreo.getByTestId('qr-group-toggle').click();
+    await expect(terreo).toHaveAttribute('data-open', 'true');
     await expect(terreo.locator('tr[data-token]')).toHaveCount(2);
-    await page.getByTestId('qr-toggle-all').click();
-    await expect(page.locator('tr[data-token]')).toHaveCount(0);
+    await terreo.getByTestId('qr-group-toggle').click();
+    await expect(terreo.locator('tr[data-token]')).toHaveCount(0);
+    // Expand all / collapse all.
     await page.getByTestId('qr-toggle-all').click();
     await expect(page.locator('tr[data-token]')).toHaveCount(11);
+    await page.getByTestId('qr-toggle-all').click();
+    await expect(page.locator('tr[data-token]')).toHaveCount(0);
+    // Leaving and reopening the section collapses everything again.
+    await page.getByTestId('qr-toggle-all').click();
+    await page.getByRole('tab', { name: 'Estrutura' }).click();
+    await page.getByRole('tab', { name: 'QR Codes' }).click();
+    await expect(page.locator('tr[data-token]')).toHaveCount(0);
+    await page.getByTestId('qr-toggle-all').click();
     // Search and status filter still work inside the groups.
     await page.getByRole('searchbox').fill('hall');
     await expect(groups).toHaveCount(3);

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { callAdminUsers } from '../lib/adminUsers';
+import { PermanentDeleteDialog } from './PermanentDeleteDialog';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/translate';
 import { getSupabase } from '../lib/supabase';
@@ -38,6 +40,8 @@ export function CondominiumDetailPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<MessageKey | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
   // Unsaved structure edits survive tab switches and name/address edits (reloads).
   const [draft, setDraft] = useState<{ id: string; structure: Structure } | null>(null);
 
@@ -79,6 +83,22 @@ export function CondominiumDetailPage() {
     reload();
   };
 
+  const remove = async (typed: string) => {
+    setBusy(true);
+    setError(null);
+    const r = await callAdminUsers({
+      action: 'delete_condominium',
+      condominium_id: c.id,
+      confirm: typed,
+    });
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    void navigate('/admin/condominiums', { state: { deleted: c.name } });
+  };
+
   return (
     <div className="page">
       <PageHeader
@@ -108,6 +128,18 @@ export function CondominiumDetailPage() {
               }}
             >
               {t(c.is_active ? 'admin.common.deactivate' : 'admin.common.activate')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger-outline"
+              data-testid="delete-condominium"
+              onClick={() => {
+                setError(null);
+                setDeleting(true);
+              }}
+            >
+              <Icon name="trash" />
+              {t('admin.delete.action')}
             </button>
           </>
         }
@@ -155,6 +187,23 @@ export function CondominiumDetailPage() {
             setNotice('admin.common.saved');
             reload();
           }}
+        />
+      )}
+      {deleting && (
+        <PermanentDeleteDialog
+          title={t('admin.delete.condominiumTitle', { name: c.name })}
+          intro={t('admin.delete.condominiumIntro', { name: c.name })}
+          consequences={[
+            t('admin.delete.condominiumC1'),
+            t('admin.delete.condominiumC2'),
+            t('admin.delete.condominiumC3'),
+            t('admin.delete.condominiumC4'),
+          ]}
+          name={c.name}
+          busy={busy}
+          error={error ? t(error) : null}
+          onConfirm={(typed) => void remove(typed)}
+          onClose={() => setDeleting(false)}
         />
       )}
       {toggling && (

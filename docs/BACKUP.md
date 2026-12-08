@@ -72,3 +72,10 @@ Tested on 2026-12-08:
   - Wrong or missing tokens are refused with 401; POST with 405.
   - Verification: the encrypted archive was decrypted, its checksums passed, and it was restored into an empty local database, never into production. **22/22 tables `fingerprint_ok`**.
   - The local copy was then wiped.
+
+## Permanent deletion and backups
+
+"Excluir" (team account or condominium, BR-104/BR-105) removes data from the **live system only**.
+Backups taken before the deletion are not modified or deleted: they stay where they are kept (e.g. the
+daily workflow artifacts, 90 days) until that retention expires them, and a deletion can be reverted only by restoring such a backup
+into a new project (see *Restore*). The application never edits or prunes backup files.

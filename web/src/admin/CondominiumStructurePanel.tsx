@@ -345,10 +345,7 @@ export function CondominiumStructurePanel({
       )}
       {editing && (
         <EnvironmentDialog
-          condominiumId={condominium.id}
           environment={editing}
-          nextSortOrder={(data.environments.at(-1)?.sort_order ?? 0) + 10}
-          levels={data.levels}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

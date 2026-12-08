@@ -7,12 +7,14 @@ import type { CategoryCode } from './categories';
  * same rules, so a refused call is the exception rather than the norm.
  */
 
-export type SupervisorStatus = 'notified' | 'assumed' | 'in_execution' | 'completed';
+export type SupervisorStatus =
+  'notified' | 'acknowledged' | 'assumed' | 'in_execution' | 'completed';
 export type CoordinatorStatus = 'notified' | 'acknowledged' | 'monitoring' | 'completion_validated';
 
 /** Official labels, displayed exactly in every language (BUSINESS_RULES § 4.2). */
 export const SUPERVISOR_LABEL: Record<SupervisorStatus, string> = {
   notified: 'NOTIFICADO',
+  acknowledged: 'CIENTE', // compliments only (BR-102)
   assumed: 'ASSUMIDO',
   in_execution: 'EXECUÇÃO',
   completed: 'CONCLUÍDO',
@@ -75,7 +77,13 @@ export const MANIFESTATION_COLUMNS =
   'id, environment_name, level_kind, level_number, level_name, observation, submitted_at';
 
 export type EventType =
-  'created' | 'supervisor_status' | 'coordinator_status' | 'observation' | 'closed' | 'reopened';
+  | 'created'
+  | 'supervisor_status'
+  | 'coordinator_status'
+  | 'observation'
+  | 'closed'
+  | 'reopened'
+  | 'force_completed';
 
 export interface OccurrenceEvent {
   id: number;
@@ -102,7 +110,8 @@ export interface StaffAttachment {
   kind: 'photo' | 'video';
   mime_type: string;
   size_bytes: number;
-  uploaded_by_name: string;
+  /** Null when the uploader's account was permanently deleted (BR-104). */
+  uploaded_by_name: string | null;
   created_at: string;
 }
 
@@ -127,14 +136,42 @@ export type OccurrenceAction =
   | 'monitor'
   | 'validate'
   | 'reopen'
-  | 'observe';
+  | 'observe'
+  | 'force_complete';
+
+/** A compliment is acknowledged on both flows and nothing more (BR-102). */
+export function isCompliment(o: Pick<OccurrenceRow, 'category'>): boolean {
+  return o.category === 'compliment';
+}
+
+/** Steps of each flow for this occurrence (compliments: NOTIFICADO → CIENTE only). */
+export function supervisorSteps(o: Pick<OccurrenceRow, 'category'>): SupervisorStatus[] {
+  return isCompliment(o)
+    ? ['notified', 'acknowledged']
+    : ['notified', 'assumed', 'in_execution', 'completed'];
+}
+export function coordinatorSteps(o: Pick<OccurrenceRow, 'category'>): CoordinatorStatus[] {
+  return isCompliment(o)
+    ? ['notified', 'acknowledged']
+    : ['notified', 'acknowledged', 'monitoring', 'completion_validated'];
+}
 
 /** Buttons for this user and state (mirrors the occurrence_* functions; the database decides). */
 export function allowedActions(
-  o: Pick<OccurrenceRow, 'supervisor_status' | 'coordinator_status' | 'assigned_to'>,
+  o: Pick<
+    OccurrenceRow,
+    'supervisor_status' | 'coordinator_status' | 'assigned_to' | 'category' | 'closed_at'
+  >,
   user: { id: string; role: AppRole },
 ): OccurrenceAction[] {
   const out: OccurrenceAction[] = [];
+  if (isCompliment(o)) {
+    // NOTIFICADO → CIENTE on each side; no execution, monitoring or forced completion.
+    if (user.role === 'supervisor' && o.supervisor_status === 'notified') out.push('acknowledge');
+    if (user.role === 'coordinator' && o.coordinator_status === 'notified') out.push('acknowledge');
+    if (user.role !== 'supervisor') out.push('observe');
+    return out;
+  }
   if (user.role === 'supervisor') {
     const mine = o.assigned_to === user.id;
     if (o.supervisor_status === 'notified') out.push('assume');
@@ -149,8 +186,11 @@ export function allowedActions(
     }
     if (o.supervisor_status === 'completed') out.push('reopen');
     out.push('observe');
+    if (o.closed_at === null) out.push('force_complete');
   } else {
-    out.push('observe'); // ADM: read-only on both flows, observations only (owner decision)
+    // ADM: no step-by-step status control; observations and forced completion (BR-103).
+    out.push('observe');
+    if (o.closed_at === null) out.push('force_complete');
   }
   return out;
 }

@@ -1275,3 +1275,17 @@ fieldset.card--fieldset {
   color: var(--color-red-700);
   font-weight: 700;
 }
+
+.bullet-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.bullet-list li + li {
+  margin-top: var(--space-1);
+}
+
+.card--danger {
+  border-color: var(--color-red-700);
+}

@@ -6,7 +6,7 @@ import { dbErrorKey } from '../lib/dbErrors';
 import { Alert } from '../components/Alert';
 import { TextField } from '../components/AdminUi';
 import { Dialog } from '../components/Dialog';
-import { levelDisplayRank, levelLabel, type LevelKind } from '../lib/structure';
+import { levelDisplayRank, type LevelKind } from '../lib/structure';
 import type { EnvironmentRow } from './types';
 
 export interface LevelOption {
@@ -27,72 +27,50 @@ export function toLevelOptions(
 }
 
 /**
- * Edit a child environment. The parent level is mandatory (no parentless environment);
- * changing it is the explicit reassignment operation. (New environments are created with
- * NewEnvironmentDialog, from their parent level in the Structure tab.)
+ * Edit a child environment: name and optional location only (BR-106). The parent level is
+ * never shown or changed here; the update does not send `level_id`. (New environments are
+ * created with NewEnvironmentDialog, from their parent level in the Structure tab.)
  */
 export function EnvironmentDialog({
-  condominiumId,
   environment,
-  defaultLevelId,
-  nextSortOrder,
-  levels,
   onClose,
   onSaved,
 }: {
-  condominiumId: string;
-  environment?: EnvironmentRow;
-  defaultLevelId?: string;
-  nextSortOrder: number;
-  levels: LevelOption[];
+  environment: EnvironmentRow;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t } = useI18n();
-  const [name, setName] = useState(environment?.name ?? '');
-  const [location, setLocation] = useState(environment?.location ?? '');
-  const [levelId, setLevelId] = useState(environment?.level_id ?? defaultLevelId ?? '');
-  const [errors, setErrors] = useState<Partial<Record<'name' | 'location' | 'level', MessageKey>>>(
-    {},
-  );
+  const [name, setName] = useState(environment.name);
+  const [location, setLocation] = useState(environment.location ?? '');
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'location', MessageKey>>>({});
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
-  // The current parent may have been removed from the structure (archived child only).
-  const parentMissing = Boolean(levelId) && !levels.some((l) => l.id === levelId);
 
   const submit = async () => {
     const v: typeof errors = {};
     if (!name.trim()) v.name = 'admin.validation.required';
     else if (name.trim().length > 120) v.name = 'admin.validation.tooLong';
     if (location.trim().length > 200) v.location = 'admin.validation.tooLong';
-    if (!levelId) v.level = 'admin.environments.levelRequired';
     setErrors(v);
     if (Object.keys(v).length) return;
     setBusy(true);
     setError(null);
-    const sb = getSupabase();
-    const values = { name: name.trim(), location: location.trim() || null, level_id: levelId };
-    if (environment) {
-      const { error: e } = await sb.from('environments').update(values).eq('id', environment.id);
-      if (e) return fail(e.code === '23505' ? 'admin.environments.duplicate' : dbErrorKey(e));
-    } else {
-      const { error: e } = await sb
-        .from('environments')
-        .insert({ ...values, condominium_id: condominiumId, sort_order: nextSortOrder });
-      if (e) return fail(e.code === '23505' ? 'admin.environments.duplicate' : dbErrorKey(e));
+    const { error: e } = await getSupabase()
+      .from('environments')
+      .update({ name: name.trim(), location: location.trim() || null })
+      .eq('id', environment.id);
+    setBusy(false);
+    if (e) {
+      setError(e.code === '23505' ? 'admin.environments.duplicate' : dbErrorKey(e));
+      return;
     }
-    setBusy(false);
     onSaved();
-  };
-
-  const fail = (key: MessageKey) => {
-    setBusy(false);
-    setError(key);
   };
 
   return (
     <Dialog
-      title={t(environment ? 'admin.environments.editTitle' : 'admin.environments.createTitle')}
+      title={t('admin.environments.editTitle')}
       onClose={onClose}
       onSubmit={() => void submit()}
       wide
@@ -109,42 +87,6 @@ export function EnvironmentDialog({
       }
     >
       {error && <Alert kind="error">{t(error)}</Alert>}
-      <div className="field">
-        <label className="field__label" htmlFor="environment-level">
-          {t('admin.environments.level')}
-          <span className="field__required" aria-hidden="true">
-            {' '}
-            *
-          </span>
-        </label>
-        <select
-          id="environment-level"
-          className="input"
-          value={parentMissing ? '' : levelId}
-          required
-          aria-invalid={errors.level ? true : undefined}
-          aria-describedby="environment-level-hint"
-          onChange={(e) => setLevelId(e.target.value)}
-        >
-          <option value="" disabled>
-            {t('admin.environments.levelPlaceholder')}
-          </option>
-          {levels.map((l) => (
-            <option key={l.id} value={l.id}>
-              {levelLabel(t, l.kind, l.number, l.name)}
-            </option>
-          ))}
-        </select>
-        {errors.level ? (
-          <span className="field__error" role="alert">
-            {t(errors.level)}
-          </span>
-        ) : (
-          <span className="field__hint" id="environment-level-hint">
-            {t('admin.environments.levelHint')}
-          </span>
-        )}
-      </div>
       <div className="form-grid form-grid--2">
         <TextField
           id="environment-name"

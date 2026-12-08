@@ -7,7 +7,8 @@
 -- NOT NULL + format check + unique index, backfilled from the e-mail's local part);
 -- condominiums.structure_layout (20261213100000, display-only section order, default for
 -- existing rows, permutation check); environments.is_default / auto_name (20261214100000,
--- false for every existing row).
+-- false for every existing row); occurrence_events.actor_name / occurrence_attachments.
+-- uploaded_by_name (20261215100100: copies refreshed to the person's current name).
 \pset tuples_only on
 \pset format unaligned
 select format('%s %s %s', t.name, t.n, t.h) from (
@@ -18,7 +19,9 @@ select format('%s %s %s', t.name, t.n, t.h) from (
                from (select (to_jsonb(r) - %L::text[])::text as j from public.%I r) x',
             case c.relname when 'profiles' then '{username}'
                           when 'condominiums' then '{structure_layout}'
-                          when 'environments' then '{is_default,auto_name}' else '{}' end, c.relname),
+                          when 'environments' then '{is_default,auto_name}'
+                          when 'occurrence_events' then '{actor_name}'
+                          when 'occurrence_attachments' then '{uploaded_by_name}' else '{}' end, c.relname),
             false, true, '')))[1]::text as h
   from pg_class c join pg_namespace s on s.oid = c.relnamespace
   where s.nspname = 'public' and c.relkind = 'r'
