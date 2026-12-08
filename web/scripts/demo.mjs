@@ -315,6 +315,16 @@ const STAGES = {
   ],
 };
 
+/**
+ * Compliments only have NOTIFICADO → CIENTE on both flows (BR-102): closed = both CIENTE,
+ * new = nothing, anything in between = the encarregado's CIENTE only.
+ */
+function complimentSteps(stage) {
+  if (stage === 'new') return [];
+  if (stage === 'closed' || stage === 'reclosed') return ['E:ack', 'K:ack'];
+  return ['E:ack'];
+}
+
 /** Deterministic pseudo-random numbers so every reset produces the same demo. */
 function rng(seed) {
   let s = Math.imul(seed ^ 0x9e3779b9, 2654435761) >>> 0;
@@ -551,7 +561,8 @@ async function seed(status) {
       .single();
     const E = pick(supervisorsFor[item.condo], r);
     const K = pick(coordinatorsFor[item.condo], r);
-    for (const step of STAGES[item.stage]) {
+    const steps = item.category === 'compliment' ? complimentSteps(item.stage) : STAGES[item.stage];
+    for (const step of steps) {
       const [who, action] = step.split(':');
       const token = tokens[who === 'E' ? E : K];
       const id = occ.id;
