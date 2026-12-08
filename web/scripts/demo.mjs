@@ -315,16 +315,6 @@ const STAGES = {
   ],
 };
 
-/**
- * Compliments only have NOTIFICADO → CIENTE on both flows (BR-102): closed = both CIENTE,
- * new = nothing, anything in between = the encarregado's CIENTE only.
- */
-function complimentSteps(stage) {
-  if (stage === 'new') return [];
-  if (stage === 'closed' || stage === 'reclosed') return ['E:ack', 'K:ack'];
-  return ['E:ack'];
-}
-
 /** Deterministic pseudo-random numbers so every reset produces the same demo. */
 function rng(seed) {
   let s = Math.imul(seed ^ 0x9e3779b9, 2654435761) >>> 0;
@@ -526,6 +516,7 @@ async function seed(status) {
   const plan = buildPlan();
   log(`submitting ${plan.length} demo manifestations through the public form…`);
   const spread = [];
+  const compliments = [];
   for (const [index, item] of plan.entries()) {
     const r = rng(1000 + index);
     const condo = condos[item.condo];
@@ -554,6 +545,11 @@ async function seed(status) {
       submission_key: crypto.randomUUID(),
       attachments: uploads,
     });
+    // Compliments have no workflow (BR-107): the manifestation only, shown under Elogios.
+    if (item.category === 'compliment') {
+      compliments.push({ protocol, daysAgo: item.daysAgo, seed: 7 + index * 13 });
+      continue;
+    }
     const { data: occ } = await svc
       .from('occurrences')
       .select('id')
@@ -561,7 +557,7 @@ async function seed(status) {
       .single();
     const E = pick(supervisorsFor[item.condo], r);
     const K = pick(coordinatorsFor[item.condo], r);
-    const steps = item.category === 'compliment' ? complimentSteps(item.stage) : STAGES[item.stage];
+    const steps = STAGES[item.stage];
     for (const step of steps) {
       const [who, action] = step.split(':');
       const token = tokens[who === 'E' ? E : K];
@@ -627,6 +623,7 @@ async function seed(status) {
   //    append-only guards are not involved) and mark older notifications as read.
   log('spreading the demo history over the last 60 days…');
   spreadHistory(spread);
+  spreadCompliments(compliments);
   localSql('delete from private.public_submission_attempts');
 
   const forms = CONDOMINIUMS.map((c) => {
@@ -733,6 +730,27 @@ function buildPlan() {
     },
   );
   return plan;
+}
+
+/** Submission dates of the compliments over the same window (they have no history). */
+function spreadCompliments(items) {
+  if (!items.length) return;
+  const values = items.map((x) => `('${x.protocol}', ${x.daysAgo}, ${x.seed})`).join(',');
+  localSql(`
+    set session_replication_role = replica;
+    do $$
+    declare r record; t timestamptz;
+    begin
+      for r in select * from (values ${values}) v(protocol, days_ago, seed) loop
+        perform setseed(((r.seed % 1000) / 1000.0)::float8);
+        t := least(now() - interval '5 minutes', date_trunc('day', now() - make_interval(days => r.days_ago))
+             + make_interval(hours => 7 + floor(random() * 11)::int, mins => floor(random() * 60)::int));
+        update public.manifestations set submitted_at = t where protocol = r.protocol;
+        update public.manifestation_attachments a set created_at = t
+          from public.manifestations m where m.protocol = r.protocol and a.manifestation_id = m.id;
+      end loop;
+    end $$;
+  `);
 }
 
 function spreadHistory(items) {

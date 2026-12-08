@@ -113,13 +113,13 @@ select throws_ok($$insert into public.occurrences (manifestation_id, condominium
   where id = current_setting('p5.occ')::uuid$$, '23505', null,
   'the database refuses a second occurrence for the same manifestation');
 
--- Each category creates an occurrence (owner decision).
+-- Every category creates an occurrence, except compliments (BR-107: no workflow).
 set local role service_role;
 select lives_ok($$select public.public_form_submit(current_setting('p5.tok_b'), 'compliment', null, gen_random_uuid(), null)$$,
   'a compliment is submitted in B');
 reset role;
 select is((select count(*)::int from public.occurrences o where o.condominium_id = '55550000-0000-4000-8000-00000000000b'
-           and o.category = 'compliment'), 1, 'compliments become occurrences too');
+           and o.category = 'compliment'), 0, 'a compliment never becomes an occurrence (BR-107)');
 
 -- ============================================================ isolation ==
 select pg_temp.login_as('00000000-0000-4000-8000-0000000005b3');
@@ -500,7 +500,7 @@ select is(pg_temp.vis(), 0, 'nor read occurrences');
 reset role;
 update public.profiles set is_active = false, deactivated_at = now() where id = '00000000-0000-4000-8000-0000000005b2';
 set local role service_role;
-select lives_ok($$select public.public_form_submit(current_setting('p5.tok_b'), 'compliment', null, '55550000-0000-4000-8000-0000000000f5', null)$$,
+select lives_ok($$select public.public_form_submit(current_setting('p5.tok_b'), 'improvement_suggestion', null, '55550000-0000-4000-8000-0000000000f5', null)$$,
   'new manifestation in B');
 reset role;
 select is((select array_agg(p.full_name order by p.full_name) from public.notifications n

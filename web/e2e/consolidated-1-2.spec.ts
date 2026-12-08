@@ -10,7 +10,8 @@ import {
   submitManifestation,
 } from './phase05helpers';
 
-// Consolidated release (docs/BUSINESS_RULES.md BR-101..BR-105): compliments, forced completion,
+// Consolidated release (docs/BUSINESS_RULES.md BR-101..BR-105; compliments: BR-107, see
+// compliments-1-3.spec.ts): forced completion,
 // global name sync, permanent deletion of accounts and condominiums, environment edit form,
 // QR folders collapsed, Settings switches. Only disposable data created by this file is deleted.
 
@@ -42,56 +43,6 @@ async function events(id: string) {
     .order('id');
   return data!;
 }
-
-test('compliment: only Notificado → Ciente on both flows, then closed', async ({ page }) => {
-  const { condo, token } = await condominiumWithQr('Elogio');
-  const sup = await createStaff('elogio-sup', 'supervisor', 'assigned', [condo.id]);
-  const coord = await createStaff('elogio-coord', 'coordinator', 'assigned', [condo.id]);
-  const { occurrenceId } = await submitManifestation(token, {
-    category: 'compliment',
-    observation: 'Equipe muito atenciosa.',
-  });
-
-  // The backend refuses the ordinary flow for compliments.
-  const supToken = await accessToken(sup.email);
-  const assume = await rpcAs(supToken, 'occurrence_assume', { p_occurrence_id: occurrenceId });
-  expect(assume.status).toBeGreaterThanOrEqual(400);
-
-  await loginAs(page, sup);
-  await page.goto(`/occurrences/${occurrenceId}`);
-  await expect(page.getByTestId('occ-compliment-hint')).toBeVisible();
-  for (const a of ['assume', 'start_execution', 'complete', 'force_complete'])
-    await expect(page.getByTestId(`occ-action-${a}`)).toHaveCount(0);
-  await expect(page.getByTestId('occ-flow-supervisor')).not.toContainText('EXECUÇÃO');
-  await confirm(page, 'acknowledge');
-  await expect(page.getByTestId('occ-flow-supervisor-current')).toHaveText('CIENTE');
-  await expect(page.getByTestId('occ-assignee')).toContainText(sup.name);
-  await expect(page.getByTestId('occ-action-acknowledge')).toHaveCount(0);
-
-  await page.context().clearCookies();
-  await page.evaluate(() => localStorage.clear());
-  await loginAs(page, coord);
-  await page.goto(`/occurrences/${occurrenceId}`);
-  for (const a of ['monitor', 'validate', 'reopen', 'force_complete'])
-    await expect(page.getByTestId(`occ-action-${a}`)).toHaveCount(0);
-  await confirm(page, 'acknowledge');
-  await expect(page.getByTestId('occ-closed-banner')).toBeVisible();
-
-  const o = await occurrence(occurrenceId);
-  expect(o.supervisor_status).toBe('acknowledged');
-  expect(o.coordinator_status).toBe('acknowledged');
-  expect(o.closed_at).not.toBeNull();
-  const ev = await events(occurrenceId);
-  // Exactly: created, two acknowledgements, closed. No artificial events.
-  expect(ev.map((e) => `${e.event_type}:${e.flow ?? ''}:${e.to_status ?? ''}`)).toEqual([
-    'created::',
-    'supervisor_status:supervisor:acknowledged',
-    'coordinator_status:coordinator:acknowledged',
-    'closed::',
-  ]);
-  expect(ev[1]!.actor_id).toBe(sup.id);
-  expect(ev[2]!.actor_id).toBe(coord.id);
-});
 
 test('forced completion: coordinator and ADM with justification; encarregado refused', async ({
   page,

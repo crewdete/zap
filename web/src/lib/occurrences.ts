@@ -14,7 +14,7 @@ export type CoordinatorStatus = 'notified' | 'acknowledged' | 'monitoring' | 'co
 /** Official labels, displayed exactly in every language (BUSINESS_RULES § 4.2). */
 export const SUPERVISOR_LABEL: Record<SupervisorStatus, string> = {
   notified: 'NOTIFICADO',
-  acknowledged: 'CIENTE', // compliments only (BR-102)
+  acknowledged: 'CIENTE', // retired step (BR-107): never set any more
   assumed: 'ASSUMIDO',
   in_execution: 'EXECUÇÃO',
   completed: 'CONCLUÍDO',
@@ -139,39 +139,26 @@ export type OccurrenceAction =
   | 'observe'
   | 'force_complete';
 
-/** A compliment is acknowledged on both flows and nothing more (BR-102). */
-export function isCompliment(o: Pick<OccurrenceRow, 'category'>): boolean {
-  return o.category === 'compliment';
-}
-
-/** Steps of each flow for this occurrence (compliments: NOTIFICADO → CIENTE only). */
-export function supervisorSteps(o: Pick<OccurrenceRow, 'category'>): SupervisorStatus[] {
-  return isCompliment(o)
-    ? ['notified', 'acknowledged']
-    : ['notified', 'assumed', 'in_execution', 'completed'];
-}
-export function coordinatorSteps(o: Pick<OccurrenceRow, 'category'>): CoordinatorStatus[] {
-  return isCompliment(o)
-    ? ['notified', 'acknowledged']
-    : ['notified', 'acknowledged', 'monitoring', 'completion_validated'];
-}
+/** Steps of each flow (compliments have no workflow: they are not occurrences, BR-107). */
+export const SUPERVISOR_STEPS: SupervisorStatus[] = [
+  'notified',
+  'assumed',
+  'in_execution',
+  'completed',
+];
+export const COORDINATOR_STEPS: CoordinatorStatus[] = [
+  'notified',
+  'acknowledged',
+  'monitoring',
+  'completion_validated',
+];
 
 /** Buttons for this user and state (mirrors the occurrence_* functions; the database decides). */
 export function allowedActions(
-  o: Pick<
-    OccurrenceRow,
-    'supervisor_status' | 'coordinator_status' | 'assigned_to' | 'category' | 'closed_at'
-  >,
+  o: Pick<OccurrenceRow, 'supervisor_status' | 'coordinator_status' | 'assigned_to' | 'closed_at'>,
   user: { id: string; role: AppRole },
 ): OccurrenceAction[] {
   const out: OccurrenceAction[] = [];
-  if (isCompliment(o)) {
-    // NOTIFICADO → CIENTE on each side; no execution, monitoring or forced completion.
-    if (user.role === 'supervisor' && o.supervisor_status === 'notified') out.push('acknowledge');
-    if (user.role === 'coordinator' && o.coordinator_status === 'notified') out.push('acknowledge');
-    if (user.role !== 'supervisor') out.push('observe');
-    return out;
-  }
   if (user.role === 'supervisor') {
     const mine = o.assigned_to === user.id;
     if (o.supervisor_status === 'notified') out.push('assume');

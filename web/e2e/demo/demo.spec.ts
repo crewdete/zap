@@ -245,12 +245,17 @@ test.describe('dashboard with three indicators', () => {
       'Residencial Parque das Acácias (DEMO)',
     ]) {
       const id = condoId(name);
-      const [total, open, closed] =
+      // Received = occurrences + compliments (BR-107: compliments have no status).
+      const [occurrences, open, closed, compliments] =
         localSql(`select count(*), count(*) filter (where closed_at is null),
-          count(*) filter (where closed_at is not null) from public.occurrences where condominium_id = '${id}'`)
+          count(*) filter (where closed_at is not null),
+          (select count(*) from public.manifestations m where m.condominium_id = '${id}'
+             and m.category = 'compliment')
+          from public.occurrences where condominium_id = '${id}'`)
           .split('|')
           .map(Number);
-      expect(total).toBe(open! + closed!);
+      expect(occurrences).toBe(open! + closed!);
+      const total = occurrences! + compliments!;
       await page.goto(`/admin/dashboard?p=custom&from=2026-01-01&to=${to}&c=${id}`);
       const totals = page.getByTestId('dash-totals');
       await expect(totals.locator('.dash-tile')).toHaveCount(3);
@@ -276,7 +281,13 @@ test.describe('dashboard with three indicators', () => {
     const value = async (k: string) =>
       Number(await page.getByTestId(`dash-total-${k}`).locator('dd').innerText());
     await expect(page.getByTestId('dash-total-manifestations').locator('dd')).not.toHaveText('');
-    expect(await value('manifestations')).toBe((await value('open')) + (await value('closed')));
+    const compliments = Number(
+      localSql(`select count(*) from public.manifestations where condominium_id = '${id}'
+        and category = 'compliment'`),
+    );
+    expect(await value('manifestations')).toBe(
+      (await value('open')) + (await value('closed')) + compliments,
+    );
     // Intermediate states stay available as a filter.
     await page.getByTestId('dash-status').selectOption('awaiting_validation');
     const awaiting =

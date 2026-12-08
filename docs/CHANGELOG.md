@@ -3,6 +3,25 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [1.3.0] — Dedicated compliments section (Elogios)
+
+### Added
+- **Elogios** in the sidebar, right after Ocorrências and before Painel de Supervisão, for ADM,
+  coordinators and encarregados: one folder per condominium (open/close), compliment cards (date,
+  condominium, location, resident text, attachments) and a read-only detail with the attachments
+  (BR-107). Backed by the read-only view `public.compliments` (RLS: the caller's condominiums).
+
+### Changed
+- **Compliments have no workflow**: a new compliment is only the manifestation (no occurrence, no
+  status, no history, no notification). Existing compliments keep their content, date and
+  attachments and appear under Elogios; their former workflow records were archived privately
+  (`private.compliment_workflow_archive`), not discarded. Compliments no longer appear in Ocorrências.
+- The encarregado "CIENTE" step introduced in 1.2.0 for compliments is retired; CIENTE is a
+  coordinator step again (BR-102 superseded).
+- Supervision dashboard: compliment totals (received, category, environment, volume) are counted from
+  the manifestations, independently of navigation; compliments are neither open nor closed, so
+  Received = Open + Closed + Compliments.
+
 ## [1.2.0] — Permanent deletion, name sync, forced completion, compliments
 
 ### Added

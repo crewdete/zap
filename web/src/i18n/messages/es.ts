@@ -118,6 +118,7 @@ const es = {
     team: 'Equipo',
     qrCodes: 'Códigos QR',
     occurrences: 'Incidencias',
+    compliments: 'Elogios',
     dashboard: 'Panel de supervisión',
     settings: 'Configuración',
   },
@@ -652,6 +653,20 @@ const es = {
     offline: 'Sin actualización en tiempo real. Reconectando…',
     metaPlace: '{protocol} · {condominium} · {place}',
   },
+  compliments: {
+    title: 'Elogios',
+    subtitle: 'Elogios de los residentes, por condominio. Solo lectura.',
+    empty: 'Ningún elogio recibido.',
+    loadError: 'No se pudieron cargar los elogios.',
+    count: '{count} elogio(s)',
+    open: 'Abrir',
+    close: 'Cerrar',
+    back: 'Elogios',
+    notFound: 'Elogio no encontrado.',
+    text: 'Elogio del residente',
+    readOnly: 'Solo lectura',
+    condominium: 'Condominio',
+  },
   occurrences: {
     title: 'Ocurrencias',
     subtitle: 'Manifestaciones de los residentes, por condominio.',
@@ -693,12 +708,8 @@ const es = {
     uploadedBy: '{name} · {date}',
     history: 'Historial',
     cycle: 'Ciclo {n}',
-    acknowledgedBy: 'Enterado registrado por {name}',
-    notAcknowledged: 'Aún sin ENTERADO del encargado',
     deletedAccount: 'Cuenta eliminada',
     forcedBanner: 'Conclusión forzada por {name} el {date}.',
-    complimentHint:
-      'Los elogios tienen un flujo simplificado: el encargado y la coordinación solo registran ENTERADO.',
     forceReason: 'Justificación de la conclusión forzada',
     forceReasonRequired: 'Indique la justificación de la conclusión forzada.',
     assignedTo: 'Asumida por {name}',
@@ -729,7 +740,6 @@ const es = {
         '¿Reabrir la ocurrencia? El encargado vuelve a EXECUÇÃO y la coordinación a MONITORAMENTO.',
       force_complete:
         '¿Forzar la conclusión? La ocurrencia se cerrará de inmediato, sin importar su estado actual, y saldrá de los indicadores abiertos. El historial registrará su nombre, la fecha y la justificación.',
-      acknowledgeCompliment: '¿Registrar ENTERADO de este elogio?',
       observe: 'Registre una observación o intervención en el historial.',
     },
     waitingAck: 'Esperando el CIENTE de la coordinación para iniciar la ejecución.',
@@ -986,7 +996,7 @@ const es = {
       title: 'Cómo se calculan los números',
       base: 'Base: ocurrencias cuya manifestación se recibió en el período (fecha y hora del envío del residente) y que cumplen todos los filtros. Cada manifestación genera exactamente una ocurrencia.',
       state:
-        'Recibidas = Abiertas + Cerradas. Cerrada: llegó al cierre final (CONCLUÍDO y CONCLUSÃO VALIDADA). Abierta: todavía no. Situación actual de cada ocurrencia, contada una sola vez: una ocurrencia reabierta vuelve a contar como abierta y nunca se cuenta dos veces.',
+        'Recibidas = Abiertas + Cerradas + Elogios (los elogios no tienen estado). Cerrada: llegó al cierre final (CONCLUÍDO y CONCLUSÃO VALIDADA). Abierta: todavía no. Situación actual de cada ocurrencia, contada una sola vez: una ocurrencia reabierta vuelve a contar como abierta y nunca se cuenta dos veces.',
       awaiting:
         'Filtro “Situación actual” (las etapas siguen en el flujo y en cada ocurrencia): Esperando CIENTE = coordinación en NOTIFICADO. Esperando al encargado = flujo del encargado aún no CONCLUÍDO y no bloqueado por falta de CIENTE. Esperando validación = CONCLUÍDO sin CONCLUSÃO VALIDADA.',
       times:

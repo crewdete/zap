@@ -1,5 +1,5 @@
 -- =============================================================================
--- Zap Pro Connect — migration 20261215100100: current names, compliment workflow, forced
+-- Zap Pro Connect — migration 20261215100100: current names, forced
 -- completion, permanent deletion of accounts and condominiums.
 -- Everything runs in one transaction that is rolled back.
 -- =============================================================================
@@ -61,7 +61,6 @@ grant all on t to authenticated;
 grant execute on function pg_temp.st(uuid) to authenticated;
 
 insert into t values ('reg', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'cleaning_reinforcement')),
-                     ('cmp', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'compliment')),
                      ('reg2', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'caretaking_attention')),
                      ('reg3', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'improvement_suggestion'));
 
@@ -89,40 +88,9 @@ reset role;
 select is(pg_temp.st((select v from t where k = 'reg')), 'completed/completion_validated/true',
   'ordinary workflow complete and closed, as before');
 
--- ================================================================== compliments ==
-select pg_temp.login_as('00000000-0000-4000-8000-000000000fb1');
-set local role authenticated;
-select throws_ok($$select public.occurrence_assume((select v from t where k = 'cmp'))$$, 'ZP409', null,
-  'compliment: the encarregado cannot assume (no ASSUMIDO)');
-select lives_ok($$select public.occurrence_acknowledge((select v from t where k = 'cmp'))$$,
-  'compliment: the encarregado marks CIENTE');
-select throws_ok($$select public.occurrence_acknowledge((select v from t where k = 'cmp'))$$, 'ZP409', null,
-  'compliment: CIENTE only once');
-select is(pg_temp.st((select v from t where k = 'cmp')), 'acknowledged/notified/false',
-  'compliment: open until coordination is CIENTE too');
-reset role;
-select pg_temp.login_as('00000000-0000-4000-8000-000000000fc1');
-set local role authenticated;
-select throws_ok($$select public.occurrence_force_complete((select v from t where k = 'cmp'), 'x')$$, 'ZP409', null,
-  'compliment: no forced completion');
-select lives_ok($$select public.occurrence_acknowledge((select v from t where k = 'cmp'))$$,
-  'compliment: coordination marks CIENTE');
-select throws_ok($$select public.occurrence_monitor((select v from t where k = 'cmp'))$$, 'ZP409', null,
-  'compliment: no MONITORAMENTO');
-reset role;
-select is(pg_temp.st((select v from t where k = 'cmp')), 'acknowledged/acknowledged/true',
-  'compliment: closed once both sides are CIENTE');
-select is((select array_agg(event_type || coalesce(':' || to_status, '') order by id) from public.occurrence_events
-            where occurrence_id = (select v from t where k = 'cmp')),
-  array['created', 'supervisor_status:acknowledged', 'coordinator_status:acknowledged', 'closed'],
-  'compliment history: who acknowledged and when, no execution or completion event');
-select ok((select count(*) = 2 from public.occurrence_events
-            where occurrence_id = (select v from t where k = 'cmp') and actor_id is not null and to_status = 'acknowledged'),
-  'both acknowledgments name their actor');
-select throws_ok($$update public.occurrences set supervisor_status = 'assumed' where id = (select v from t where k = 'cmp')$$,
-  'ZP409', null, 'the database refuses ASSUMIDO for a compliment on any path');
+-- ============================================== encarregado CIENTE retired (BR-107) ==
 select throws_ok($$update public.occurrences set supervisor_status = 'acknowledged' where id = (select v from t where k = 'reg2')$$,
-  'ZP409', null, 'and CIENTE for the encarregado of an ordinary occurrence');
+  '23514', null, 'the database refuses CIENTE for the encarregado on any path');
 
 -- ============================================================ forced completion ==
 select pg_temp.login_as('00000000-0000-4000-8000-000000000fb1');

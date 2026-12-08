@@ -113,6 +113,7 @@ const en = {
     team: 'Team',
     qrCodes: 'QR Codes',
     occurrences: 'Occurrences',
+    compliments: 'Compliments',
     dashboard: 'Supervision dashboard',
     settings: 'Settings',
   },
@@ -643,6 +644,20 @@ const en = {
     offline: 'No live updates. Reconnecting…',
     metaPlace: '{protocol} · {condominium} · {place}',
   },
+  compliments: {
+    title: 'Compliments',
+    subtitle: 'Residents’ compliments, by condominium. Read-only.',
+    empty: 'No compliments received.',
+    loadError: 'Could not load the compliments.',
+    count: '{count} compliment(s)',
+    open: 'Open',
+    close: 'Close',
+    back: 'Compliments',
+    notFound: 'Compliment not found.',
+    text: 'Resident’s compliment',
+    readOnly: 'Read-only',
+    condominium: 'Condominium',
+  },
   occurrences: {
     title: 'Occurrences',
     subtitle: "Residents' manifestations, by condominium.",
@@ -684,12 +699,8 @@ const en = {
     uploadedBy: '{name} · {date}',
     history: 'History',
     cycle: 'Cycle {n}',
-    acknowledgedBy: 'Acknowledged by {name}',
-    notAcknowledged: 'Not yet acknowledged by the supervisor',
     deletedAccount: 'Deleted account',
     forcedBanner: 'Completion forced by {name} on {date}.',
-    complimentHint:
-      'Compliments have a simplified flow: the supervisor and the coordination only acknowledge them.',
     forceReason: 'Reason for forcing completion',
     forceReasonRequired: 'Enter the reason for forcing completion.',
     assignedTo: 'Assumed by {name}',
@@ -721,7 +732,6 @@ const en = {
         'Reopen the occurrence? The field supervisor returns to EXECUÇÃO and the coordinator to MONITORAMENTO.',
       force_complete:
         'Force completion? The occurrence will be closed immediately, regardless of its current status, and will leave the open indicators. The history will record your name, the date and the reason.',
-      acknowledgeCompliment: 'Acknowledge this compliment?',
       observe: 'Record an observation or intervention in the history.',
     },
     waitingAck: "Waiting for the coordinator's CIENTE to start the execution.",
@@ -977,7 +987,7 @@ const en = {
       title: 'How the numbers are calculated',
       base: 'Base: occurrences whose report was received in the period (date and time of the resident’s submission) and that match every filter. Each report creates exactly one occurrence.',
       state:
-        "Received = Open + Closed. Closed: reached final closure (CONCLUÍDO and CONCLUSÃO VALIDADA). Open: not yet. Each occurrence's current status, counted once: a reopened occurrence counts as open again and is never counted twice.",
+        "Received = Open + Closed + Compliments (compliments have no status). Closed: reached final closure (CONCLUÍDO and CONCLUSÃO VALIDADA). Open: not yet. Each occurrence's current status, counted once: a reopened occurrence counts as open again and is never counted twice.",
       awaiting:
         '“Current status” filter (the steps remain in the workflow and on each occurrence): Awaiting CIENTE = coordinator flow at NOTIFICADO. Awaiting the field supervisor = field flow not yet CONCLUÍDO and not blocked by a missing CIENTE. Awaiting validation = CONCLUÍDO without CONCLUSÃO VALIDADA.',
       times:

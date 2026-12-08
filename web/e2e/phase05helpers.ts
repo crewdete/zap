@@ -136,7 +136,7 @@ export async function submitManifestation(
     observation?: string | null;
     files?: { kind: 'photo' | 'video'; mime: string; name: string; bytes: Buffer }[];
   } = {},
-): Promise<{ protocol: string; occurrenceId: string }> {
+): Promise<{ protocol: string; occurrenceId: string; manifestationId: string }> {
   localSql('delete from private.public_submission_attempts');
   const ids: string[] = [];
   for (const f of opts.files ?? []) {
@@ -175,12 +175,22 @@ export async function submitManifestation(
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   const protocol = res.body.protocol as string;
   expect(protocol).toMatch(PROTOCOL);
+  const { data: m } = await serviceClient()
+    .from('manifestations')
+    .select('id')
+    .eq('protocol', protocol)
+    .single();
+  // Compliments have no occurrence (BR-107): occurrenceId is then ''.
   const { data } = await serviceClient()
     .from('occurrences')
     .select('id')
     .eq('protocol', protocol)
-    .single();
-  return { protocol, occurrenceId: data!.id as string };
+    .maybeSingle();
+  return {
+    protocol,
+    occurrenceId: (data?.id as string | undefined) ?? '',
+    manifestationId: m!.id as string,
+  };
 }
 
 export async function loginAs(page: Page, staff: Staff, expectHome = true) {

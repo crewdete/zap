@@ -17,16 +17,15 @@ import {
   areaBase,
   CLOSED_LABEL,
   COORDINATOR_LABEL,
-  coordinatorSteps,
+  COORDINATOR_STEPS,
   EVENT_COLUMNS,
   executionBlocked,
   isClosed,
-  isCompliment,
   MANIFESTATION_COLUMNS,
   OCCURRENCE_COLUMNS,
   statusTone,
   SUPERVISOR_LABEL,
-  supervisorSteps,
+  SUPERVISOR_STEPS,
   type CoordinatorStatus,
   type ManifestationRow,
   type OccurrenceAction,
@@ -142,16 +141,11 @@ export function OccurrenceDetailPage() {
   const m = o.manifestations;
   const closed = isClosed(o);
   const actions = allowedActions(o, profile);
-  const compliment = isCompliment(o);
-  const supSteps = supervisorSteps(o);
-  const coordSteps = coordinatorSteps(o);
+  const supSteps = SUPERVISOR_STEPS;
+  const coordSteps = COORDINATOR_STEPS;
   const assignee = [...events]
     .reverse()
-    .find(
-      (e) =>
-        e.event_type === 'supervisor_status' &&
-        e.to_status === (compliment ? 'acknowledged' : 'assumed'),
-    );
+    .find((e) => e.event_type === 'supervisor_status' && e.to_status === 'assumed');
   const forced = events.find((e) => e.event_type === 'force_completed');
   const mine = o.assigned_to === profile.id;
   const place = placeOf(t, location, m);
@@ -241,10 +235,10 @@ export function OccurrenceDetailPage() {
             />
             <p className="text-sm text-secondary occ-assignee" data-testid="occ-assignee">
               {assignee
-                ? t(compliment ? 'occurrences.acknowledgedBy' : 'occurrences.assignedTo', {
+                ? t('occurrences.assignedTo', {
                     name: assignee.actor_name ?? t('occurrences.deletedAccount'),
                   })
-                : t(compliment ? 'occurrences.notAcknowledged' : 'occurrences.notAssigned')}
+                : t('occurrences.notAssigned')}
             </p>
             <FlowSteps
               label={t('occurrences.coordinatorFlow')}
@@ -259,11 +253,6 @@ export function OccurrenceDetailPage() {
             <h2 id="occ-actions-title" className="card__title">
               {t('occurrences.actions')}
             </h2>
-            {compliment && (
-              <p className="text-sm text-secondary" data-testid="occ-compliment-hint">
-                {t('occurrences.complimentHint')}
-              </p>
-            )}
             {profile.role === 'supervisor' && o.assigned_to && !mine && assignee?.actor_name && (
               <p className="text-sm text-secondary" data-testid="occ-assigned-other">
                 {t('occurrences.assignedOther', { name: assignee.actor_name })}
@@ -360,7 +349,6 @@ export function OccurrenceDetailPage() {
       {action && (
         <ActionDialog
           action={action}
-          compliment={compliment}
           occurrenceId={o.id}
           limits={limits}
           onClose={() => setAction(null)}
@@ -493,14 +481,12 @@ const RPC: Record<OccurrenceAction, string> = {
 
 function ActionDialog({
   action,
-  compliment,
   occurrenceId,
   limits,
   onClose,
   onDone,
 }: {
   action: OccurrenceAction;
-  compliment: boolean;
   occurrenceId: string;
   limits: MediaLimits | null;
   onClose: () => void;
@@ -553,11 +539,7 @@ function ActionDialog({
   return (
     <Dialog
       title={t(`occurrences.action.${action}`)}
-      description={
-        compliment && action === 'acknowledge'
-          ? t('occurrences.confirm.acknowledgeCompliment')
-          : t(`occurrences.confirm.${action}`)
-      }
+      description={t(`occurrences.confirm.${action}`)}
       onClose={onClose}
       onSubmit={() => void submit()}
       testId="occ-action-dialog"

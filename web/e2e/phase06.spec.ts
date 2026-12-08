@@ -181,16 +181,17 @@ test.describe('supervision dashboard', () => {
     await expect(page).toHaveURL(new RegExp(`c=${world.a.condo.id}`));
 
     await expect(page.getByTestId('dash-total-manifestations').locator('dd')).toHaveText('3');
-    await expect(page.getByTestId('dash-total-open').locator('dd')).toHaveText('2');
+    // The compliment (plainA) is received but has no status (BR-107): neither open nor closed.
+    await expect(page.getByTestId('dash-total-open').locator('dd')).toHaveText('1');
     await expect(page.getByTestId('dash-total-closed').locator('dd')).toHaveText('1');
-    // Phase 06.1: exactly three summary indicators; received = open + closed.
+    // Phase 06.1: exactly three summary indicators; received = open + closed + compliments.
     await expect(page.getByTestId('dash-totals').locator('.dash-tile')).toHaveCount(3);
     for (const gone of ['awaiting_ack', 'awaiting_field', 'awaiting_validation', 'reopened']) {
       await expect(page.getByTestId(`dash-total-${gone}`)).toHaveCount(0);
     }
     // Intermediate states remain available as a filter.
     await page.getByTestId('dash-status').selectOption('awaiting_ack');
-    await expect(page.getByTestId('dash-total-manifestations').locator('dd')).toHaveText('2');
+    await expect(page.getByTestId('dash-total-manifestations').locator('dd')).toHaveText('1');
     await page.getByTestId('dash-status').selectOption('');
     // Times exist only for what actually happened (sample size shown, never invented).
     await expect(page.getByTestId('dash-time-to_assume')).toContainText('Base: 2');
@@ -358,13 +359,17 @@ test.describe('occurrence detail hierarchy', () => {
   test('an occurrence without observation says so instead of showing an empty card', async ({
     browser,
   }) => {
+    // A separate condominium, so the dashboard totals of A and B are not affected.
+    const c = await condominiumWithQr('SemObs');
+    const plain = await submitManifestation(c.token, {
+      category: 'improvement_suggestion',
+      observation: null,
+    });
     const page = await newPage(browser);
-    await loginAs(page, world.supA);
-    await page.goto(`/app/occurrences/${world.occ.plainA}`);
+    await loginAs(page, world.general);
+    await page.goto(`/app/occurrences/${plain.occurrenceId}`);
     await expect(page.getByTestId('occ-observation')).toHaveClass(/occ-observation--empty/);
-    // plainA is a compliment: only CIENTE, never ASSUMIR (BR-102).
     await expect(page.getByTestId('occ-action-acknowledge')).toBeVisible();
-    await expect(page.getByTestId('occ-action-assume')).toHaveCount(0);
   });
 });
 

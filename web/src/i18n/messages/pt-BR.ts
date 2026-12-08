@@ -118,6 +118,7 @@ const ptBR = {
     team: 'Equipe',
     qrCodes: 'QR Codes',
     occurrences: 'Ocorrências',
+    compliments: 'Elogios',
     dashboard: 'Painel de supervisão',
     settings: 'Configurações',
   },
@@ -648,6 +649,20 @@ const ptBR = {
     offline: 'Sem atualização em tempo real. Reconectando…',
     metaPlace: '{protocol} · {condominium} · {place}',
   },
+  compliments: {
+    title: 'Elogios',
+    subtitle: 'Elogios dos moradores, por condomínio. Somente leitura.',
+    empty: 'Nenhum elogio recebido.',
+    loadError: 'Não foi possível carregar os elogios.',
+    count: '{count} elogio(s)',
+    open: 'Abrir',
+    close: 'Fechar',
+    back: 'Elogios',
+    notFound: 'Elogio não encontrado.',
+    text: 'Elogio do morador',
+    readOnly: 'Somente leitura',
+    condominium: 'Condomínio',
+  },
   occurrences: {
     title: 'Ocorrências',
     subtitle: 'Manifestações dos moradores, por condomínio.',
@@ -689,12 +704,8 @@ const ptBR = {
     uploadedBy: '{name} · {date}',
     history: 'Histórico',
     cycle: 'Ciclo {n}',
-    acknowledgedBy: 'Ciente registrado por {name}',
-    notAcknowledged: 'Ainda sem CIENTE do encarregado',
     deletedAccount: 'Conta excluída',
     forcedBanner: 'Conclusão forçada por {name} em {date}.',
-    complimentHint:
-      'Elogios têm fluxo simplificado: o encarregado e a coordenação apenas registram CIENTE.',
     forceReason: 'Justificativa da conclusão forçada',
     forceReasonRequired: 'Informe a justificativa da conclusão forçada.',
     assignedTo: 'Assumida por {name}',
@@ -725,7 +736,6 @@ const ptBR = {
         'Reabrir a ocorrência? O encarregado volta para EXECUÇÃO e a coordenação para MONITORAMENTO.',
       force_complete:
         'Forçar a conclusão? A ocorrência será encerrada imediatamente, independentemente do status atual, e sairá dos indicadores em aberto. O registro ficará no histórico com o seu nome, data e justificativa.',
-      acknowledgeCompliment: 'Registrar CIENTE deste elogio?',
       observe: 'Registre uma observação ou intervenção no histórico.',
     },
     waitingAck: 'Aguardando o CIENTE da coordenação para iniciar a execução.',
@@ -982,7 +992,7 @@ const ptBR = {
       title: 'Como os números são calculados',
       base: 'Base: ocorrências cuja manifestação foi recebida no período (data e hora do envio pelo morador) e que atendem a todos os filtros. Cada manifestação gera exatamente uma ocorrência.',
       state:
-        'Recebidas = Em aberto + Encerradas. Encerrada: chegou ao fechamento final (CONCLUÍDO e CONCLUSÃO VALIDADA). Em aberto: ainda não chegou. Situação atual de cada ocorrência, contada uma única vez: uma ocorrência reaberta volta a contar como em aberto e nunca é contada duas vezes.',
+        'Recebidas = Em aberto + Encerradas + Elogios (elogios não têm status). Encerrada: chegou ao fechamento final (CONCLUÍDO e CONCLUSÃO VALIDADA). Em aberto: ainda não chegou. Situação atual de cada ocorrência, contada uma única vez: uma ocorrência reaberta volta a contar como em aberto e nunca é contada duas vezes.',
       awaiting:
         'Filtro “Situação atual” (as etapas continuam no fluxo e em cada ocorrência): Aguardando CIENTE = coordenação em NOTIFICADO. Aguardando o encarregado = fluxo do encarregado ainda não CONCLUÍDO e não bloqueado pela falta de CIENTE. Aguardando validação = CONCLUÍDO sem CONCLUSÃO VALIDADA.',
       times:

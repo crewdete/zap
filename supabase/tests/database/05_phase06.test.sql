@@ -90,7 +90,6 @@ select public.public_form_submit(pg_temp.tok('P6 Hall A'), 'improvement_suggesti
 reset role;
 select set_config('p6.o1', pg_temp.occ('01')::text, true);
 select set_config('p6.o2', pg_temp.occ('02')::text, true);
-select set_config('p6.o3', pg_temp.occ('03')::text, true);
 select set_config('p6.o4', pg_temp.occ('04')::text, true);
 
 -- O1: full cycle (s1 assumes, c1 CIENTE, execution, completion, monitoring, validation).
@@ -119,12 +118,14 @@ reset role;
 set local session_replication_role = replica;
 update public.occurrences set opened_at = '2025-03-03 12:00Z' where id = current_setting('p6.o1')::uuid;
 update public.occurrences set opened_at = '2025-03-04 12:00Z' where id = current_setting('p6.o2')::uuid;
-update public.occurrences set opened_at = '2025-03-05 12:00Z' where id = current_setting('p6.o3')::uuid;
+-- O3 is a compliment: a manifestation without workflow (BR-107), counted from manifestations.
+update public.manifestations set submitted_at = '2025-03-05 12:00Z'
+ where submission_key = '66660000-0000-4000-8000-000000000003';
 update public.occurrences set opened_at = '2025-01-20 12:00Z' where id = current_setting('p6.o4')::uuid;
 update public.occurrence_events e set created_at = o.opened_at
   from public.occurrences o where o.id = e.occurrence_id and e.event_type = 'created'
   and o.id in (current_setting('p6.o1')::uuid, current_setting('p6.o2')::uuid,
-               current_setting('p6.o3')::uuid, current_setting('p6.o4')::uuid);
+               current_setting('p6.o4')::uuid);
 update public.occurrence_events set created_at = '2025-03-03 13:00Z'
   where occurrence_id = current_setting('p6.o1')::uuid and to_status = 'assumed';
 update public.occurrence_events set created_at = '2025-03-03 14:00Z'
@@ -177,8 +178,8 @@ reset role;
 select pg_temp.login_as('00000000-0000-4000-8000-0000000006c1');
 set local role authenticated;
 select is(pg_temp.dash()->'totals',
-  '{"manifestations": 3, "open": 2, "closed": 1, "awaiting_ack": 2, "awaiting_field": 1, "awaiting_validation": 0, "reopened": 0}'::jsonb,
-  'totals for the period (O4 is outside it); assumed-but-waiting-for-CIENTE counts as awaiting CIENTE only');
+  '{"manifestations": 3, "open": 1, "closed": 1, "awaiting_ack": 1, "awaiting_field": 0, "awaiting_validation": 0, "reopened": 0}'::jsonb,
+  'totals for the period (O4 is outside it; the compliment O3 is received but neither open nor closed); assumed-but-waiting-for-CIENTE counts as awaiting CIENTE only');
 select is((select jsonb_agg(x->>'category' || ':' || (x->>'total')) from jsonb_array_elements(pg_temp.dash()->'by_category') x),
   '["cleaning_reinforcement:1", "caretaking_attention:1", "improvement_suggestion:0", "compliment:1"]'::jsonb,
   'all four categories are always listed, zeros included');
@@ -203,8 +204,8 @@ select is((pg_temp.dash('{"category": "compliment"}')->'totals'->>'manifestation
 select is((pg_temp.dash('{"sup": "00000000-0000-4000-8000-0000000006b1"}')->'totals'->>'manifestations')::int, 2, 'field worker filter');
 select is((pg_temp.dash('{"coord": "00000000-0000-4000-8000-0000000006c1"}')->'totals'->>'manifestations')::int, 1, 'coordinator filter');
 select is((pg_temp.dash('{"status": "closed"}')->'totals'->>'manifestations')::int, 1, 'status filter: closed');
-select is((pg_temp.dash('{"status": "awaiting_ack"}')->'totals'->>'manifestations')::int, 2, 'status filter: awaiting CIENTE');
-select is((pg_temp.dash('{"status": "awaiting_field"}')->'totals'->>'manifestations')::int, 1, 'status filter: awaiting the field worker');
+select is((pg_temp.dash('{"status": "awaiting_ack"}')->'totals'->>'manifestations')::int, 1, 'status filter: awaiting CIENTE (compliments have no status)');
+select is((pg_temp.dash('{"status": "awaiting_field"}')->'totals'->>'manifestations')::int, 0, 'status filter: awaiting the field worker (compliments have no status)');
 select is((pg_temp.dash('{"condo": "66660000-0000-4000-8000-00000000000a", "status": "open", "category": "cleaning_reinforcement"}')->'totals'->>'manifestations')::int, 1, 'filters combine');
 select is((pg_temp.dash('{"from": "2025-01-19T00:00Z", "to": "2025-01-21T00:00Z"}')->'totals'->>'manifestations')::int, 1, 'date filter: only O4');
 
@@ -254,7 +255,7 @@ update public.profiles set suspended_at = null, suspension_reason = null
 select pg_temp.login_as('00000000-0000-4000-8000-0000000006c2');
 set local role authenticated;
 select is((select count(*)::int from public.occurrences where id in
-            (current_setting('p6.o1')::uuid, current_setting('p6.o2')::uuid, current_setting('p6.o3')::uuid)),
+            (current_setting('p6.o1')::uuid, current_setting('p6.o2')::uuid)),
   2, 'restricted coordinator reads only condominium A rows directly');
 reset role;
 select is((select prosecdef from pg_proc where proname = 'dashboard_summary'), false,
@@ -296,11 +297,12 @@ select is((select array_agg(storage_path) from private.occurrence_upload_slots w
   array['p6/new.jpg'], 'forgetting never removes a slot that is still within its lifetime');
 
 -- ------------------------------------------- Phase 06.1: three summary indicators --
--- Received = open + closed, each occurrence counted once; a reopened one counts as open.
+-- Received = open + closed + compliments (BR-107: no status), each occurrence counted once;
+-- a reopened one counts as open.
 select pg_temp.login_as('00000000-0000-4000-8000-0000000006a1');
 set local role authenticated;
-select ok((t->>'manifestations')::int = (t->>'open')::int + (t->>'closed')::int,
-  'received = open + closed (before reopening)') from (select pg_temp.dash()->'totals' t) x;
+select ok((t->>'manifestations')::int = (t->>'open')::int + (t->>'closed')::int + 1,
+  'received = open + closed + 1 compliment (before reopening)') from (select pg_temp.dash()->'totals' t) x;
 reset role;
 select pg_temp.login_as('00000000-0000-4000-8000-0000000006c1');
 set local role authenticated;
@@ -309,10 +311,10 @@ reset role;
 select pg_temp.login_as('00000000-0000-4000-8000-0000000006a1');
 set local role authenticated;
 select is((pg_temp.dash()->'totals') - array['awaiting_ack', 'awaiting_field', 'awaiting_validation'],
-  '{"manifestations":3,"open":3,"closed":0,"reopened":1}'::jsonb,
+  '{"manifestations":3,"open":2,"closed":0,"reopened":1}'::jsonb,
   'a reopened occurrence counts once, as open, and never twice');
-select ok((t->>'manifestations')::int = (t->>'open')::int + (t->>'closed')::int,
-  'received = open + closed (after reopening)') from (select pg_temp.dash()->'totals' t) x;
+select ok((t->>'manifestations')::int = (t->>'open')::int + (t->>'closed')::int + 1,
+  'received = open + closed + 1 compliment (after reopening)') from (select pg_temp.dash()->'totals' t) x;
 reset role;
 
 select * from finish();

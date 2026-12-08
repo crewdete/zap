@@ -18,6 +18,8 @@ import { OccurrenceCondominiumsPage } from '../occurrences/OccurrenceCondominium
 import { OccurrenceListPage } from '../occurrences/OccurrenceListPage';
 import { OccurrenceDetailPage } from '../occurrences/OccurrenceDetailPage';
 import { OccurrenceLinkRedirect } from '../occurrences/OccurrenceLinkRedirect';
+import { ComplimentsPage } from '../compliments/ComplimentsPage';
+import { ComplimentDetailPage } from '../compliments/ComplimentDetailPage';
 import { LoadingBlock } from '../components/AdminUi';
 import { isDemoMode } from '../demo/config';
 
@@ -79,6 +81,9 @@ const OCCURRENCE_PAGES = [
   { path: 'occurrences', element: <OccurrenceCondominiumsPage /> },
   { path: 'occurrences/c/:condominiumId', element: <OccurrenceListPage /> },
   { path: 'occurrences/:id', element: <OccurrenceDetailPage /> },
+  // Elogios (BR-107): read-only, every role; the database scopes the data.
+  { path: 'compliments', element: <ComplimentsPage /> },
+  { path: 'compliments/:id', element: <ComplimentDetailPage /> },
 ];
 
 /**

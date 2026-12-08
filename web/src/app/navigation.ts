@@ -35,6 +35,7 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
         title: 'nav.sectionOperations',
         items: [
           { label: 'nav.occurrences', icon: 'clipboard', to: '/admin/occurrences' },
+          { label: 'nav.compliments', icon: 'heart', to: '/admin/compliments' },
           { label: 'nav.dashboard', icon: 'chart', to: '/admin/dashboard' },
         ],
       },
@@ -46,6 +47,7 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
       items: [
         { label: 'nav.home', icon: 'home', to: '/app' },
         { label: 'nav.occurrences', icon: 'clipboard', to: '/app/occurrences' },
+        { label: 'nav.compliments', icon: 'heart', to: '/app/compliments' },
         ...(canViewDashboard(profile)
           ? [{ label: 'nav.dashboard', icon: 'chart', to: '/app/dashboard' } as const]
           : []),
