@@ -8,7 +8,11 @@
 -- condominiums.structure_layout (20261213100000, display-only section order, default for
 -- existing rows, permutation check); environments.is_default / auto_name (20261214100000,
 -- false for every existing row); occurrence_events.actor_name / occurrence_attachments.
--- uploaded_by_name (20261215100100: copies refreshed to the person's current name).
+-- uploaded_by_name (20261215100100: copies refreshed to the person's current name);
+-- notifications.manifestation_id (20261217100000, NULL for every existing row, CHECK
+-- notifications_target). Tables a migration CREATES are not part of the data that existed
+-- before the upgrade and are left out: system_logs (20261217100000, append-only log backfilled
+-- from existing records; checked by pgTAP 14).
 \pset tuples_only on
 \pset format unaligned
 select format('%s %s %s', t.name, t.n, t.h) from (
@@ -21,10 +25,11 @@ select format('%s %s %s', t.name, t.n, t.h) from (
                           when 'condominiums' then '{structure_layout}'
                           when 'environments' then '{is_default,auto_name}'
                           when 'occurrence_events' then '{actor_name}'
-                          when 'occurrence_attachments' then '{uploaded_by_name}' else '{}' end, c.relname),
+                          when 'occurrence_attachments' then '{uploaded_by_name}'
+                          when 'notifications' then '{manifestation_id}' else '{}' end, c.relname),
             false, true, '')))[1]::text as h
   from pg_class c join pg_namespace s on s.oid = c.relnamespace
-  where s.nspname = 'public' and c.relkind = 'r'
+  where s.nspname = 'public' and c.relkind = 'r' and c.relname not in ('system_logs')
   union all
   select 'auth.users', count(*)::text,
          md5(coalesce(string_agg(concat_ws('|', id, email, encrypted_password, email_confirmed_at, role,
