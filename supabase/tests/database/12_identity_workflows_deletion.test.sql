@@ -62,7 +62,7 @@ grant execute on function pg_temp.st(uuid) to authenticated;
 
 insert into t values ('reg', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'cleaning_reinforcement')),
                      ('reg2', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'caretaking_attention')),
-                     ('reg3', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'improvement_suggestion'));
+                     ('reg3', pg_temp.new_occ('66660000-0000-4000-8000-00000000000a', 'cleaning_reinforcement'));
 
 -- ========================================================= ordinary workflow (unchanged) ==
 select pg_temp.login_as('00000000-0000-4000-8000-000000000fb1');

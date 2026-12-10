@@ -6,9 +6,9 @@
 'use strict';
 
 const OCCURRENCE_URL =
-  /^\/occurrences\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  /^\/(occurrences|feedback)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Only in-app occurrence links are followed; anything else opens the app home. */
+/** Only in-app occurrence and feedback links are followed; anything else opens the app home. */
 function safeUrl(value) {
   return typeof value === 'string' && OCCURRENCE_URL.test(value) ? value : '/';
 }

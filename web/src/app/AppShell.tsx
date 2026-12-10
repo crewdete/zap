@@ -8,6 +8,7 @@ import { Logo } from '../components/Logo';
 import { AccountMenu } from './AccountMenu';
 import { navigationFor } from './navigation';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { useNotifications } from '../notifications/NotificationsProvider';
 import { PushPrompt } from '../notifications/PushPrompt';
 import { SidebarDesktopDownload } from '../desktop/DesktopDownload';
 import { isDesktopApp } from '../lib/publicUrl';
@@ -24,7 +25,8 @@ const LazyDemoBadge = __DEMO_BUILD__
 
 /** Authenticated layout: top bar, role-aware sidebar (drawer below 1024px), content. */
 export function AppShell() {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
+  const { feedbackUnread } = useNotifications();
   const { profile } = useAuth();
   const location = useLocation();
   // The drawer belongs to the path it was opened on, so navigating closes it (no effect needed).
@@ -94,6 +96,17 @@ export function AppShell() {
                     >
                       <Icon name={item.icon} />
                       <span>{t(item.label)}</span>
+                      {item.badge === 'feedback' && feedbackUnread > 0 && (
+                        <span
+                          className="counter nav-item__count"
+                          data-testid="nav-feedback-unread"
+                          aria-label={t('feedback.unreadCount', {
+                            count: formatNumber(feedbackUnread),
+                          })}
+                        >
+                          {feedbackUnread > 99 ? '99+' : feedbackUnread}
+                        </span>
+                      )}
                     </NavLink>
                   ) : (
                     <span className="nav-item nav-item--disabled" aria-disabled="true">

@@ -83,7 +83,7 @@ insert into t select 'c2', public.admin_create_condominium('L Condo 2', null,
   '[{"kind":"garage"},{"kind":"floor"},{"kind":"ground"},{"kind":"leisure","name":"Salão"}]'::jsonb,
   array['garage','floor','ground','leisure'])::text;
 select is(pg_temp.stack((select v::uuid from t where k = 'c2')),
-  array['garage:2','floor:1','ground','leisure:Salão'],
+  array['garage:1','floor:1','ground','leisure:Salão'],
   'create: a garage section above TÉRREO stays a garage and is numbered positively');
 select throws_ok($$select public.admin_create_condominium('X', null,
   '[{"kind":"floor"},{"kind":"ground"},{"kind":"garage"}]'::jsonb, array['garage','ground','floor','leisure'])$$,
@@ -112,8 +112,8 @@ select is(public.admin_save_condominium_layout((select v::uuid from t where k = 
 select is((select structure_layout::text from public.condominiums where id = (select v::uuid from t where k = 'c')),
   '{garage,floor,ground,leisure}', 'save layout: garage section stored above TÉRREO');
 select is(pg_temp.stack((select v::uuid from t where k = 'c')),
-  array['garage:3','floor:2','floor:1','ground','leisure:Piscina'],
-  'save layout: numbers follow the actual position (the former GARAGEM -1 is now 3)');
+  array['garage:1','floor:2','floor:1','ground','leisure:Piscina'],
+  'save layout: numbers follow the actual position (the former GARAGEM -1 is now GARAGEM 1; floors still start at 1, BR-108)');
 select is((select kind::text from public.condominium_levels where id = (select v::uuid from t where k = 'g1')),
   'garage', 'save layout: the moved level is still a garage (same row, category unchanged)');
 

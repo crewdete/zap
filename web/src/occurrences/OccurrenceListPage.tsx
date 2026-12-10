@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useI18n } from '../i18n/I18nProvider';
@@ -6,6 +5,8 @@ import { EmptyState, LoadError, LoadingBlock, PageHeader } from '../components/A
 import { getSupabase } from '../lib/supabase';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { useLiveReload } from '../lib/realtime';
+import { SORT_ORDERS, useViewOption, type SortOrder } from '../lib/viewState';
+import { Segmented } from '../components/Segmented';
 import { CardPlace, loadOccurrenceLocations, placeOf } from './OccurrenceLocation';
 import {
   areaBase,
@@ -20,16 +21,21 @@ import { useNotifications } from '../notifications/NotificationsProvider';
 import { CategoryTag, FlowBadges } from './OccurrenceUi';
 
 type Filter = 'open' | 'closed' | 'all';
+const FILTERS: readonly Filter[] = ['open', 'closed', 'all'];
 type Row = OccurrenceRow & { manifestations: ManifestationRow | null };
 const LIMIT = 200;
 
-/** Occurrences of one condominium, newest activity first, with unread indicators. */
+/**
+ * Occurrences of one condominium with unread indicators. Filter (Em aberto / Encerradas /
+ * Todas) and order (by original submission date) are display-only and kept while navigating.
+ */
 export function OccurrenceListPage() {
   const { condominiumId = '' } = useParams();
   const { t, formatDateTime } = useI18n();
   const { profile } = useAuth();
   const { version } = useNotifications();
-  const [filter, setFilter] = useState<Filter>('open');
+  const [filter, setFilter] = useViewOption<Filter>('situacao', 'zp.occ.filter', FILTERS, 'open');
+  const [sort, setSort] = useViewOption<SortOrder>('ordem', 'zp.occ.sort', SORT_ORDERS, 'newest');
 
   const { state, reload } = useLoad(async () => {
     const supabase = getSupabase();
@@ -39,7 +45,8 @@ export function OccurrenceListPage() {
         `${OCCURRENCE_COLUMNS}, manifestations!occurrences_manifestation_fkey(${MANIFESTATION_COLUMNS})`,
       )
       .eq('condominium_id', condominiumId)
-      .order('last_event_at', { ascending: false })
+      .order('opened_at', { ascending: sort === 'oldest' })
+      .order('id', { ascending: true })
       .limit(LIMIT);
     if (filter === 'open') q = q.is('closed_at', null);
     if (filter === 'closed') q = q.not('closed_at', 'is', null);
@@ -60,7 +67,7 @@ export function OccurrenceListPage() {
       locations: await loadOccurrenceLocations(list.map((r) => r.id)),
       unread: new Set((unwrap(unread) as { occurrence_id: string }[]).map((n) => n.occurrence_id)),
     };
-  }, [condominiumId, filter, version, profile?.id]);
+  }, [condominiumId, filter, sort, version, profile?.id]);
 
   useLiveReload([{ table: 'occurrences', filter: `condominium_id=eq.${condominiumId}` }], reload);
   if (!profile) return null;
@@ -79,25 +86,28 @@ export function OccurrenceListPage() {
         subtitle={t('occurrences.listSubtitle')}
         back={{ to: `${base}/occurrences`, label: t('occurrences.backToCondominiums') }}
       />
-      <div className="segmented" role="group" aria-label={t('occurrences.filterLabel')}>
-        {(['open', 'closed', 'all'] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            className={filter === f ? 'segmented__btn is-active' : 'segmented__btn'}
-            aria-pressed={filter === f}
-            onClick={() => setFilter(f)}
-            data-testid={`occ-filter-${f}`}
-          >
-            {t(
-              f === 'open'
-                ? 'occurrences.filterOpen'
-                : f === 'closed'
-                  ? 'occurrences.filterClosed'
-                  : 'occurrences.filterAll',
-            )}
-          </button>
-        ))}
+      <div className="list-options">
+        <Segmented
+          label={t('occurrences.filterLabel')}
+          value={filter}
+          onChange={setFilter}
+          testIdPrefix="occ-filter"
+          options={[
+            { value: 'open', label: t('occurrences.filterOpen') },
+            { value: 'closed', label: t('occurrences.filterClosed') },
+            { value: 'all', label: t('occurrences.filterAll') },
+          ]}
+        />
+        <Segmented
+          label={t('common.sortLabel')}
+          value={sort}
+          onChange={setSort}
+          testIdPrefix="occ-sort"
+          options={[
+            { value: 'newest', label: t('common.sortNewest') },
+            { value: 'oldest', label: t('common.sortOldest') },
+          ]}
+        />
       </div>
       {rows.length === 0 ? (
         <EmptyState icon="clipboard" title={t('occurrences.listEmpty')} />

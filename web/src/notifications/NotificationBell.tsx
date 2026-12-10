@@ -75,28 +75,43 @@ export function NotificationBell() {
                     onClick={() => {
                       close();
                       void n.markRead({ ids: [item.id] });
-                      void navigate(`${base}/occurrences/${item.occurrence_id}`);
+                      void navigate(
+                        item.manifestation_id
+                          ? `${base}/feedback/${item.manifestation_id}`
+                          : `${base}/occurrences/${item.occurrence_id}`,
+                      );
                     }}
                   >
                     <span className="notif-item__dot" aria-hidden="true" />
                     <span className="notif-item__body">
                       <span className="notif-item__title">
-                        {t(`notifications.types.${item.type}`)}
+                        {item.type === 'feedback'
+                          ? t(
+                              item.manifestations?.category === 'compliment'
+                                ? 'notifications.types.compliment'
+                                : 'notifications.types.suggestion',
+                            )
+                          : t(`notifications.types.${item.type}`)}
                         {!item.read_at && (
                           <span className="visually-hidden"> — {t('notifications.unread')}</span>
                         )}
                       </span>
                       <span className="notif-item__meta" data-testid="notification-meta">
-                        {item.location
-                          ? t('notifications.metaPlace', {
-                              protocol: item.occurrences?.protocol ?? '',
+                        {item.manifestation_id
+                          ? t('notifications.meta', {
+                              protocol: item.manifestations?.protocol ?? '',
                               condominium: item.condominiums?.name ?? '',
-                              place: resolveLocation(t, item.location).current,
                             })
-                          : t('notifications.meta', {
-                              protocol: item.occurrences?.protocol ?? '',
-                              condominium: item.condominiums?.name ?? '',
-                            })}
+                          : item.location
+                            ? t('notifications.metaPlace', {
+                                protocol: item.occurrences?.protocol ?? '',
+                                condominium: item.condominiums?.name ?? '',
+                                place: resolveLocation(t, item.location).current,
+                              })
+                            : t('notifications.meta', {
+                                protocol: item.occurrences?.protocol ?? '',
+                                condominium: item.condominiums?.name ?? '',
+                              })}
                       </span>
                       <span className="notif-item__time">{formatDateTime(item.created_at)}</span>
                     </span>

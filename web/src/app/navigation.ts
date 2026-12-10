@@ -11,6 +11,8 @@ export interface NavItem {
   label: MessageKey;
   icon: IconName;
   to?: string;
+  /** Unread counter shown on the item (Elogios e Sugestões, BR-110). */
+  badge?: 'feedback';
 }
 
 export interface NavSection {
@@ -28,6 +30,8 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
           { label: 'nav.condominiums', icon: 'building', to: '/admin/condominiums' },
           { label: 'nav.team', icon: 'users', to: '/admin/team' },
           { label: 'nav.qrCodes', icon: 'qr', to: '/admin/qr-codes' },
+          // System logs (BR-111): administrators only.
+          { label: 'nav.logs', icon: 'list', to: '/admin/logs' },
           { label: 'nav.settings', icon: 'settings', to: '/admin/settings' },
         ],
       },
@@ -35,7 +39,7 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
         title: 'nav.sectionOperations',
         items: [
           { label: 'nav.occurrences', icon: 'clipboard', to: '/admin/occurrences' },
-          { label: 'nav.compliments', icon: 'heart', to: '/admin/compliments' },
+          { label: 'nav.feedback', icon: 'heart', to: '/admin/feedback', badge: 'feedback' },
           { label: 'nav.dashboard', icon: 'chart', to: '/admin/dashboard' },
         ],
       },
@@ -47,7 +51,7 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
       items: [
         { label: 'nav.home', icon: 'home', to: '/app' },
         { label: 'nav.occurrences', icon: 'clipboard', to: '/app/occurrences' },
-        { label: 'nav.compliments', icon: 'heart', to: '/app/compliments' },
+        { label: 'nav.feedback', icon: 'heart', to: '/app/feedback', badge: 'feedback' },
         ...(canViewDashboard(profile)
           ? [{ label: 'nav.dashboard', icon: 'chart', to: '/app/dashboard' } as const]
           : []),

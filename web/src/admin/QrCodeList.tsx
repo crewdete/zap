@@ -23,7 +23,14 @@ type StatusFilter = 'active' | 'inactive' | 'all';
  * Codes per group; search and status filters apply inside every group. Every QR Code opens
  * the same fixed form.
  */
-export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
+export function QrCodeList({
+  condominium,
+  hideHeading = false,
+}: {
+  condominium?: CondominiumRow;
+  /** The page header already names the section (QR Codes › condominium page). */
+  hideHeading?: boolean;
+}) {
   const { t, formatDateTime, formatNumber } = useI18n();
   const { state, reload } = useLoad(() => loadQrEntries(condominium?.id), [condominium?.id]);
   const [creating, setCreating] = useState(false);
@@ -67,7 +74,7 @@ export function QrCodeList({ condominium }: { condominium?: CondominiumRow }) {
   return (
     <section className="stack" aria-label={t('admin.qr.title')}>
       <div className="row row--between">
-        {condominium ? (
+        {condominium && !hideHeading ? (
           <div>
             <h2 className="section-title">{t('admin.qr.title')}</h2>
             <p className="text-secondary text-sm">{t('admin.qr.permanentShort')}</p>

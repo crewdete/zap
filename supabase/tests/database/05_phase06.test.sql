@@ -90,7 +90,6 @@ select public.public_form_submit(pg_temp.tok('P6 Hall A'), 'improvement_suggesti
 reset role;
 select set_config('p6.o1', pg_temp.occ('01')::text, true);
 select set_config('p6.o2', pg_temp.occ('02')::text, true);
-select set_config('p6.o4', pg_temp.occ('04')::text, true);
 
 -- O1: full cycle (s1 assumes, c1 CIENTE, execution, completion, monitoring, validation).
 select pg_temp.login_as('00000000-0000-4000-8000-0000000006b1');
@@ -121,11 +120,12 @@ update public.occurrences set opened_at = '2025-03-04 12:00Z' where id = current
 -- O3 is a compliment: a manifestation without workflow (BR-107), counted from manifestations.
 update public.manifestations set submitted_at = '2025-03-05 12:00Z'
  where submission_key = '66660000-0000-4000-8000-000000000003';
-update public.occurrences set opened_at = '2025-01-20 12:00Z' where id = current_setting('p6.o4')::uuid;
+-- O4 is a suggestion: also a manifestation without workflow (BR-109), outside the period.
+update public.manifestations set submitted_at = '2025-01-20 12:00Z'
+ where submission_key = '66660000-0000-4000-8000-000000000004';
 update public.occurrence_events e set created_at = o.opened_at
   from public.occurrences o where o.id = e.occurrence_id and e.event_type = 'created'
-  and o.id in (current_setting('p6.o1')::uuid, current_setting('p6.o2')::uuid,
-               current_setting('p6.o4')::uuid);
+  and o.id in (current_setting('p6.o1')::uuid, current_setting('p6.o2')::uuid);
 update public.occurrence_events set created_at = '2025-03-03 13:00Z'
   where occurrence_id = current_setting('p6.o1')::uuid and to_status = 'assumed';
 update public.occurrence_events set created_at = '2025-03-03 14:00Z'

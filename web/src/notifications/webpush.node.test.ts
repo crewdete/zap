@@ -118,6 +118,17 @@ describe('push texts are lock-screen safe', () => {
     });
   });
 
+  it('open the compliment or suggestion for feedback notifications (BR-110)', () => {
+    const p = pushPayload({ ...base, type: 'feedback', locale: 'pt-BR' });
+    expect(p).toEqual({
+      title: 'Novo elogio ou sugestão',
+      body: 'Protocolo ZP-2612-ABCDEF. Toque para abrir.',
+      url: '/feedback/11111111-2222-4333-8444-555555555555',
+      tag: 'feedback-11111111-2222-4333-8444-555555555555',
+      notificationId: 'n1',
+    });
+  });
+
   it('fall back to pt-BR and never echo unexpected input', () => {
     const p = pushPayload({ ...base, type: 'whatever', locale: 'fr', protocol: '<script>' });
     expect(p.title).toBe('Nova manifestação');

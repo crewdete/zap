@@ -24,6 +24,7 @@ const t = ((key: string, vars?: Record<string, string | number>) =>
     'structure.ground': 'TÉRREO',
     'structure.floor': `${vars?.n}º ANDAR`,
     'structure.garage': `GARAGEM ${vars?.n}`,
+    'structure.basement': `${vars?.n}º SUBSOLO`,
     'structure.leisureDefault': 'ÁREA DE LAZER',
     'location.levelRemoved': 'nível removido',
   })[key] ?? key) as Parameters<typeof levelLabel>[0];
@@ -241,12 +242,12 @@ describe('section layout (sections above or below TÉRREO)', () => {
     let s = build(2, 3, ['PISCINA']);
     const garageKeys = keys(s, 'garages');
     // Garages moved to the top of the building: same cards, same top-to-bottom order, still
-    // garages, now numbered positively above the floors.
+    // garages, now numbered positively among the garages only (BR-108: floors keep 1, 2, 3).
     s = moveSection(s, 'garages', 0)!;
     expect(s.layout).toEqual(['garages', 'floors', 'ground', 'leisure']);
     expect(labels(s)).toEqual([
-      'GARAGEM 5',
-      'GARAGEM 4',
+      'GARAGEM 2',
+      'GARAGEM 1',
       '3º ANDAR',
       '2º ANDAR',
       '1º ANDAR',
@@ -267,16 +268,16 @@ describe('section layout (sections above or below TÉRREO)', () => {
       'GARAGEM -2',
       'PISCINA',
     ]);
-    // Floors below TÉRREO: still floors, negative numbers by position.
+    // Floors below TÉRREO: still floors, numbered -1, -2, -3 by position (1º, 2º, 3º SUBSOLO).
     s = moveSection(s, 'floors', 2)!;
     expect(s.layout).toEqual(['ground', 'garages', 'floors', 'leisure']);
     expect(labels(s).slice(0, 6)).toEqual([
       'TÉRREO',
       'GARAGEM -1',
       'GARAGEM -2',
-      '-3º ANDAR',
-      '-4º ANDAR',
-      '-5º ANDAR',
+      '1º SUBSOLO',
+      '2º SUBSOLO',
+      '3º SUBSOLO',
     ]);
     expect(s.floors.every((l) => l.kind === 'floor')).toBe(true);
     // Leisure above everything: never numbered.
@@ -293,16 +294,22 @@ describe('section layout (sections above or below TÉRREO)', () => {
       s = moveSection(s, 'garages', (to + 2) % 4)!;
       s = moveInSection(s, 'floors', 0, 3)!;
       s = moveInSection(s, 'garages', 2, 0)!;
-      // Numbers in display order: n … 2, 1 above TÉRREO, then -1, -2 … below it.
-      const cards = s.layout.flatMap((id) =>
-        id === 'ground' ? [0] : s[id].map((_, i) => sectionNumber(s, id, i)),
-      );
-      const g = cards.indexOf(0);
-      const above = cards.slice(0, g).filter((n) => n !== null);
-      const below = cards.slice(g + 1).filter((n) => n !== null);
-      expect(above).toEqual(above.map((_, i) => above.length - i));
-      expect(below).toEqual(below.map((_, i) => -(i + 1)));
-      expect(above.length + below.length).toBe(7);
+      // Per kind, in display order: n … 2, 1 above TÉRREO, then -1, -2 … below it (BR-108).
+      let total = 0;
+      for (const kind of ['floor', 'garage'] as const) {
+        const cards = s.layout.flatMap((id) =>
+          id === 'ground'
+            ? [0]
+            : s[id].flatMap((l, i) => (l.kind === kind ? [sectionNumber(s, id, i)] : [])),
+        );
+        const g = cards.indexOf(0);
+        const above = cards.slice(0, g);
+        const below = cards.slice(g + 1);
+        expect(above).toEqual(above.map((_, i) => above.length - i));
+        expect(below).toEqual(below.map((_, i) => -(i + 1)));
+        total += above.length + below.length;
+      }
+      expect(total).toBe(7);
       // The payload is exactly the display order.
       expect(vertical(s)).toEqual(
         s.layout.flatMap((id) =>
@@ -311,6 +318,42 @@ describe('section layout (sections above or below TÉRREO)', () => {
       );
       expect(structureProblem(s)).toBeNull();
     }
+  });
+
+  it('numbers floors from 1 above TÉRREO whatever garages lie between (BR-108)', () => {
+    // Production case: floors, then a garage section, then TÉRREO.
+    let s = build(1, 3);
+    s = moveSection(s, 'garages', 1)!; // floors, garages, ground, leisure
+    expect(s.layout).toEqual(['floors', 'garages', 'ground', 'leisure']);
+    expect(labels(s).slice(0, 5)).toEqual([
+      '3º ANDAR',
+      '2º ANDAR',
+      '1º ANDAR',
+      'GARAGEM 1',
+      'TÉRREO',
+    ]);
+    // Several garages below, several floors above.
+    let b = build(3, 2);
+    expect(labels(b)).toEqual([
+      '2º ANDAR',
+      '1º ANDAR',
+      'TÉRREO',
+      'GARAGEM -1',
+      'GARAGEM -2',
+      'GARAGEM -3',
+    ]);
+    // Floors moved below TÉRREO and back: SUBSOLO, then ANDAR again.
+    b = moveSection(b, 'floors', 2)!;
+    expect(labels(b)).toEqual([
+      'TÉRREO',
+      'GARAGEM -1',
+      'GARAGEM -2',
+      'GARAGEM -3',
+      '1º SUBSOLO',
+      '2º SUBSOLO',
+    ]);
+    b = moveSection(b, 'floors', 0)!;
+    expect(labels(b).slice(0, 3)).toEqual(['2º ANDAR', '1º ANDAR', 'TÉRREO']);
   });
 
   it('reordering inside a section renumbers it; the payload follows the display order', () => {
@@ -329,7 +372,7 @@ describe('section layout (sections above or below TÉRREO)', () => {
     expect(labels(s).slice(0, 2)).toEqual(['2º ANDAR', '1º ANDAR']);
     s = moveSection(s, 'garages', 0)!; // garages, floors, ground, leisure
     s = addLevel(s, 'garage');
-    expect(labels(s).slice(0, 2)).toEqual(['GARAGEM 4', 'GARAGEM 3']);
+    expect(labels(s).slice(0, 2)).toEqual(['GARAGEM 2', 'GARAGEM 1']);
   });
 
   it('loads saved levels exactly in the saved top-to-bottom order, and refuses an invalid layout', () => {
@@ -382,7 +425,7 @@ describe('section layout (sections above or below TÉRREO)', () => {
     }));
     const reloaded = fromRows(rows, layoutPayload(s));
     expect(labels(reloaded)).toEqual(labels(s));
-    expect(labels(reloaded)).toEqual(['GARAGEM 4', 'GARAGEM 3', '2º ANDAR', '1º ANDAR', 'TÉRREO']);
+    expect(labels(reloaded)).toEqual(['GARAGEM 2', 'GARAGEM 1', '2º ANDAR', '1º ANDAR', 'TÉRREO']);
     expect(reloaded.garages.map((l) => l.id)).toEqual(s.garages.map((l) => l.key));
     const order = [...rows]
       .sort((a, b) => levelDisplayRank(a, layoutPayload(s)) - levelDisplayRank(b, layoutPayload(s)))

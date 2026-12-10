@@ -3,6 +3,49 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [1.4.0] — Final consolidated update
+
+### Added
+- **Elogios e Sugestões** (renamed from Elogios): compliments and suggestions, read-only, by
+  condominium card → list → detail; filter Elogios / Sugestões / Todos and sort Mais novos / Mais
+  antigos, both kept while navigating (BR-109).
+- **Feedback notifications** to ADM, coordinators and encarregados of the condominium: notification
+  center, push / Windows notification, navigation unread counter, orange highlight and counter on
+  unread cards; read state per user, in real time (BR-110).
+- **Logs** (ADM only): append-only system log of important events with protocol, condominium,
+  location, responsible user and time; refused to other roles in the interface and the API (BR-111).
+- Occurrences: sort Mais novos / Mais antigos by the original submission date, next to the existing
+  Em aberto / Encerradas / Todas filters.
+- Windows app: "Abrir formulário" opens the public form in the default browser through a dedicated
+  command that only accepts the app's own public form URLs (no general-purpose URL opener).
+
+### Changed
+- **Floor numbering**: floors above TÉRREO always start at 1º ANDAR, whatever garages sit around them;
+  floors below TÉRREO are 1º, 2º … SUBSOLO; garages keep their own numbering. Cards, names, default
+  environment names and QR Code folders follow; custom names are kept (BR-108).
+- **Drag in the structure editor**: every draggable element (floor, garage and leisure cards; the
+  Andares, Garagens and Áreas de lazer sections) is translucent while dragged, the structure behind
+  stays at full opacity and the green drop line stays on top; a section's drop line says whether it
+  lands above or below TÉRREO. TÉRREO stays fixed. Drag rules unchanged.
+- **QR Codes in two levels**: condominium cards first, then that condominium's QR Codes (folders
+  collapsed, expand/collapse all, search, status filter, batch generation) with a link back.
+- One condominium card design shared by Ocorrências, QR Codes and Elogios e Sugestões.
+- Suggestions are no longer occurrences: existing ones keep their manifestation and attachments; the
+  former workflow records were archived privately, not discarded. The dashboard counts them as
+  received, never open or closed.
+
+### Migration notes
+- One migration, `20261217100000_consolidated_1_4.sql` (additive; seconds): view
+  `condominium_level_labels` renumbered per category, default environment names re-synced (custom
+  names untouched), suggestion workflow wrappers archived into `private.compliment_workflow_archive`
+  (manifestations and attachments untouched), `notifications.manifestation_id` + type `feedback`,
+  view `public.feedback`, `feedback_condominium_summary`, `public.system_logs` (backfilled from
+  existing accounts, condominiums, QR Codes, manifestations, occurrence history and permanent
+  deletions; `details.backfilled = true`).
+- Deploy `dispatch-push` **before** the migration (it knows the new `feedback` type).
+- Compatibility: the 1.3 `compliments` view and the `/compliments` addresses keep working
+  (redirects); QR Code tokens and URLs are unchanged.
+
 ## [1.3.0] — Dedicated compliments section (Elogios)
 
 ### Added

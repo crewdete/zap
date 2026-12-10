@@ -31,16 +31,28 @@ import {
  */
 
 export type NotificationType =
-  'created' | 'assumed' | 'in_execution' | 'completed' | 'acknowledged' | 'closed' | 'reopened';
+  | 'created'
+  | 'assumed'
+  | 'in_execution'
+  | 'completed'
+  | 'acknowledged'
+  | 'closed'
+  | 'reopened'
+  /** A compliment or suggestion was received (Elogios e Sugestões, BR-110). */
+  | 'feedback';
 
 export interface AppNotification {
   id: string;
   type: NotificationType;
   created_at: string;
   read_at: string | null;
-  occurrence_id: string;
+  /** Set for occurrence notifications. */
+  occurrence_id: string | null;
+  /** Set for feedback notifications (the compliment or suggestion). */
+  manifestation_id: string | null;
   condominium_id: string;
   occurrences: { protocol: string } | null;
+  manifestations: { protocol: string; category: string } | null;
   condominiums: { name: string } | null;
   /** Original vs current location of the occurrence (Phase 08). */
   location?: OccurrenceLocation;
@@ -49,11 +61,17 @@ export interface AppNotification {
 interface NotificationsValue {
   items: AppNotification[];
   unread: number;
+  /** Unread compliments and suggestions (Elogios e Sugestões navigation badge). */
+  feedbackUnread: number;
   loaded: boolean;
   /** Increments whenever the user's notifications change (pages reload their counters). */
   version: number;
   live: LiveStatus;
-  markRead: (opts: { ids?: string[]; occurrenceId?: string }) => Promise<void>;
+  markRead: (opts: {
+    ids?: string[];
+    occurrenceId?: string;
+    manifestationId?: string;
+  }) => Promise<void>;
   markAllRead: () => Promise<void>;
   push: { support: PushSupport; permission: PushPermission; subscribed: boolean };
   enable: () => Promise<PushPermission>;
@@ -67,6 +85,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const userId = profile?.id ?? null;
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [feedbackUnread, setFeedbackUnread] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [version, setVersion] = useState(0);
   const [permission, setPermission] = useState<PushPermission>(() => pushPermission());
@@ -76,11 +95,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const fetchAll = useCallback(async () => {
     if (!userId) return null;
     const supabase = getSupabase();
-    const [list, count] = await Promise.all([
+    const [list, count, feedback] = await Promise.all([
       supabase
         .from('notifications')
         .select(
-          'id, type, created_at, read_at, occurrence_id, condominium_id, occurrences(protocol), condominiums(name)',
+          'id, type, created_at, read_at, occurrence_id, manifestation_id, condominium_id, ' +
+            'occurrences(protocol), manifestations(protocol, category), condominiums(name)',
         )
         .eq('recipient_id', userId)
         .order('created_at', { ascending: false })
@@ -90,10 +110,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         .select('id', { count: 'exact', head: true })
         .eq('recipient_id', userId)
         .is('read_at', null),
+      supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('recipient_id', userId)
+        .not('manifestation_id', 'is', null)
+        .is('read_at', null),
     ]);
     let items = list.error ? null : ((list.data ?? []) as unknown as AppNotification[]);
     if (items?.length) {
-      const ids = [...new Set(items.map((n) => n.occurrence_id))];
+      const ids = [
+        ...new Set(items.map((n) => n.occurrence_id).filter((id): id is string => !!id)),
+      ];
       const locs = await supabase
         .from('occurrence_locations')
         .select(OCCURRENCE_LOCATION_COLUMNS)
@@ -102,12 +130,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const byId = new Map(
           (locs.data as unknown as OccurrenceLocation[]).map((l) => [l.occurrence_id, l]),
         );
-        items = items.map((n) => ({ ...n, location: byId.get(n.occurrence_id) }));
+        items = items.map((n) => ({
+          ...n,
+          location: n.occurrence_id ? byId.get(n.occurrence_id) : undefined,
+        }));
       }
     }
     return {
       items,
       unread: count.error ? null : (count.count ?? 0),
+      feedbackUnread: feedback.error ? null : (feedback.count ?? 0),
     };
   }, [userId]);
 
@@ -115,6 +147,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (!r) return;
     if (r.items) setItems(r.items);
     if (r.unread !== null) setUnread(r.unread);
+    if (r.feedbackUnread !== null) setFeedbackUnread(r.feedbackUnread);
     setLoaded(true);
     setVersion((v) => v + 1);
   }, []);
@@ -179,10 +212,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, [userId, support]);
 
   const markRead = useCallback(
-    async ({ ids, occurrenceId }: { ids?: string[]; occurrenceId?: string }) => {
+    async ({
+      ids,
+      occurrenceId,
+      manifestationId,
+    }: {
+      ids?: string[];
+      occurrenceId?: string;
+      manifestationId?: string;
+    }) => {
       const { data } = await getSupabase().rpc('notifications_mark_read', {
         p_ids: ids ?? null,
         p_occurrence_id: occurrenceId ?? null,
+        p_manifestation_id: manifestationId ?? null,
       });
       if (typeof data === 'number' && data > 0) await load();
     },
@@ -208,6 +250,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     () => ({
       items,
       unread,
+      feedbackUnread,
       loaded,
       version,
       live,
@@ -219,6 +262,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     [
       items,
       unread,
+      feedbackUnread,
       loaded,
       version,
       live,

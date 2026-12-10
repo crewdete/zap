@@ -1,7 +1,7 @@
 {
   "name": "zap-pro-connect-desktop",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Tauri 2 shell for Windows (docs/DESKTOP.md). The UI is ../web, built into ../web/dist-desktop.",
   "scripts": {
     "tauri": "tauri",

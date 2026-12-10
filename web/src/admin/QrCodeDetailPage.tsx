@@ -20,7 +20,7 @@ import { Icon } from '../components/Icon';
 import { loadQrEntries, type QrListEntry } from './qrData';
 import { levelLabel } from '../lib/structure';
 import { locationLabel } from '../lib/location';
-import { PublicUrlError, qrBase } from '../lib/publicUrl';
+import { isDesktopApp, PublicUrlError, qrBase } from '../lib/publicUrl';
 
 interface DetailData {
   qr: QrListEntry | null;
@@ -92,7 +92,10 @@ export function QrCodeDetailPage() {
     });
   }, [qr, state, url, base]);
 
-  const back = { to: '/admin/qr-codes', label: t('admin.qr.title') };
+  // Back to this condominium's QR Codes (second level), or to the condominium cards.
+  const back = qr
+    ? { to: `/admin/qr-codes/c/${qr.condominium_id}`, label: qr.condominiumName }
+    : { to: '/admin/qr-codes', label: t('admin.qr.title') };
   if (state.status === 'loading') return <LoadingBlock />;
   if (state.status === 'error')
     return (
@@ -289,6 +292,14 @@ export function QrCodeDetailPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="qr-open-form"
+                    onClick={(e) => {
+                      // Windows app: the default browser, never the app window (1.4.0).
+                      if (!isDesktopApp()) return;
+                      e.preventDefault();
+                      void import('../desktop/bridge').then(async (m) => {
+                        if (!(await m.openPublicForm(url))) setError('admin.qr.openFormFailed');
+                      });
+                    }}
                   >
                     {t('admin.qr.openForm')}
                   </a>

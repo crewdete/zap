@@ -4,6 +4,7 @@
  */
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { getCurrentWindow, UserAttentionType } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
@@ -71,4 +72,17 @@ export async function findUpdate(): Promise<Update | null> {
 export async function installUpdate(update: Update): Promise<void> {
   await update.downloadAndInstall();
   await relaunch();
+}
+
+/**
+ * "Abrir formulário": the public QR form in the default browser, outside the app window.
+ * The shell accepts only the official public form address (open_public_form, public_form.rs).
+ */
+export async function openPublicForm(url: string): Promise<boolean> {
+  try {
+    await invoke('open_public_form', { url });
+    return true;
+  } catch {
+    return false;
+  }
 }

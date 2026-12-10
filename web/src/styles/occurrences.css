@@ -231,6 +231,23 @@
   border-color: var(--color-border-strong);
 }
 
+.condo-card:focus-visible {
+  outline: 2px solid var(--color-focus, var(--color-green-700));
+  outline-offset: 2px;
+}
+
+/* Filter and sort controls of a list (display only). */
+.list-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Unread counter in the sidebar (Elogios e Sugestões). */
+.nav-item__count {
+  margin-left: auto;
+}
+
 .condo-card--unread,
 .occ-card--unread {
   border-left: 3px solid var(--color-orange-600);
@@ -858,41 +875,7 @@
   }
 }
 
-/* ------------------------------------------------ compliments (Elogios, BR-107) */
-.cmp-folders {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-3);
-}
-
-.cmp-folder {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.cmp-folder__toggle {
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-}
-
-.cmp-folder[data-open='true'] .cmp-folder__toggle {
-  border-color: var(--color-border-strong);
-}
-
-.cmp-folder__chevron {
-  font-weight: 700;
-  font-size: var(--text-lg);
-  color: var(--color-text-secondary);
-}
-
-.cmp-folder__cards {
-  padding-left: var(--space-4);
-}
-
+/* ------------------------------------------- Elogios e Sugestões: detail (BR-109) */
 .occ-layout--single {
   grid-template-areas: 'primary' 'media';
 }
@@ -902,4 +885,65 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'primary' 'media';
   }
+}
+
+/* ------------------------------------------------------------ system logs (BR-111) */
+.log-list {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.log-entry {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.log-entry__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.log-entry__title {
+  flex: 1 1 16rem;
+}
+
+.log-entry__time {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.log-entry__meta div {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.log-entry__meta dt {
+  color: var(--color-text-secondary);
+}
+
+.log-entry__meta dt::after {
+  content: ':';
+}
+
+.log-entry__meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

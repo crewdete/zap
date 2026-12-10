@@ -13,6 +13,7 @@ export const PUSH_TYPES = [
   'acknowledged',
   'closed',
   'reopened',
+  'feedback',
 ] as const;
 export type PushType = (typeof PUSH_TYPES)[number];
 export type PushLocale = 'pt-BR' | 'en' | 'es';
@@ -26,6 +27,7 @@ const TITLES: Record<PushLocale, Record<PushType, string>> = {
     acknowledged: 'Coordenação ciente',
     closed: 'OCORRÊNCIA ENCERRADA!',
     reopened: 'Ocorrência reaberta',
+    feedback: 'Novo elogio ou sugestão',
   },
   en: {
     created: 'New manifestation',
@@ -35,6 +37,7 @@ const TITLES: Record<PushLocale, Record<PushType, string>> = {
     acknowledged: 'Coordinator acknowledged',
     closed: 'OCCURRENCE CLOSED!',
     reopened: 'Occurrence reopened',
+    feedback: 'New compliment or suggestion',
   },
   es: {
     created: 'Nueva manifestación',
@@ -44,6 +47,7 @@ const TITLES: Record<PushLocale, Record<PushType, string>> = {
     acknowledged: 'Coordinación enterada',
     closed: '¡OCURRENCIA CERRADA!',
     reopened: 'Ocurrencia reabierta',
+    feedback: 'Nuevo elogio o sugerencia',
   },
 };
 
@@ -58,7 +62,7 @@ export interface PushPayload {
   body: string;
   /** Deep link inside the app; the app routes it to the right area after login. */
   url: string;
-  /** Collapses repeated notifications about the same occurrence on the device. */
+  /** Collapses repeated notifications about the same occurrence (or feedback item) on the device. */
   tag: string;
   notificationId: string;
 }
@@ -67,6 +71,7 @@ export function pushPayload(input: {
   type: string;
   locale: string;
   protocol: string;
+  /** The occurrence id, or for type 'feedback' the manifestation (compliment / suggestion) id. */
   occurrenceId: string;
   notificationId: string;
 }): PushPayload {
@@ -76,8 +81,11 @@ export function pushPayload(input: {
   return {
     title: TITLES[locale][type],
     body: BODY[locale].replace('{protocol}', protocol),
-    url: `/occurrences/${encodeURIComponent(input.occurrenceId)}`,
-    tag: `occurrence-${input.occurrenceId}`,
+    url:
+      type === 'feedback'
+        ? `/feedback/${encodeURIComponent(input.occurrenceId)}`
+        : `/occurrences/${encodeURIComponent(input.occurrenceId)}`,
+    tag: `${type === 'feedback' ? 'feedback' : 'occurrence'}-${input.occurrenceId}`,
     notificationId: input.notificationId,
   };
 }

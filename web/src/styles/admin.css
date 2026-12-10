@@ -555,6 +555,8 @@ a.table__primary:hover {
 
 /* -------------------------------------------------------- building structure */
 .structure {
+  /* Shared by every draggable card and section (floors, garages, leisure). */
+  --structure-drag-opacity: 0.5;
   display: grid;
   gap: var(--space-3);
 }
@@ -569,8 +571,12 @@ a.table__primary:hover {
   list-style: none;
 }
 
+/* The dragged section is translucent and stays under the green drop indicator, so the
+   destination, the levels around it and the insertion point stay visible (1.4.0). */
 .structure__section.is-dragging {
-  z-index: 3;
+  z-index: 2;
+  /* Translucent while dragged: the structure behind and the green drop line stay visible. */
+  opacity: var(--structure-drag-opacity);
   box-shadow: var(--shadow-overlay);
   transition: none;
 }
@@ -705,17 +711,12 @@ a.table__primary:hover {
 
 .structure__item.is-dragging {
   z-index: 2;
-  opacity: 0.92;
+  opacity: var(--structure-drag-opacity);
   transition: none;
 }
 
 .structure__item.is-dragging > .structure__card {
   box-shadow: var(--shadow-overlay);
-}
-
-.structure[data-dragging] .structure__item:not(.is-dragging) {
-  transition: opacity 120ms;
-  opacity: 0.8;
 }
 
 /* Sections: garages (below TÉRREO), the fixed TÉRREO, floors (above), independent leisure areas. */
@@ -907,7 +908,7 @@ a.table__primary:hover {
   position: absolute;
   left: 0;
   right: 0;
-  z-index: 3;
+  z-index: 5;
   height: 4px;
   margin-top: -2px;
   border-radius: 2px;
@@ -1288,4 +1289,20 @@ fieldset.card--fieldset {
 
 .card--danger {
   border-color: var(--color-red-700);
+}
+
+/* Section drop indicator: says whether the section lands above or below TÉRREO. */
+.structure__indicator-label {
+  position: absolute;
+  right: var(--space-2);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--color-green-700);
+  color: var(--color-on-solid);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow-overlay);
 }

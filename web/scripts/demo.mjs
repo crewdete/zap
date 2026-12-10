@@ -545,8 +545,9 @@ async function seed(status) {
       submission_key: crypto.randomUUID(),
       attachments: uploads,
     });
-    // Compliments have no workflow (BR-107): the manifestation only, shown under Elogios.
-    if (item.category === 'compliment') {
+    // Compliments and suggestions have no workflow (BR-107, BR-109): the manifestation only,
+    // shown under Elogios e Sugestões.
+    if (item.category === 'compliment' || item.category === 'improvement_suggestion') {
       compliments.push({ protocol, daysAgo: item.daysAgo, seed: 7 + index * 13 });
       continue;
     }
@@ -732,7 +733,7 @@ function buildPlan() {
   return plan;
 }
 
-/** Submission dates of the compliments over the same window (they have no history). */
+/** Submission dates of compliments and suggestions over the same window (no history). */
 function spreadCompliments(items) {
   if (!items.length) return;
   const values = items.map((x) => `('${x.protocol}', ${x.daysAgo}, ${x.seed})`).join(',');
@@ -748,6 +749,8 @@ function spreadCompliments(items) {
         update public.manifestations set submitted_at = t where protocol = r.protocol;
         update public.manifestation_attachments a set created_at = t
           from public.manifestations m where m.protocol = r.protocol and a.manifestation_id = m.id;
+        update public.notifications n set created_at = t
+          from public.manifestations m where m.protocol = r.protocol and n.manifestation_id = m.id;
       end loop;
     end $$;
   `);

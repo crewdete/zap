@@ -500,7 +500,7 @@ select is(pg_temp.vis(), 0, 'nor read occurrences');
 reset role;
 update public.profiles set is_active = false, deactivated_at = now() where id = '00000000-0000-4000-8000-0000000005b2';
 set local role service_role;
-select lives_ok($$select public.public_form_submit(current_setting('p5.tok_b'), 'improvement_suggestion', null, '55550000-0000-4000-8000-0000000000f5', null)$$,
+select lives_ok($$select public.public_form_submit(current_setting('p5.tok_b'), 'caretaking_attention', null, '55550000-0000-4000-8000-0000000000f5', null)$$,
   'new manifestation in B');
 reset role;
 select is((select array_agg(p.full_name order by p.full_name) from public.notifications n

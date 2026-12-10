@@ -86,6 +86,16 @@ GARAGENS          GARAGEM -1, GARAGEM -2, …
   gap-free, for both categories. **The category never changes**: a garage section moved above
   TÉRREO is still garages, numbered GARAGEM 1, 2, …; moved back below it is GARAGEM -1, -2, ….
   Moving a section keeps its cards in the same top-to-bottom order and renumbers by position.
+- **Numbering per category (1.4.0, BR-108)**: numbers are counted separately for floors and for
+  garages on each side of TÉRREO (0). Floors above TÉRREO always start at **1º ANDAR**, even with a
+  garage section above or below them (1.3 numbered them after the garages: 2º, 3º, …); floors
+  below TÉRREO are **1º SUBSOLO, 2º SUBSOLO, …** (default environment "Subsolo N"). Garages keep
+  GARAGEM n / -n and "Estacionamento GN". Leisure areas stay unnumbered. Cards, level names,
+  default environment names, QR folders and labels follow; custom environment names are kept.
+- **Drag feedback (1.4.0)**: whatever is being dragged — a floor, garage or leisure card, or the
+  Andares, Garagens or Áreas de lazer section — is translucent (`--structure-drag-opacity`), the
+  rest of the structure stays at full opacity and the green drop line is drawn above the dragged
+  element; a section's drop line says "Soltar acima / abaixo do TÉRREO". TÉRREO has no grip.
 - Nothing is reversed anywhere: the order on screen is the saved order (layout + positions),
   on first load, after a move, and after saving and reopening.
 - Each header has its **Adicionar garagem / andar / área de lazer** button and a count:

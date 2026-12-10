@@ -167,7 +167,8 @@ test.describe('demo data', () => {
         localSql(`select count(*) from public.occurrences o
                   join public.condominiums c on c.id = o.condominium_id where c.name like '%(DEMO)'`),
       ),
-    ).toBeGreaterThanOrEqual(60);
+      // 70 demo manifestations; compliments and suggestions are not occurrences (1.4.0).
+    ).toBeGreaterThanOrEqual(50);
     // The demo build gets public values only.
     const env = await readFile(path.join(WEB, '.env.demo.local'), 'utf8');
     const { secret, url } = assertLocalEnv();
@@ -245,12 +246,12 @@ test.describe('dashboard with three indicators', () => {
       'Residencial Parque das Acácias (DEMO)',
     ]) {
       const id = condoId(name);
-      // Received = occurrences + compliments (BR-107: compliments have no status).
+      // Received = occurrences + compliments and suggestions (BR-107/BR-109: no status).
       const [occurrences, open, closed, compliments] =
         localSql(`select count(*), count(*) filter (where closed_at is null),
           count(*) filter (where closed_at is not null),
           (select count(*) from public.manifestations m where m.condominium_id = '${id}'
-             and m.category = 'compliment')
+             and m.category in ('compliment', 'improvement_suggestion'))
           from public.occurrences where condominium_id = '${id}'`)
           .split('|')
           .map(Number);
@@ -283,7 +284,7 @@ test.describe('dashboard with three indicators', () => {
     await expect(page.getByTestId('dash-total-manifestations').locator('dd')).not.toHaveText('');
     const compliments = Number(
       localSql(`select count(*) from public.manifestations where condominium_id = '${id}'
-        and category = 'compliment'`),
+        and category in ('compliment', 'improvement_suggestion')`),
     );
     expect(await value('manifestations')).toBe(
       (await value('open')) + (await value('closed')) + compliments,

@@ -18,8 +18,12 @@ import { OccurrenceCondominiumsPage } from '../occurrences/OccurrenceCondominium
 import { OccurrenceListPage } from '../occurrences/OccurrenceListPage';
 import { OccurrenceDetailPage } from '../occurrences/OccurrenceDetailPage';
 import { OccurrenceLinkRedirect } from '../occurrences/OccurrenceLinkRedirect';
-import { ComplimentsPage } from '../compliments/ComplimentsPage';
-import { ComplimentDetailPage } from '../compliments/ComplimentDetailPage';
+import { FeedbackCondominiumsPage } from '../feedback/FeedbackCondominiumsPage';
+import { FeedbackListPage } from '../feedback/FeedbackListPage';
+import { FeedbackDetailPage } from '../feedback/FeedbackDetailPage';
+import { ComplimentsRedirect, FeedbackLinkRedirect } from '../feedback/FeedbackLinks';
+import { QrCondominiumPage } from '../admin/QrCondominiumPage';
+import { LogsPage } from '../admin/LogsPage';
 import { LoadingBlock } from '../components/AdminUi';
 import { isDemoMode } from '../demo/config';
 
@@ -71,7 +75,10 @@ const ADMIN_PAGES = [
   { path: 'team/new', element: demoUnavailable ?? <StaffCreatePage /> },
   { path: 'team/:id', element: demoUnavailable ?? <StaffDetailPage /> },
   { path: 'qr-codes', element: <QrCodesPage /> },
+  { path: 'qr-codes/c/:condominiumId', element: <QrCondominiumPage /> },
   { path: 'qr-codes/:id', element: <QrCodeDetailPage /> },
+  // System logs (BR-111): /admin only (RequireArea admin); the database refuses other roles.
+  { path: 'logs', element: <LogsPage /> },
   { path: 'dashboard', element: dashboard },
   { path: 'settings', element: <SettingsPage /> },
 ];
@@ -82,8 +89,13 @@ const OCCURRENCE_PAGES = [
   { path: 'occurrences/c/:condominiumId', element: <OccurrenceListPage /> },
   { path: 'occurrences/:id', element: <OccurrenceDetailPage /> },
   // Elogios (BR-107): read-only, every role; the database scopes the data.
-  { path: 'compliments', element: <ComplimentsPage /> },
-  { path: 'compliments/:id', element: <ComplimentDetailPage /> },
+  // Elogios e Sugestões (BR-109): condominium cards → records of one condominium → record.
+  { path: 'feedback', element: <FeedbackCondominiumsPage /> },
+  { path: 'feedback/c/:condominiumId', element: <FeedbackListPage /> },
+  { path: 'feedback/:id', element: <FeedbackDetailPage /> },
+  // 1.3.0 addresses of the former Elogios section.
+  { path: 'compliments', element: <ComplimentsRedirect /> },
+  { path: 'compliments/:id', element: <ComplimentsRedirect /> },
 ];
 
 /**
@@ -110,6 +122,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <OccurrenceLinkRedirect />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/feedback/:id',
+        element: (
+          <RequireAuth>
+            <FeedbackLinkRedirect />
           </RequireAuth>
         ),
       },

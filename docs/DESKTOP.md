@@ -16,6 +16,15 @@ The desktop app is a **Tauri 2 shell around the same web app** (`web/`, built in
 
 `zappro://<screen>?<query>` opens (or focuses) the app on that screen. Only the app's own screens are accepted: `/login`, `/admin/…`, `/app/…`. Anything else is ignored (`web/src/desktop/deepLink.ts`, unit-tested). No e-mail links exist (username sign-in, [AUTHENTICATION.md](AUTHENTICATION.md)), so no redirect URL needs to be registered in Supabase.
 
+## Opening the public form (since 1.4.0)
+
+"Abrir formulário" on a QR Code opens the resident form in the **default browser**. The web page
+calls the app's own command `open_public_form` (`desktop/src-tauri/src/public_form.rs`), which
+accepts only `https://zappro-beige.vercel.app/q/<22-character token>` and then opens it with the
+system opener. The opener plugin is used from Rust only: it is not registered as a plugin and no
+opener permission is added to the capabilities, so the web content cannot open arbitrary URLs or
+files. Rust unit tests cover accepted and refused URLs.
+
 ## Data and updates (what is kept)
 
 | Data | Where | Install / update / uninstall |

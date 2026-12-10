@@ -62,7 +62,7 @@ test.beforeAll(async () => {
     observation: 'Teste — piso molhado.',
   });
   const plainA = await submitManifestation(a.token, { category: 'compliment', observation: null });
-  const inB = await submitManifestation(b.token, { category: 'improvement_suggestion' });
+  const inB = await submitManifestation(b.token, { category: 'caretaking_attention' });
 
   const supToken = await accessToken(supA.email);
   const coordToken = await accessToken(general.email);
@@ -362,7 +362,7 @@ test.describe('occurrence detail hierarchy', () => {
     // A separate condominium, so the dashboard totals of A and B are not affected.
     const c = await condominiumWithQr('SemObs');
     const plain = await submitManifestation(c.token, {
-      category: 'improvement_suggestion',
+      category: 'caretaking_attention',
       observation: null,
     });
     const page = await newPage(browser);

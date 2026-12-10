@@ -104,18 +104,21 @@ function numberedCards(structure: Structure, ids: readonly SectionId[]): Structu
 }
 
 /**
- * Signed number of every floor and garage by its actual place on the screen: the cards above
- * TÉRREO are 1, 2, … counted upward from it, the cards below are -1, -2, … counted downward.
+ * Signed number of every floor and garage by its actual place on the screen (BR-108).
+ * TÉRREO is 0. Floors and garages are numbered separately: the floors above TÉRREO are 1, 2, …
+ * counted upward from it whatever garages lie between (the garages above are GARAGEM 1, 2, …);
+ * below TÉRREO each kind is -1, -2, … counted downward (floors: 1º SUBSOLO, 2º SUBSOLO, …;
+ * garages: GARAGEM -1, -2, …). Mirrors the database view condominium_level_labels.
  */
 export function verticalNumbers(structure: Structure): Map<string, number> {
   const g = structure.layout.indexOf('ground');
   const numbers = new Map<string, number>();
-  numberedCards(structure, structure.layout.slice(0, g))
-    .reverse()
-    .forEach((l, i) => numbers.set(l.key, i + 1));
-  numberedCards(structure, structure.layout.slice(g + 1)).forEach((l, i) =>
-    numbers.set(l.key, -(i + 1)),
-  );
+  const above = numberedCards(structure, structure.layout.slice(0, g)).reverse();
+  const below = numberedCards(structure, structure.layout.slice(g + 1));
+  for (const kind of ['floor', 'garage'] as const) {
+    above.filter((l) => l.kind === kind).forEach((l, i) => numbers.set(l.key, i + 1));
+    below.filter((l) => l.kind === kind).forEach((l, i) => numbers.set(l.key, -(i + 1)));
+  }
   return numbers;
 }
 
@@ -268,6 +271,9 @@ export function levelLabel(
   name: string | null,
 ): string {
   if (kind === 'ground') return t('structure.ground');
+  if (kind === 'floor' && number !== null && number < 0) {
+    return t('structure.basement', { n: Math.abs(number) });
+  }
   if (kind === 'floor') return t('structure.floor', { n: number ?? 0 });
   if (kind === 'garage') return t('structure.garage', { n: number ?? 0 });
   return (name ?? '').trim() || t('structure.leisureDefault');

@@ -50,6 +50,9 @@ jobs:
       - name: Tauri CLI
         working-directory: desktop
         run: npm ci
+      - name: Rust unit tests (public form URL allow-list)
+        working-directory: desktop/src-tauri
+        run: cargo test --lib public_form
       - name: Update signing key (release secret, or a throwaway pair for this run)
         working-directory: desktop
         shell: bash

@@ -164,9 +164,10 @@ test.describe('structure: sections around TÉRREO', () => {
     // same top-to-bottom order, still garages, now numbered positively above the floors.
     await dragSection(page, section(editor, 'garages'), section(editor, 'floors'), 'above');
     await expect.poll(() => blocks(editor)).toEqual(['garages', 'floors', 'ground', 'leisure']);
+    // Garages are numbered on their own (1.4.0): floors above TÉRREO still start at 1.
     const garagesAbove = [
-      'GARAGEM 5',
-      'GARAGEM 4',
+      'GARAGEM 2',
+      'GARAGEM 1',
       '3º ANDAR',
       '2º ANDAR',
       '1º ANDAR',
@@ -175,8 +176,8 @@ test.describe('structure: sections around TÉRREO', () => {
     ];
     expect(await cardLabels(editor)).toEqual(garagesAbove);
     const idsAbove = new Map((await levelIds(editor)).map((x) => x.split('=') as [string, string]));
-    expect(idsAbove.get('GARAGEM 5')).toBe(idsBefore.get('GARAGEM -1'));
-    expect(idsAbove.get('GARAGEM 4')).toBe(idsBefore.get('GARAGEM -2'));
+    expect(idsAbove.get('GARAGEM 2')).toBe(idsBefore.get('GARAGEM -1'));
+    expect(idsAbove.get('GARAGEM 1')).toBe(idsBefore.get('GARAGEM -2'));
     expect(idsAbove.get('1º ANDAR')).toBe(idsBefore.get('1º ANDAR'));
     // E. A card never leaves its own section (category): 1º ANDAR cannot go below TÉRREO.
     await item(editor, '1º ANDAR').getByTestId('structure-grip').focus();
@@ -196,7 +197,7 @@ test.describe('structure: sections around TÉRREO', () => {
       .from('condominium_level_labels')
       .select('id, kind, number')
       .in('id', [idsBefore.get('GARAGEM -1')!, idsBefore.get('GARAGEM -2')!]);
-    expect(moved!.map((l) => `${l.kind}:${l.number}`).sort()).toEqual(['garage:4', 'garage:5']);
+    expect(moved!.map((l) => `${l.kind}:${l.number}`).sort()).toEqual(['garage:1', 'garage:2']);
     await page.goto('/admin');
     const reopened = await openStructure(page, condo.id);
     await expect

@@ -645,6 +645,12 @@ export function StructureEditor({
 
   const sectionDrag = drag?.type === 'section' ? drag : null;
   const sectionY = sectionDrag ? indicatorY(sectionDrag) : null;
+  // Where the dragged section would land relative to TÉRREO (shown on the drop indicator).
+  const dropSide = (() => {
+    if (!sectionDrag) return null;
+    const others = structure.layout.filter((_, i) => i !== sectionDrag.from);
+    return sectionDrag.to <= others.indexOf('ground') ? 'above' : 'below';
+  })();
   const shownProblem =
     drag?.type === 'card' && drag.outside
       ? crossSectionProblem(SECTION_KIND[drag.section])
@@ -667,10 +673,19 @@ export function StructureEditor({
         {sectionY !== null && (
           <li
             aria-hidden="true"
-            className="structure__indicator"
+            className="structure__indicator structure__indicator--section"
             style={{ top: `${sectionY}px` }}
             data-testid="section-indicator"
-          />
+            data-side={dropSide ?? undefined}
+          >
+            <span className="structure__indicator-label" data-testid="section-drop-side">
+              {t(
+                dropSide === 'above'
+                  ? 'admin.structure.dropAboveGround'
+                  : 'admin.structure.dropBelowGround',
+              )}
+            </span>
+          </li>
         )}
         {structure.layout.map((id, index) =>
           id === 'ground' ? groundBlock() : sectionBlock(id, index),

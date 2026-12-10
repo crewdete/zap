@@ -5,12 +5,25 @@
 //!  * one instance: a second launch (or a zappro:// link) focuses the running window;
 //!  * zappro:// deep links (auth and recovery links), handed to the web app;
 //!  * native notifications, "start with Windows" (off by default, per device),
-//!  * signed updates (public key and endpoint come from the build, never from the repo).
+//!  * signed updates (public key and endpoint come from the build, never from the repo);
+//!  * "Abrir formulário": the public QR form in the default browser (only that address).
 //! No user data is stored by the shell: sessions and preferences live in the WebView profile
 //! (%LOCALAPPDATA%\<identifier>), which installs, updates and uninstalls leave in place.
 
 #[cfg(desktop)]
 use tauri::Manager;
+
+mod public_form;
+
+/// Opens the public QR form in the user's default browser (outside the app window).
+/// Refuses every address that is not the official public form (see public_form.rs).
+#[tauri::command]
+fn open_public_form(url: String) -> Result<(), String> {
+    if !public_form::is_public_form_url(&url) {
+        return Err("refused".into());
+    }
+    tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| e.to_string())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -39,6 +52,7 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
+        .invoke_handler(tauri::generate_handler![open_public_form])
         .setup(|_app| {
             // Signed updates only when the build provides plugins.updater (public key +
             // endpoint, from CI variables; docs/DESKTOP.md § Updates). Without it the app runs

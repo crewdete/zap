@@ -630,8 +630,11 @@ function Categories({ data }: { data: DashboardSummary }) {
             <>
               {t('dashboard.categories.share', {
                 pct: total ? Math.round((c.total / total) * 100) : 0,
-              })}{' '}
-              · {t('dashboard.categories.open', { count: formatNumber(c.open) })}
+              })}
+              {/* Compliments and suggestions have no status: never open or closed (BR-109). */}
+              {c.category !== 'compliment' && c.category !== 'improvement_suggestion' && (
+                <> · {t('dashboard.categories.open', { count: formatNumber(c.open) })}</>
+              )}
             </>
           ),
         }))}
