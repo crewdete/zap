@@ -243,9 +243,14 @@
   gap: var(--space-3);
 }
 
-/* Unread counter in the sidebar (Elogios e Sugestões). */
+/* Unread indicator in the sidebar (Ocorrências; Elogios e Sugestões): the same orange
+   vertical bar as the unread cards, plus the counter. */
 .nav-item__count {
   margin-left: auto;
+}
+
+.nav-item--unread {
+  box-shadow: inset 3px 0 0 var(--color-orange-600);
 }
 
 .condo-card--unread,

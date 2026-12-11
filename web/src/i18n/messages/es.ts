@@ -759,6 +759,7 @@ const es = {
     title: 'Ocurrencias',
     subtitle: 'Manifestaciones de los residentes, por condominio.',
     condominiumsEmpty: 'Ningún condominio activo en su acceso.',
+    navUnread: '{count} ocurrencia(s) con novedades sin leer',
     unreadCount: '{count} sin leer',
     unreadNone: 'Nada nuevo',
     openCount: '{count} abiertas',

@@ -3,6 +3,32 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [1.5.0] — Focused improvements
+
+### Added
+- **Ocorrências unread indicator in the sidebar**: the same orange vertical bar and counter as
+  Elogios e Sugestões. The counter is the number of occurrences with at least one unread
+  notification for the signed-in user (several updates of one occurrence count once), only in
+  condominiums the user can access; it updates in real time. Opening an occurrence marks all of its
+  notifications read for that user only. No status, assignment or workflow change (BR-112).
+
+### Changed
+- **New environment: "Sim" is pre-selected** for "Gerar o QR Code deste ambiente agora?". With
+  "Sim" the environment and its permanent QR Code are created together (one active QR Code per
+  environment, as before); "Não" creates the environment only (BR-113).
+- **Structure editor preview**: when a floor or garage moves, the automatic name of its default
+  environment ("Andar 3" → "Andar 2", "Subsolo N", "Estacionamento GN") is shown at once, before
+  saving, and saving stores exactly that name. Custom names never change (BR-113).
+
+### QR Code permanence
+- No change to QR Codes: their id, public token, condominium, environment and public URL are never
+  modified by structure changes, renames, folder reorganization, migrations or releases. New
+  regression tests compare the stored identity, the public URL and the token resolution before and
+  after each change (pgTAP 15, E2E `release-1-5`).
+
+### Migration notes
+- No database migration and no Edge Function change.
+
 ## [1.4.0] — Final consolidated update
 
 ### Added

@@ -11,8 +11,8 @@ export interface NavItem {
   label: MessageKey;
   icon: IconName;
   to?: string;
-  /** Unread counter shown on the item (Elogios e Sugestões, BR-110). */
-  badge?: 'feedback';
+  /** Unread indicator shown on the item (Ocorrências; Elogios e Sugestões, BR-110). */
+  badge?: 'occurrences' | 'feedback';
 }
 
 export interface NavSection {
@@ -38,7 +38,12 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
       {
         title: 'nav.sectionOperations',
         items: [
-          { label: 'nav.occurrences', icon: 'clipboard', to: '/admin/occurrences' },
+          {
+            label: 'nav.occurrences',
+            icon: 'clipboard',
+            to: '/admin/occurrences',
+            badge: 'occurrences',
+          },
           { label: 'nav.feedback', icon: 'heart', to: '/admin/feedback', badge: 'feedback' },
           { label: 'nav.dashboard', icon: 'chart', to: '/admin/dashboard' },
         ],
@@ -50,7 +55,12 @@ export function navigationFor(profile: Pick<Profile, 'role' | 'condominium_scope
       title: 'nav.sectionOperations',
       items: [
         { label: 'nav.home', icon: 'home', to: '/app' },
-        { label: 'nav.occurrences', icon: 'clipboard', to: '/app/occurrences' },
+        {
+          label: 'nav.occurrences',
+          icon: 'clipboard',
+          to: '/app/occurrences',
+          badge: 'occurrences',
+        },
         { label: 'nav.feedback', icon: 'heart', to: '/app/feedback', badge: 'feedback' },
         ...(canViewDashboard(profile)
           ? [{ label: 'nav.dashboard', icon: 'chart', to: '/app/dashboard' } as const]

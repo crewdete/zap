@@ -12,6 +12,7 @@ import {
   removeLevel,
   renameLeisure,
   sectionNumber,
+  defaultEnvironmentName,
   type Section,
   type SectionId,
   type Structure,
@@ -27,6 +28,8 @@ export interface ChildEnvironment {
   qrCount?: number;
   /** The level's automatic default environment (BR-98). */
   isDefault?: boolean;
+  /** The default still has its automatic name: it follows its level's number. */
+  autoName?: boolean;
 }
 
 /** Actions on child environments (Structure tab only; the creation wizard has none). */
@@ -289,10 +292,24 @@ export function StructureEditor({
 
   const showChildren = Boolean(childrenByLevel);
 
-  const children = (level: StructureLevel, name: string) => {
+  const children = (level: StructureLevel, name: string, number: number | null) => {
     if (!showChildren || !level.id) return null;
     const list = childrenByLevel?.get(level.id) ?? [];
     if (!list.length) return null;
+    // Live preview: an auto-named default environment of a floor or garage shows the name it
+    // will have once the draft is saved (sync_default_environment_names), before saving.
+    // Custom names are never touched; like the save, a name already used by an active
+    // sibling keeps the current one.
+    const shownName = (c: ChildEnvironment) => {
+      if (!c.isDefault || !c.autoName || !c.is_active) return c.name;
+      const want = defaultEnvironmentName(level.kind, number);
+      if (!want) return c.name;
+      const key = want.trim().toLowerCase();
+      const taken = list.some(
+        (o) => o.id !== c.id && o.is_active && o.name.trim().toLowerCase() === key,
+      );
+      return taken ? c.name : want;
+    };
     const locked = childrenLocked || disabled || Boolean(childActions?.busy);
     return (
       <ul
@@ -301,13 +318,15 @@ export function StructureEditor({
         data-testid="structure-children"
       >
         {list.map((c, ci) => {
-          const place = `${name} → ${c.name}`;
+          const shown = shownName(c);
+          const place = `${name} → ${shown}`;
           return (
             <li
               key={c.id}
               className={c.is_active ? 'structure__child' : 'structure__child is-inactive'}
               data-testid="structure-child"
-              data-name={c.name}
+              data-name={shown}
+              data-saved-name={c.name}
               data-inactive={!c.is_active}
               data-default={!!c.isDefault}
             >
@@ -315,7 +334,7 @@ export function StructureEditor({
                 └
               </span>
               <span className="structure__child-text">
-                <span className="structure__child-name">{c.name}</span>
+                <span className="structure__child-name">{shown}</span>
                 <span className="structure__child-meta">
                   {[
                     c.location,
@@ -509,7 +528,7 @@ export function StructureEditor({
             )}
           </span>
         </div>
-        {children(level, name)}
+        {children(level, name, section ? sectionNumber(structure, section, i) : null)}
       </li>
     );
   };

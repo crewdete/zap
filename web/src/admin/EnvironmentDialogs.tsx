@@ -132,7 +132,8 @@ export function NewEnvironmentDialog({
   const { t } = useI18n();
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
-  const [withQr, setWithQr] = useState(false);
+  // "Sim" by default: a new environment normally needs its QR Code (one per environment).
+  const [withQr, setWithQr] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<'name' | 'location', MessageKey>>>({});
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);

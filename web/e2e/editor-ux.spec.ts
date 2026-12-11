@@ -274,11 +274,12 @@ test.describe('environments from their parent level', () => {
     const base = (await qrCount())!;
     expect(base).toBeGreaterThan(1);
 
-    // Without QR (the default): only the environment.
+    // Without QR ("Não" chosen explicitly; "Sim" is the default since 1.5.0): only the environment.
     await item(panel, '2º ANDAR').getByTestId('structure-add-child').click();
     await expect(dialog.getByRole('heading')).toHaveText('Novo ambiente — 2º ANDAR');
     await expect(dialog.locator('select')).toHaveCount(0);
-    await expect(dialog.getByRole('radio', { name: 'Não' })).toBeChecked();
+    await expect(dialog.getByRole('radio', { name: 'Sim' })).toBeChecked();
+    await dialog.getByRole('radio', { name: 'Não' }).check();
     await dialog.locator('#environment-name').fill('Hall');
     await dialog.locator('#environment-location').fill('Ao lado do elevador');
     await dialog.getByRole('button', { name: 'Criar ambiente' }).click();

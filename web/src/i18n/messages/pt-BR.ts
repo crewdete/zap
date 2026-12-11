@@ -755,6 +755,7 @@ const ptBR = {
     title: 'Ocorrências',
     subtitle: 'Manifestações dos moradores, por condomínio.',
     condominiumsEmpty: 'Nenhum condomínio ativo no seu acesso.',
+    navUnread: '{count} ocorrência(s) com novidades não lidas',
     unreadCount: '{count} não lidas',
     unreadNone: 'Nada novo',
     openCount: '{count} em aberto',

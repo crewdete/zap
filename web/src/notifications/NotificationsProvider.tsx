@@ -63,6 +63,11 @@ interface NotificationsValue {
   unread: number;
   /** Unread compliments and suggestions (Elogios e Sugestões navigation badge). */
   feedbackUnread: number;
+  /**
+   * Occurrences with at least one unread notification for this user (Ocorrências navigation
+   * badge). Read state is per user; opening an occurrence marks all of its notifications read.
+   */
+  occurrencesUnread: number;
   loaded: boolean;
   /** Increments whenever the user's notifications change (pages reload their counters). */
   version: number;
@@ -79,6 +84,8 @@ interface NotificationsValue {
 
 const Ctx = createContext<NotificationsValue | null>(null);
 const LIST_LIMIT = 30;
+/** Unread occurrence notifications read to count occurrences (the badge shows 99+ beyond). */
+const OCCURRENCE_UNREAD_LIMIT = 1000;
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
@@ -86,6 +93,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const [feedbackUnread, setFeedbackUnread] = useState(0);
+  const [occurrencesUnread, setOccurrencesUnread] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [version, setVersion] = useState(0);
   const [permission, setPermission] = useState<PushPermission>(() => pushPermission());
@@ -95,7 +103,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const fetchAll = useCallback(async () => {
     if (!userId) return null;
     const supabase = getSupabase();
-    const [list, count, feedback] = await Promise.all([
+    const [list, count, feedback, occurrences] = await Promise.all([
       supabase
         .from('notifications')
         .select(
@@ -116,6 +124,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         .eq('recipient_id', userId)
         .not('manifestation_id', 'is', null)
         .is('read_at', null),
+      // Unread occurrence notifications (RLS: own, in an accessible condominium), counted
+      // per occurrence: several unread updates of one occurrence count once.
+      supabase
+        .from('notifications')
+        .select('occurrence_id')
+        .eq('recipient_id', userId)
+        .not('occurrence_id', 'is', null)
+        .is('read_at', null)
+        .limit(OCCURRENCE_UNREAD_LIMIT),
     ]);
     let items = list.error ? null : ((list.data ?? []) as unknown as AppNotification[]);
     if (items?.length) {
@@ -140,6 +157,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       items,
       unread: count.error ? null : (count.count ?? 0),
       feedbackUnread: feedback.error ? null : (feedback.count ?? 0),
+      occurrencesUnread: occurrences.error
+        ? null
+        : new Set((occurrences.data as { occurrence_id: string }[]).map((n) => n.occurrence_id))
+            .size,
     };
   }, [userId]);
 
@@ -148,6 +169,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (r.items) setItems(r.items);
     if (r.unread !== null) setUnread(r.unread);
     if (r.feedbackUnread !== null) setFeedbackUnread(r.feedbackUnread);
+    if (r.occurrencesUnread !== null) setOccurrencesUnread(r.occurrencesUnread);
     setLoaded(true);
     setVersion((v) => v + 1);
   }, []);
@@ -251,6 +273,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       items,
       unread,
       feedbackUnread,
+      occurrencesUnread,
       loaded,
       version,
       live,
@@ -263,6 +286,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       items,
       unread,
       feedbackUnread,
+      occurrencesUnread,
       loaded,
       version,
       live,

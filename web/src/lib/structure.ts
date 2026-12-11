@@ -122,6 +122,19 @@ export function verticalNumbers(structure: Structure): Map<string, number> {
   return numbers;
 }
 
+/**
+ * Automatic name of a floor's or garage's default environment for its signed number
+ * ("Andar 2", "Subsolo 1", "Estacionamento G1"). Mirrors private.default_environment_name,
+ * which renames auto-named defaults (auto_name) when the structure is saved; null for other
+ * kinds (their default keeps its name) or a level without a number.
+ */
+export function defaultEnvironmentName(kind: LevelKind, number: number | null): string | null {
+  if (number === null) return null;
+  if (kind === 'floor') return number < 0 ? `Subsolo ${Math.abs(number)}` : `Andar ${number}`;
+  if (kind === 'garage') return `Estacionamento G${Math.abs(number)}`;
+  return null;
+}
+
 /** Number of the card at display index `i` of a section (null for leisure areas). */
 export function sectionNumber(structure: Structure, section: Section, i: number): number | null {
   if (section === 'leisure') return null;

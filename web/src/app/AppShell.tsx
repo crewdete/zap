@@ -26,7 +26,7 @@ const LazyDemoBadge = __DEMO_BUILD__
 /** Authenticated layout: top bar, role-aware sidebar (drawer below 1024px), content. */
 export function AppShell() {
   const { t, formatNumber } = useI18n();
-  const { feedbackUnread } = useNotifications();
+  const { feedbackUnread, occurrencesUnread } = useNotifications();
   const { profile } = useAuth();
   const location = useLocation();
   // The drawer belongs to the path it was opened on, so navigating closes it (no effect needed).
@@ -86,37 +86,50 @@ export function AppShell() {
           <div key={section.title} className="nav-section">
             <p className="nav-section__title">{t(section.title)}</p>
             <ul className="nav-list">
-              {section.items.map((item) => (
-                <li key={item.label}>
-                  {item.to ? (
-                    <NavLink
-                      to={item.to}
-                      end={item.to === '/admin' || item.to === '/app'}
-                      className="nav-item"
-                    >
-                      <Icon name={item.icon} />
-                      <span>{t(item.label)}</span>
-                      {item.badge === 'feedback' && feedbackUnread > 0 && (
-                        <span
-                          className="counter nav-item__count"
-                          data-testid="nav-feedback-unread"
-                          aria-label={t('feedback.unreadCount', {
-                            count: formatNumber(feedbackUnread),
-                          })}
-                        >
-                          {feedbackUnread > 99 ? '99+' : feedbackUnread}
-                        </span>
-                      )}
-                    </NavLink>
-                  ) : (
-                    <span className="nav-item nav-item--disabled" aria-disabled="true">
-                      <Icon name={item.icon} />
-                      <span>{t(item.label)}</span>
-                      <span className="badge nav-item__badge">{t('common.comingSoon')}</span>
-                    </span>
-                  )}
-                </li>
-              ))}
+              {section.items.map((item) => {
+                // Unread indicator (Ocorrências; Elogios e Sugestões): vertical bar + counter.
+                const unread =
+                  item.badge === 'feedback'
+                    ? feedbackUnread
+                    : item.badge === 'occurrences'
+                      ? occurrencesUnread
+                      : 0;
+                return (
+                  <li key={item.label}>
+                    {item.to ? (
+                      <NavLink
+                        to={item.to}
+                        end={item.to === '/admin' || item.to === '/app'}
+                        className={unread > 0 ? 'nav-item nav-item--unread' : 'nav-item'}
+                        data-unread={unread > 0 ? 'true' : undefined}
+                      >
+                        <Icon name={item.icon} />
+                        <span>{t(item.label)}</span>
+                        {item.badge && unread > 0 && (
+                          <span
+                            className="counter nav-item__count"
+                            data-testid={`nav-${item.badge}-unread`}
+                            aria-label={t(
+                              item.badge === 'feedback'
+                                ? 'feedback.unreadCount'
+                                : 'occurrences.navUnread',
+                              { count: formatNumber(unread) },
+                            )}
+                          >
+                            {unread > 99 ? '99+' : unread}
+                          </span>
+                        )}
+                      </NavLink>
+                    ) : (
+                      <span className="nav-item nav-item--disabled" aria-disabled="true">
+                        <Icon name={item.icon} />
+                        <span>{t(item.label)}</span>
+                        <span className="badge nav-item__badge">{t('common.comingSoon')}</span>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}

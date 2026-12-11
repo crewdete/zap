@@ -749,6 +749,7 @@ const en = {
     title: 'Occurrences',
     subtitle: "Residents' manifestations, by condominium.",
     condominiumsEmpty: 'No active condominium in your access.',
+    navUnread: '{count} occurrence(s) with unread updates',
     unreadCount: '{count} unread',
     unreadNone: 'Nothing new',
     openCount: '{count} open',

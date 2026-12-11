@@ -619,6 +619,8 @@ test.describe('fixed form and QR Codes', () => {
       .getByTestId('structure-add-child')
       .click();
     await page.locator('#environment-name').fill('Hall de entrada');
+    // "Não": the QR Code is generated below from the QR Codes tab.
+    await page.getByTestId('new-environment-dialog').getByRole('radio', { name: 'Não' }).check();
     await page
       .getByTestId('new-environment-dialog')
       .getByRole('button', { name: 'Criar ambiente' })

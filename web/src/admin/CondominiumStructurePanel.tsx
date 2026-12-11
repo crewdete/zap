@@ -36,7 +36,7 @@ interface StructureData {
 }
 
 const ENV_COLUMNS =
-  'id, condominium_id, name, location, sort_order, is_active, archived_at, level_id, is_default';
+  'id, condominium_id, name, location, sort_order, is_active, archived_at, level_id, is_default, auto_name';
 
 async function loadStructure(condominiumId: string): Promise<StructureData> {
   const sb = getSupabase();
@@ -76,6 +76,7 @@ async function loadStructure(condominiumId: string): Promise<StructureData> {
       location: env.location,
       is_active: env.is_active,
       isDefault: !!env.is_default,
+      autoName: !!env.auto_name,
       qrCount: qrCounts.get(env.id) ?? 0,
     });
     children.set(env.level_id, list);

@@ -21,6 +21,8 @@ export interface EnvironmentRow {
   archived_at: string | null;
   /** The level's automatic default environment (BR-98). */
   is_default?: boolean;
+  /** The default still has its automatic name (never renamed by a user). */
+  auto_name?: boolean;
 }
 
 export interface StaffRow {
