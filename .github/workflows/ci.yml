@@ -76,7 +76,7 @@ jobs:
           GATEWAY=$(docker network inspect supabase_network_zap-pro-connect -f '{{(index .IPAM.Config 0).Gateway}}')
           test "$GATEWAY" = 172.18.0.1 || { echo "unexpected Docker gateway $GATEWAY"; exit 1; }
           SUPABASE_URL=$API_URL SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
-            npx playwright test e2e/auth.spec.ts e2e/accounts.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts e2e/phase08.spec.ts e2e/editor-ux.spec.ts e2e/phase10-security.spec.ts e2e/phase10-theme.spec.ts e2e/phase10-monitoring.spec.ts e2e/phase10-mobile.spec.ts e2e/demo-guard.spec.ts e2e/release-1-1.spec.ts e2e/consolidated-1-2.spec.ts e2e/consolidated-1-4.spec.ts e2e/release-1-5.spec.ts --trace off
+            npx playwright test e2e/auth.spec.ts e2e/accounts.spec.ts e2e/admin.spec.ts e2e/phase04.spec.ts e2e/phase05.spec.ts e2e/phase06.spec.ts e2e/phase08.spec.ts e2e/editor-ux.spec.ts e2e/phase10-security.spec.ts e2e/phase10-theme.spec.ts e2e/phase10-monitoring.spec.ts e2e/phase10-mobile.spec.ts e2e/demo-guard.spec.ts e2e/release-1-1.spec.ts e2e/consolidated-1-2.spec.ts e2e/consolidated-1-4.spec.ts e2e/release-1-5.spec.ts e2e/release-1-6.spec.ts --trace off
       - name: Production-build tests (vite build served with the repository's vercel.json headers and rewrites)
         working-directory: web
         run: |

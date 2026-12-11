@@ -670,10 +670,16 @@ function Environments({ data }: { data: DashboardSummary }) {
           </thead>
           <tbody>
             {rows.map((e) => (
-              <tr key={e.environment_id} data-testid="dash-env-row">
+              <tr
+                key={`${e.condominium_id}|${e.environment_id ?? 'condominium'}`}
+                data-testid="dash-env-row"
+                data-condominium-level={e.condominium_level || undefined}
+              >
                 <td className="table__cell--main">
                   <span className="dash-table__name">
-                    {locationLabel(t, levelRef(e), e.environment)}
+                    {e.condominium_level
+                      ? t('dashboard.environments.condominiumLevel')
+                      : locationLabel(t, levelRef(e), e.environment)}
                   </span>
                   {e.total >= 2 && (
                     <span className="badge badge--orange dash-table__badge">

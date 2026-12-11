@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { callAdminUsers } from '../lib/adminUsers';
 import { PermanentDeleteDialog } from './PermanentDeleteDialog';
 import { useI18n } from '../i18n/I18nProvider';
@@ -30,10 +30,25 @@ async function loadCondominium(id: string): Promise<CondominiumRow | null> {
   );
 }
 
+/** The condominium's Master QR Code (BR-114), created with the condominium. */
+async function loadMasterQrId(condominiumId: string): Promise<string | null> {
+  const row = unwrap(
+    await getSupabase()
+      .from('qr_codes')
+      .select('id')
+      .eq('condominium_id', condominiumId)
+      .eq('scope', 'condominium')
+      .maybeSingle<{ id: string }>(),
+  );
+  return row?.id ?? null;
+}
+
 export function CondominiumDetailPage() {
   const { id = '' } = useParams();
   const { t, formatDateTime } = useI18n();
   const { state, reload } = useLoad(() => loadCondominium(id), [id]);
+  const { state: master } = useLoad(() => loadMasterQrId(id), [id]);
+  const masterId = master.status === 'ready' ? master.data : null;
   const [tab, setTab] = useState<Tab>('structure');
   const [editing, setEditing] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -119,6 +134,17 @@ export function CondominiumDetailPage() {
               <Icon name="edit" />
               {t('admin.common.edit')}
             </button>
+            {masterId && (
+              <Link
+                className="btn btn--secondary"
+                to={`/admin/qr-codes/${masterId}`}
+                aria-label={t('admin.qr.openMasterLabel', { name: c.name })}
+                data-testid="open-master-qr"
+              >
+                <Icon name="qr" />
+                {t('admin.qr.openMaster')}
+              </Link>
+            )}
             <button
               type="button"
               className="btn btn--secondary"

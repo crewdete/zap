@@ -515,6 +515,11 @@ const en = {
       fixedForm:
         'Fixed resident form — the same for every QR Code, identifying condominium and environment.',
       openForm: 'Open form',
+      masterTag: 'Condominium QR Code',
+      association: 'Association',
+      associationCondominium: 'Condominium (no environment) — the condominium’s general QR Code',
+      openMaster: 'Open QR Code',
+      openMasterLabel: 'Open the QR Code of condominium {name}',
       batchNew: 'Generate in bulk',
       batchTitle: 'Generate QR Codes in bulk',
       batchBody:
@@ -1047,6 +1052,7 @@ const en = {
       last: 'Latest',
       categories: 'Categories',
       recurring: 'Recurring',
+      condominiumLevel: 'Whole condominium (condominium QR Code)',
       showAll: 'Show all ({count})',
       showLess: 'Show less',
     },

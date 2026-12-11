@@ -46,7 +46,8 @@ export function statusTone(status: SupervisorStatus | CoordinatorStatus): string
 export interface OccurrenceRow {
   id: string;
   condominium_id: string;
-  environment_id: string;
+  /** NULL for a condominium-level submission (Master QR Code, BR-114). */
+  environment_id: string | null;
   manifestation_id: string;
   protocol: string;
   category: CategoryCode;
@@ -65,7 +66,8 @@ export const OCCURRENCE_COLUMNS =
 
 export interface ManifestationRow {
   id: string;
-  environment_name: string;
+  /** NULL for a condominium-level submission (Master QR Code, BR-114). */
+  environment_name: string | null;
   level_kind: 'ground' | 'floor' | 'garage' | 'leisure' | null;
   level_number: number | null;
   level_name: string | null;

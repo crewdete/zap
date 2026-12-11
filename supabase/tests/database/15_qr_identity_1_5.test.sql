@@ -47,7 +47,7 @@ language sql security definer as $$
          r.environment_id, r.condominium_id
     from public.qr_codes q
     left join lateral private.public_qr(q.public_token) r on true
-   where q.condominium_id = p;
+   where q.condominium_id = p and q.scope = 'environment'; -- Master QR Codes: 16_*.test.sql
 $$;
 -- True when every QR Code of the snapshot is still exactly as it was (both directions).
 create function pg_temp.unchanged(p uuid) returns boolean language plpgsql security definer as $$
@@ -85,7 +85,8 @@ select is((select count(*)::int from public.qr_codes where environment_id = (sel
   1, 'environment created with "Sim": exactly one QR Code');
 select is((select count(*)::int from public.qr_codes where environment_id = (select v from t where k = 'deposito')),
   0, 'environment created with "Não": no QR Code');
-select is((select count(*)::int from public.qr_codes where condominium_id = (select v from t where k = 'c')),
+select is((select count(*)::int from public.qr_codes where condominium_id = (select v from t where k = 'c')
+            and scope = 'environment'),
   7, 'setup: one QR per level default (6 levels) + Portaria');
 select is((select count(*)::int from pg_temp.qr_state((select v from t where k = 'c')) where resolves_to = environment_id),
   7, 'setup: every token resolves to its own environment');

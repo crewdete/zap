@@ -65,6 +65,8 @@ export function QrCodeList({
     });
 
   const groupTitle = (g: QrGroup) => {
+    // Master QR Code (BR-114): the condominium itself, named after it.
+    if (g.master) return g.condominiumName;
     const level = g.level
       ? levelLabel(t, g.level.kind, g.level.number, g.level.name)
       : t('location.levelRemoved');
@@ -155,6 +157,7 @@ export function QrCodeList({
                     className="qr-group"
                     data-testid="qr-group"
                     data-group={title}
+                    data-master={g.master || undefined}
                     data-open={open}
                   >
                     <h3 className="qr-group__title">
@@ -170,7 +173,12 @@ export function QrCodeList({
                           name={open ? 'chevronDown' : 'chevronRight'}
                           className="icon icon--sm"
                         />
-                        <span className={g.level ? undefined : 'muted'}>{title}</span>
+                        <span className={g.level || g.master ? undefined : 'muted'}>{title}</span>
+                        {g.master && (
+                          <span className="text-secondary text-sm" data-testid="qr-group-master">
+                            {t('admin.qr.masterTag')}
+                          </span>
+                        )}
                         <span className="qr-group__count" data-testid="qr-group-count">
                           {t('admin.qr.groupCount', { count: formatNumber(g.items.length) })}
                         </span>
@@ -195,13 +203,20 @@ export function QrCodeList({
                                 key={q.id}
                                 data-inactive={!q.is_active}
                                 data-token={q.public_token}
+                                data-master={q.master || undefined}
                               >
                                 <td className="table__cell--main">
                                   <Link className="table__primary" to={`/admin/qr-codes/${q.id}`}>
-                                    {locationLabel(t, q.level, q.environmentName)}
+                                    {q.master
+                                      ? q.condominiumName
+                                      : locationLabel(t, q.level, q.environmentName)}
                                   </Link>
                                   <span className="table__sub">
-                                    {[q.label, q.public_token.slice(0, 8)]
+                                    {[
+                                      q.master ? t('admin.qr.masterTag') : null,
+                                      q.label,
+                                      q.public_token.slice(0, 8),
+                                    ]
                                       .filter(Boolean)
                                       .join(' · ')}
                                   </span>

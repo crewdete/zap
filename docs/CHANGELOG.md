@@ -3,6 +3,46 @@
 All notable changes to this repository. Only changes that actually exist in the repository are
 recorded here; planned work lives in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
+## [1.6.0] — Condominium Master QR Code
+
+### Added
+- **Condominium Master QR Code**: every condominium has exactly one permanent QR Code that belongs
+  to the condominium itself, in addition to its environment QR Codes. It is created in the same
+  transaction as the condominium (a condominium is never left without it), named after the
+  condominium (it always shows the condominium's current name), has its own id and token, and no
+  environment (`qr_codes.scope = 'condominium'`, `environment_id` NULL). Existing condominiums
+  received theirs through an idempotent backfill (BR-114).
+- **"Abrir QR Code"** next to "Editar" in the condominium header opens the Master QR Code in the
+  existing QR Code detail view (label, status, date, public URL, "Abrir formulário", downloads,
+  share, deactivate / reactivate).
+- **QR Codes › condominium**: the Master QR Code is the first folder, titled with the condominium's
+  name and marked "QR Code do condomínio"; the environment folders follow, unchanged. It never
+  appears in the building structure.
+- **Public form through the Master QR Code**: shows only the condominium's name where the
+  environment normally appears and asks for no environment, floor or block. The submission belongs
+  to the condominium: manifestation and occurrence with no environment (NULL) and no invented
+  environment name. Notifications, Encarregado permissions, workflow, Elogios e Sugestões, the
+  dashboard (one "Geral do condomínio" row) and the system log handle it.
+
+### Database (additive, migration `20261218100000_condominium_master_qr.sql`)
+- `qr_codes.scope` ('environment' for every existing row, default); `environment_id` nullable only
+  for scope 'condominium' (CHECK `qr_codes_scope_target`); direct FK to `condominiums`; at most one
+  Master per condominium (unique index `qr_codes_one_master_per_condominium`). The one active QR
+  Code per environment rule is unchanged. `qr_codes_guard` also forbids changing the scope; the
+  scope is not writable through the API.
+- Resolver (`private.public_qr`, `public_form_resolve`): environment tokens resolve exactly as
+  before; Master tokens resolve to their condominium (active QR Code and condominium) and return
+  `scope`.
+- `manifestations.environment_id` / `environment_name` and `occurrences.environment_id` accept NULL
+  for condominium-level submissions only (CHECK `manifestations_location_consistent`); the views
+  `occurrence_locations`, `feedback`, `compliments` and `dashboard_summary` keep these rows under
+  the condominium's name (new column `condominium_level`).
+
+### QR Code permanence
+- No existing QR Code is modified: id, token, condominium, environment, state and public URL are
+  unchanged; Master QR Codes are additional. Verified before and after the migration in production
+  and by pgTAP 16 and E2E `release-1-6`.
+
 ## [1.5.0] — Focused improvements
 
 ### Added

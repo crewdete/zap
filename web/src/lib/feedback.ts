@@ -19,7 +19,8 @@ export interface FeedbackRow {
   kind: FeedbackKind;
   condominium_id: string;
   condominium_name: string;
-  environment_id: string;
+  /** NULL when sent through the condominium's Master QR Code (BR-114). */
+  environment_id: string | null;
   submitted_at: string;
   observation: string | null;
   original_environment_name: string;
@@ -32,6 +33,7 @@ export interface FeedbackRow {
   current_level_number: number | null;
   current_level_name: string | null;
   location_changed: boolean;
+  condominium_level?: boolean;
   attachment_count: number;
   unread: boolean;
 }
@@ -40,7 +42,7 @@ export const FEEDBACK_COLUMNS =
   'id, protocol, category, kind, condominium_id, condominium_name, environment_id, submitted_at, ' +
   'observation, original_environment_name, original_level_kind, original_level_number, ' +
   'original_level_name, current_environment_name, current_environment_active, current_level_kind, ' +
-  'current_level_number, current_level_name, location_changed, attachment_count, unread';
+  'current_level_number, current_level_name, location_changed, condominium_level, attachment_count, unread';
 
 /** Current location (LEVEL → ENVIRONMENT), the same format as occurrences. */
 export function feedbackPlace(t: Translate, c: FeedbackRow): ResolvedLocation {

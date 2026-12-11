@@ -21,7 +21,11 @@ export interface FormLimits {
 
 export interface PublicForm {
   condominium: string;
+  /** The environment's name; for a condominium Master QR Code, the condominium's name. */
   environment: string;
+  /** 'condominium' for the condominium's Master QR Code (no environment, BR-114). Older
+   *  servers do not send it: treat as 'environment'. */
+  scope?: 'environment' | 'condominium';
   level: { kind: LevelKind; number: number | null; name: string | null } | null;
   categories: { code: CategoryCode; label: string }[];
   limits: FormLimits;

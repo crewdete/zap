@@ -67,8 +67,10 @@ export interface DashboardSummary {
   waiting_validation: { count: number; avg: number | null; oldest: number | null };
   by_category: { category: CategoryCode; total: number; open: number; closed: number }[];
   by_environment: {
-    environment_id: string;
+    /** NULL: the condominium-level row (Master QR Code submissions, BR-114). */
+    environment_id: string | null;
     environment: string;
+    condominium_level?: boolean;
     condominium: string;
     condominium_id: string;
     /** Current parent level of the environment (Phase 08). */

@@ -524,6 +524,11 @@ const es = {
       fixedForm:
         'Formulario fijo del residente: el mismo para todos los códigos QR, identificando condominio y ambiente.',
       openForm: 'Abrir formulario',
+      masterTag: 'Código QR del condominio',
+      association: 'Asociación',
+      associationCondominium: 'Condominio (sin ambiente) — código QR general del condominio',
+      openMaster: 'Abrir código QR',
+      openMasterLabel: 'Abrir el código QR del condominio {name}',
       batchNew: 'Generar en lote',
       batchTitle: 'Generar códigos QR en lote',
       batchBody:
@@ -1057,6 +1062,7 @@ const es = {
       last: 'Última',
       categories: 'Categorías',
       recurring: 'Recurrente',
+      condominiumLevel: 'General del condominio (código QR del condominio)',
       showAll: 'Mostrar todos ({count})',
       showLess: 'Mostrar menos',
     },

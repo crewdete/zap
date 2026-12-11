@@ -312,7 +312,7 @@ test.describe('environments from their parent level', () => {
       .select('public_token, condominium_id, environment_id, environments(name)')
       .eq('condominium_id', condo.id);
     const created = codes!.find(
-      (c) => (c.environments as unknown as { name: string }).name === 'Portão',
+      (c) => (c.environments as unknown as { name: string } | null)?.name === 'Portão',
     )!;
     expect(created.public_token).toMatch(/^[A-Za-z0-9_-]{22}$/);
 
@@ -416,14 +416,17 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
       .from('qr_codes')
       .select('environment_id')
       .eq('condominium_id', condo.id)
+      .eq('scope', 'environment') // 1.6.0: the condominium Master QR Code has no environment
       .eq('is_active', true);
     const perEnv = new Map<string, number>();
     for (const c of codes!) perEnv.set(c.environment_id, (perEnv.get(c.environment_id) ?? 0) + 1);
     expect([...perEnv.values()]).toEqual(Array(11).fill(1));
 
-    // Grouped list: one group per real parent, in structure order, with counts.
+    // Grouped list: the condominium Master QR Code first (1.6.0), then one group per real parent,
+    // in structure order, with counts.
     const groups = page.getByTestId('qr-group');
-    await expect(groups).toHaveCount(7);
+    await expect(groups).toHaveCount(8);
+    await expect(groups.first()).toHaveAttribute('data-master', 'true');
     await expect(groups.getByTestId('qr-group-toggle')).toContainText(LEVELS);
     await expect(page.locator('[data-group="1º ANDAR"]').getByTestId('qr-group-count')).toHaveText(
       '2 QR Code(s)',
@@ -441,7 +444,8 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     await expect(terreo.locator('tr[data-token]')).toHaveCount(0);
     // Expand all / collapse all.
     await page.getByTestId('qr-toggle-all').click();
-    await expect(page.locator('tr[data-token]')).toHaveCount(11);
+    await expect(page.locator('tr[data-token]:not([data-master])')).toHaveCount(11);
+    await expect(page.locator('tr[data-token][data-master]')).toHaveCount(1);
     await page.getByTestId('qr-toggle-all').click();
     await expect(page.locator('tr[data-token]')).toHaveCount(0);
     // Leaving and reopening the section collapses everything again.
@@ -460,7 +464,7 @@ test.describe('QR Codes grouped by parent level; batch generation', () => {
     await page.getByLabel('Filtrar por situação').selectOption('inactive');
     await expect(page.getByText('Nenhum resultado para os filtros selecionados.')).toBeVisible();
     await page.getByLabel('Filtrar por situação').selectOption('all');
-    await expect(page.locator('tr[data-token]')).toHaveCount(11);
+    await expect(page.locator('tr[data-token]:not([data-master])')).toHaveCount(11);
 
     // A new batch only offers the environment still without an active QR Code.
     await page.getByTestId('qr-batch-open').click();

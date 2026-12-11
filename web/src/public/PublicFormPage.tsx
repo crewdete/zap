@@ -178,6 +178,17 @@ function PublicHeader() {
 
 function Place({ form }: { form: PublicForm }) {
   const { t } = useI18n();
+  if (form.scope === 'condominium') {
+    // Master QR Code (BR-114): the condominium itself is the place; no environment or level.
+    return (
+      <p className="pf__place" data-testid="pf-place" data-scope="condominium">
+        <span className="pf__place-env">
+          <Icon name="building" className="icon icon--sm" />
+          {form.condominium}
+        </span>
+      </p>
+    );
+  }
   return (
     <p className="pf__place" data-testid="pf-place">
       <span className="pf__place-condo">{form.condominium}</span>

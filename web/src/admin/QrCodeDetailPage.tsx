@@ -30,7 +30,8 @@ interface DetailData {
 async function loadDetail(id: string): Promise<DetailData> {
   const all = await loadQrEntries();
   const qr = all.find((q) => q.id === id) ?? null;
-  if (!qr) return { qr: null, environmentLocation: null };
+  // Master QR Code (BR-114): belongs to the condominium, there is no environment to load.
+  if (!qr || qr.master || !qr.environment_id) return { qr, environmentLocation: null };
   const env = await getSupabase()
     .from('environments')
     .select('location')
@@ -72,7 +73,8 @@ export function QrCodeDetailPage() {
     return labelSvg(qrMatrix(url), {
       product: translate('pt-BR', 'admin.qr.product'),
       environment: qr.environmentName,
-      condominium: qr.condominiumName,
+      // Master QR Code: the big line is the condominium's name; the second says what it is.
+      condominium: qr.master ? translate('pt-BR', 'admin.qr.masterTag') : qr.condominiumName,
       detail:
         [
           qr.level &&
@@ -121,6 +123,7 @@ export function QrCodeDetailPage() {
     setBusy(false);
     if (e) {
       // 23505: re-activation refused, the environment already has another active QR Code.
+      // (A Master QR Code is unique per condominium, so it never gets this.)
       setError(e.code === '23505' ? 'admin.qr.alreadyActive' : dbErrorKey(e));
       return false;
     }
@@ -182,7 +185,11 @@ export function QrCodeDetailPage() {
         badge={<StatusBadge kind={qr.is_active ? 'active' : 'inactive'} />}
         subtitle={
           <>
-            <Link to={`/admin/condominiums/${qr.condominium_id}`}>{qr.condominiumName}</Link>
+            {qr.master ? (
+              <span data-testid="qr-master-subtitle">{t('admin.qr.masterTag')}</span>
+            ) : (
+              <Link to={`/admin/condominiums/${qr.condominium_id}`}>{qr.condominiumName}</Link>
+            )}
             {qr.label && ` · ${qr.label}`}
           </>
         }
@@ -326,25 +333,39 @@ export function QrCodeDetailPage() {
                 </div>
                 <div>
                   <dt>{t('admin.qr.condominium')}</dt>
-                  <dd>{qr.condominiumName}</dd>
-                </div>
-                <div>
-                  <dt>{t('admin.qr.environment')}</dt>
                   <dd>
-                    {locationLabel(t, qr.level, qr.environmentName)}
-                    {!qr.environmentActive && <StatusBadge kind="inactive" />}
+                    <Link to={`/admin/condominiums/${qr.condominium_id}`}>
+                      {qr.condominiumName}
+                    </Link>
+                    {qr.master && !qr.environmentActive && <StatusBadge kind="inactive" />}
                   </dd>
                 </div>
-                <div>
-                  <dt>{t('admin.qr.level')}</dt>
-                  <dd>
-                    {qr.level ? (
-                      levelLabel(t, qr.level.kind, qr.level.number, qr.level.name)
-                    ) : (
-                      <span className="muted">{t('location.levelRemoved')}</span>
-                    )}
-                  </dd>
-                </div>
+                {qr.master ? (
+                  <div data-testid="qr-association">
+                    <dt>{t('admin.qr.association')}</dt>
+                    <dd>{t('admin.qr.associationCondominium')}</dd>
+                  </div>
+                ) : (
+                  <>
+                    <div data-testid="qr-association">
+                      <dt>{t('admin.qr.environment')}</dt>
+                      <dd>
+                        {locationLabel(t, qr.level, qr.environmentName)}
+                        {!qr.environmentActive && <StatusBadge kind="inactive" />}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t('admin.qr.level')}</dt>
+                      <dd>
+                        {qr.level ? (
+                          levelLabel(t, qr.level.kind, qr.level.number, qr.level.name)
+                        ) : (
+                          <span className="muted">{t('location.levelRemoved')}</span>
+                        )}
+                      </dd>
+                    </div>
+                  </>
+                )}
                 <div>
                   <dt>{t('admin.qr.form')}</dt>
                   <dd>{t('admin.qr.fixedForm')}</dd>

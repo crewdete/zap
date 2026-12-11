@@ -13,20 +13,33 @@
 -- notifications_target). Tables a migration CREATES are not part of the data that existed
 -- before the upgrade and are left out: system_logs (20261217100000, append-only log backfilled
 -- from existing records; checked by pgTAP 14).
+-- Rows a migration ADDS on purpose are left out the same way: the condominium Master QR Codes
+-- (20261218100000, one new QR Code per condominium, scope 'condominium', and the audit entry of
+-- its creation); qr_codes.scope ('environment' for every existing row) is left out of the hash.
+-- Every QR Code that existed before must still be identical.
 \pset tuples_only on
 \pset format unaligned
 select format('%s %s %s', t.name, t.n, t.h) from (
   select 'public.' || c.relname as name,
-         (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text as n,
+         (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I r where %s', c.relname,
+            case c.relname
+              when 'qr_codes' then 'coalesce(to_jsonb(r) ->> ''scope'', ''environment'') <> ''condominium'''
+              when 'audit_log' then 'not (r.table_name = ''qr_codes'' and r.action = ''insert'' and coalesce(r.new_data ->> ''scope'', '''') = ''condominium'')'
+              else 'true' end), false, true, '')))[1]::text as n,
          (xpath('/row/h/text()', query_to_xml(format(
             'select md5(coalesce(string_agg(j, chr(10) order by j), '''')) as h
-               from (select (to_jsonb(r) - %L::text[])::text as j from public.%I r) x',
+               from (select (to_jsonb(r) - %L::text[])::text as j from public.%I r where %s) x',
             case c.relname when 'profiles' then '{username}'
                           when 'condominiums' then '{structure_layout}'
                           when 'environments' then '{is_default,auto_name}'
                           when 'occurrence_events' then '{actor_name}'
                           when 'occurrence_attachments' then '{uploaded_by_name}'
-                          when 'notifications' then '{manifestation_id}' else '{}' end, c.relname),
+                          when 'notifications' then '{manifestation_id}'
+                          when 'qr_codes' then '{scope}' else '{}' end, c.relname,
+            case c.relname
+              when 'qr_codes' then 'coalesce(to_jsonb(r) ->> ''scope'', ''environment'') <> ''condominium'''
+              when 'audit_log' then 'not (r.table_name = ''qr_codes'' and r.action = ''insert'' and coalesce(r.new_data ->> ''scope'', '''') = ''condominium'')'
+              else 'true' end),
             false, true, '')))[1]::text as h
   from pg_class c join pg_namespace s on s.oid = c.relnamespace
   where s.nspname = 'public' and c.relkind = 'r' and c.relname not in ('system_logs')

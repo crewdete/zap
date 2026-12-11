@@ -380,13 +380,16 @@ test('QR Codes: condominium cards first, then folders collapsed by default, back
   await card.click();
   await expect(page).toHaveURL(new RegExp(`/admin/qr-codes/c/${q.condo.id}$`));
   const groups = page.getByTestId('qr-group');
-  await expect(groups).toHaveCount(4); // 2º ANDAR, 1º ANDAR, TÉRREO, GARAGEM -1
+  // 1.6.0: the condominium's Master QR Code folder first, then 2º ANDAR, 1º ANDAR, TÉRREO, GARAGEM -1.
+  await expect(groups).toHaveCount(5);
+  await expect(groups.first()).toHaveAttribute('data-master', 'true');
+  await expect(groups.first()).toHaveAttribute('data-group', q.condo.name);
   const openStates = () => groups.evaluateAll((els) => els.map((e) => e.getAttribute('data-open')));
   expect(new Set(await openStates())).toEqual(new Set(['false']));
   await expect(page.locator('table')).toHaveCount(0);
   await page.getByTestId('qr-toggle-all').click();
   await expect.poll(async () => new Set(await openStates())).toEqual(new Set(['true']));
-  await expect(page.locator('table')).toHaveCount(4);
+  await expect(page.locator('table')).toHaveCount(5);
   await page.getByTestId('qr-toggle-all').click();
   await expect(page.locator('table')).toHaveCount(0);
   // One folder on its own.

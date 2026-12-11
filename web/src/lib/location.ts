@@ -33,12 +33,15 @@ export interface OccurrenceLocation {
   current_level_number: number | null;
   current_level_name: string | null;
   location_changed: boolean;
+  /** Submitted through the condominium's Master QR Code (BR-114): no environment; the names
+   *  above carry the condominium's name. */
+  condominium_level?: boolean;
 }
 
 export const OCCURRENCE_LOCATION_COLUMNS =
   'occurrence_id, original_environment_name, original_level_kind, original_level_number, ' +
   'original_level_name, current_environment_name, current_environment_active, current_level_kind, ' +
-  'current_level_number, current_level_name, location_changed';
+  'current_level_number, current_level_name, location_changed, condominium_level';
 
 export interface ResolvedLocation {
   /** Where to go now. */
@@ -51,6 +54,15 @@ export interface ResolvedLocation {
 }
 
 export function resolveLocation(t: Translate, loc: OccurrenceLocation): ResolvedLocation {
+  if (loc.condominium_level) {
+    // The condominium itself (Master QR Code): its current name, never "level removed".
+    return {
+      current: loc.current_environment_name,
+      original: loc.original_environment_name,
+      changed: false,
+      inactive: false,
+    };
+  }
   const original = locationLabel(
     t,
     loc.original_level_kind

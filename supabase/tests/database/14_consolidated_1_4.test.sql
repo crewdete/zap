@@ -326,7 +326,11 @@ select is((select count(*)::int from public.system_logs where subject_id = '0000
 select ok((select count(*) from public.audit_log where table_name = 'profiles' and action = 'delete'
             and record_id = '00000000-0000-4000-8000-000000000fb3') = 1, 'the audit log still records the deletion');
 select is((select count(*)::int from public.system_logs where event = 'qr_created'
-            and condominium_name = 'F Num 1'), 6, 'QR Codes created with the structure are logged (one per level)');
+            and condominium_name = 'F Num 1' and environment_name is not null), 6,
+  'QR Codes created with the structure are logged (one per level)');
+select is((select count(*)::int from public.system_logs where event = 'qr_created'
+            and condominium_name = 'F Num 1' and environment_name is null and subject_name = 'F Num 1'), 1,
+  'the condominium Master QR Code is logged once, named after the condominium');
 select is((select count(*)::int from public.system_logs where event = 'structure_changed'
             and condominium_name = 'F Num 2'), 2, 'structure saves are logged');
 

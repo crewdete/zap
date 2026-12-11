@@ -884,8 +884,10 @@ test.describe('public QR form', () => {
     expect(resolved.status).toBe(200);
     const form = resolved.body.form as Record<string, unknown>;
     expect(Object.keys(form).sort()).toEqual(
-      ['categories', 'condominium', 'environment', 'level', 'limits'].sort(),
+      // 1.6.0: 'scope' ('environment' here; 'condominium' for a Master QR Code). No ids.
+      ['categories', 'condominium', 'environment', 'level', 'limits', 'scope'].sort(),
     );
+    expect(form.scope).toBe('environment');
     expect(JSON.stringify(form)).not.toContain(a.condo.id);
     expect(form.limits).toEqual({
       max_photos: 5,

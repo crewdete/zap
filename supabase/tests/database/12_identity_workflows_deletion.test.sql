@@ -202,8 +202,10 @@ select is((select count(*)::int from public.condominium_levels where condominium
         + (select count(*)::int from public.user_condominiums where condominium_id = '66660000-0000-4000-8000-00000000000a')
         + (select count(*)::int from public.audit_log where condominium_id = '66660000-0000-4000-8000-00000000000a'), 0,
   'levels, environments, manifestations, occurrences, history, notifications, assignments and audit trail removed');
-select is((select count(*)::int from public.qr_codes q left join public.environments e on e.id = q.environment_id where e.id is null), 0,
-  'no orphan QR Code');
+select is((select count(*)::int from public.qr_codes q left join public.environments e on e.id = q.environment_id
+            where (q.scope = 'environment' and e.id is null)
+               or not exists (select 1 from public.condominiums c where c.id = q.condominium_id)), 0,
+  'no orphan QR Code (environment or condominium Master QR Code)');
 select ok(exists (select 1 from private.storage_purge where name = '66660000-0000-4000-8000-00000000000a/x/orphan.jpg'),
   'its Storage files (even orphans under its prefix) are queued for removal');
 select ok((select count(*) > 0 from public.condominiums where id = '66660000-0000-4000-8000-00000000000b')

@@ -30,17 +30,15 @@ export function QrCodesPage() {
         .from('condominiums')
         .select('id, name, address, is_active, archived_at, created_at')
         .order('name'),
-      supabase.from('qr_codes').select('is_active, environments!inner(condominium_id)'),
+      // By the QR Code's own condominium: environment QR Codes and the Master QR Code (BR-114).
+      supabase.from('qr_codes').select('is_active, condominium_id'),
     ]);
     const counts = new Map<string, { active: number; total: number }>();
-    for (const q of unwrap(qrs) as unknown as {
-      is_active: boolean;
-      environments: { condominium_id: string };
-    }[]) {
-      const c = counts.get(q.environments.condominium_id) ?? { active: 0, total: 0 };
+    for (const q of unwrap(qrs) as { is_active: boolean; condominium_id: string }[]) {
+      const c = counts.get(q.condominium_id) ?? { active: 0, total: 0 };
       c.total += 1;
       if (q.is_active) c.active += 1;
-      counts.set(q.environments.condominium_id, c);
+      counts.set(q.condominium_id, c);
     }
     return (unwrap(condos) as CondominiumRow[]).map<CondoQrSummary>((c) => ({
       ...c,

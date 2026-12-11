@@ -53,7 +53,9 @@ export interface QrCodeRow {
   id: string;
   public_token: string;
   condominium_id: string;
-  environment_id: string;
+  /** NULL for the condominium's Master QR Code (scope 'condominium', BR-114). */
+  environment_id: string | null;
+  scope?: 'environment' | 'condominium';
   label: string | null;
   is_active: boolean;
   deactivated_at: string | null;

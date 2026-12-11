@@ -242,7 +242,8 @@ function qrState(condominiumId: string): QrState[] {
        'id', q.id, 'token', q.public_token, 'condo', q.condominium_id, 'env', q.environment_id,
        'active', q.is_active, 'created', q.created_at,
        'resolves', (select r.environment_id from private.public_qr(q.public_token) r)) order by q.id), '[]')
-     from public.qr_codes q where q.condominium_id = '${condominiumId}'`,
+     from public.qr_codes q where q.condominium_id = '${condominiumId}'
+       and q.scope = 'environment'`, // the Master QR Code (1.6.0): release-1-6 / pgTAP 16
   );
   return JSON.parse(out) as QrState[];
 }

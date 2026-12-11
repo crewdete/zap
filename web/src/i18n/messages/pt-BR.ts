@@ -520,6 +520,11 @@ const ptBR = {
       fixedForm:
         'Formulário fixo do morador — o mesmo para todos os QR Codes, identificando condomínio e ambiente.',
       openForm: 'Abrir formulário',
+      masterTag: 'QR Code do condomínio',
+      association: 'Associação',
+      associationCondominium: 'Condomínio (sem ambiente) — QR Code geral do condomínio',
+      openMaster: 'Abrir QR Code',
+      openMasterLabel: 'Abrir o QR Code do condomínio {name}',
       batchNew: 'Gerar em lote',
       batchTitle: 'Gerar QR Codes em lote',
       batchBody:
@@ -1053,6 +1058,7 @@ const ptBR = {
       last: 'Última',
       categories: 'Categorias',
       recurring: 'Recorrente',
+      condominiumLevel: 'Geral do condomínio (QR Code do condomínio)',
       showAll: 'Mostrar todos ({count})',
       showLess: 'Mostrar menos',
     },
